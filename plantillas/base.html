@@ -21,8 +21,10 @@
   {# Estilos propios de cada página #}
   {% block estilos %}{% endblock %}
 
-  {# Bienvenida: va en el <head> para activarse antes de dibujar la página #}
+  {# Bienvenida y protección de la vista: van en el <head> para activarse #}
+  {# antes de dibujar la página (sin parpadeos)                           #}
   <script src="{% static 'js/bienvenida.js' %}"></script>
+  <script src="{% static 'js/modo_vista.js' %}"></script>
 </head>
 <body class="{% block clase_cuerpo %}{% endblock %}">
 

@@ -7,6 +7,7 @@ backend donde dice PENDIENTE.
 """
 
 from django.contrib.auth.views import LogoutView
+from django.shortcuts import redirect
 from django.views.generic import TemplateView
 
 
@@ -19,12 +20,26 @@ class IngresarClienteVista(TemplateView):
     template_name = "usuarios/ingresar.html"
     # PENDIENTE (backend): formulario con RUT, contraseña y tipo de cliente.
 
+    def post(self, request, *args, **kwargs):
+        """TEMPORAL (frontend): entra sin validar para poder navegar el diseño.
+
+        Guarda el tipo de cliente elegido para que el menú muestre la
+        ilustración que corresponde. El backend debe reemplazar este método
+        por la autenticación real.
+        """
+        request.session["tipo_cliente"] = request.POST.get("tipo_cliente", "particular")
+        return redirect("usuarios:inicio_cliente")
+
 
 class IngresarPersonalVista(TemplateView):
     """Inicio de sesión del personal de la óptica (trabajador y gerente)."""
 
     template_name = "usuarios/ingresar_personal.html"
     # PENDIENTE (backend): formulario con correo y contraseña.
+
+    def post(self, request, *args, **kwargs):
+        """TEMPORAL (frontend): entra sin validar para poder navegar el diseño."""
+        return redirect("usuarios:inicio_trabajador")
 
 
 class RegistroVista(TemplateView):
@@ -56,6 +71,15 @@ class InicioClienteVista(TemplateView):
     """Menú inicial del cliente."""
 
     template_name = "usuarios/inicio_cliente.html"
+    TIPOS_CLIENTE = ("convenio", "empresa", "particular")
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        # TEMPORAL (frontend): el tipo viene del formulario de ingreso.
+        # PENDIENTE (backend): leerlo desde la cuenta del cliente.
+        tipo = self.request.session.get("tipo_cliente", "particular")
+        contexto["tipo_cliente"] = tipo if tipo in self.TIPOS_CLIENTE else "particular"
+        return contexto
 
 
 class InicioTrabajadorVista(TemplateView):

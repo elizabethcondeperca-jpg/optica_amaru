@@ -71,13 +71,13 @@
 }
 
 .boton--principal:hover {
-  background: #333333;
+  background: var(--color-marca-hover);
 }
 
 /* Naranja de la marca: acciones importantes que no son la principal */
 .boton--naranja {
   background: var(--color-naranja-boton);
-  color: var(--color-marca-texto);
+  color: #FFFFFF;                     /* blanco siempre, también en modo nocturno */
   border: 0;
 }
 
@@ -93,7 +93,7 @@
 }
 
 .boton--secundario:hover {
-  background: #FAD9C6;
+  background: var(--color-naranja-suave-hover);
 }
 
 .boton--enlace {
@@ -135,7 +135,7 @@
 }
 
 .formulario__control::placeholder {
-  color: #A59C98;
+  color: var(--color-texto-ayuda);
 }
 
 .formulario__control:focus {
@@ -237,24 +237,394 @@ select.formulario__control {
   outline: 2px solid var(--color-naranja-logo);
 }
 
+/* ---------- Íconos SVG (plantillas/iconos) ---------- */
+.icono {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Botón que solo muestra un ícono (ej.: cerrar sesión) */
+.boton-icono {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1.5px solid var(--color-borde);
+  border-radius: 50%;
+  background: var(--color-pantalla);
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+.boton-icono:hover {
+  border-color: var(--color-naranja-logo);
+  color: var(--color-naranja-oscuro);
+}
+
+/* Variante naranja (botón ☰): igual al Aa+ para que no se pierda en el fondo */
+.boton-icono--naranja {
+  border-color: var(--color-naranja-logo);
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+}
+
+.boton-icono--naranja:hover {
+  background: var(--color-naranja-logo);
+  color: #FFFFFF;
+}
+
+/* ---------- Logo en modo nocturno ---------- */
+/* El logo tiene letras negras: en modo nocturno se pone sobre un círculo blanco */
+html.modo-nocturno .logo-marca {
+  padding: 3px;
+  border-radius: 50%;
+  background: #FFFFFF;
+}
+
 /* ---------- Tarjetas del menú ---------- */
 .menu-tarjetas {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
+  gap: 0.75rem;
 }
 
 .tarjeta {
-  background: var(--color-superficie);
-  border-radius: var(--radio-borde);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 118px;
   padding: var(--espacio-medio);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
   color: var(--color-texto);
   text-decoration: none;
+  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.tarjeta:hover {
+  border-color: var(--color-naranja-logo);
+  box-shadow: var(--sombra-suave);
+  transform: translateY(-2px);
+}
+
+.tarjeta__icono {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.35rem;
+  border-radius: 12px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+}
+
+.tarjeta__titulo {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tarjeta__detalle {
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+/* Tarjeta principal: ocupa todo el ancho y va en naranja */
 .tarjeta--destacada {
   grid-column: span 2;
-  background: var(--color-acento);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--espacio-medio);
+  min-height: 0;
+  border: 0;
+  background: linear-gradient(120deg, var(--color-naranja-vivo) 0%, var(--color-naranja-intenso) 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px rgba(238, 106, 36, 0.28);
+}
+
+.tarjeta--destacada:hover {
+  background: linear-gradient(120deg, var(--color-naranja-intenso) 0%, var(--color-naranja-boton) 100%);
+}
+
+.tarjeta--destacada .tarjeta__icono {
+  margin: 0;
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+
+.tarjeta--destacada .tarjeta__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+/* Título grande y en negrita: así el blanco se lee bien sobre el naranja vivo */
+.tarjeta--destacada .tarjeta__titulo {
+  font-size: 1.2rem;
+}
+
+.tarjeta--destacada .tarjeta__detalle {
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+/* ---------- Etiqueta de estado (ej.: "En laboratorio") ---------- */
+.etiqueta-estado {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--color-aviso-fondo);
+  color: var(--color-aviso);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* ---------- Menú lateral (se abre con el botón ☰) ---------- */
+/* Fondo oscuro detrás del menú; al tocarlo se cierra */
+.menu-lateral__fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(26, 26, 26, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+/* Panel que entra desde la izquierda */
+.menu-lateral {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  width: min(82vw, 320px);
+  padding: var(--espacio-medio);
+  background: var(--color-pantalla);
+  box-shadow: 4px 0 24px rgba(26, 26, 26, 0.15);
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform 0.25s ease, visibility 0.25s ease;
+  overflow-y: auto;
+}
+
+/* Estado abierto (lo agrega js/menu_lateral.js) */
+.menu-abierto .menu-lateral {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.25s ease, visibility 0s; /* visible al instante para poder enfocarlo */
+}
+
+.menu-abierto .menu-lateral__fondo {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Evita que la página de atrás se desplace con el menú abierto */
+.menu-abierto body {
+  overflow: hidden;
+}
+
+/* Cabecera del menú: logo, nombre del cliente y botón cerrar */
+.menu-lateral__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: var(--espacio-medio);
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.menu-lateral__logo {
+  width: 40px;
+  height: auto;
+}
+
+.menu-lateral__usuario {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.menu-lateral__nombre {
+  font-weight: 700;
+}
+
+.menu-lateral__rol {
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+/* Lista de enlaces */
+.menu-lateral__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: var(--espacio-medio) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-lateral__enlace {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  border-radius: var(--radio-campo);
+  background: none;
+  color: var(--color-texto);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-lateral__enlace .icono {
+  color: var(--color-naranja-oscuro);
+}
+
+.menu-lateral__enlace:hover {
+  background: var(--color-superficie);
+}
+
+/* Página en la que está el cliente */
+.menu-lateral__enlace[aria-current="page"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+}
+
+/* Sección "Protección de la vista" */
+.menu-lateral__seccion {
+  padding-top: var(--espacio-medio);
+  border-top: 1px solid var(--color-borde);
+}
+
+.menu-lateral__subtitulo {
+  margin: 0 0 0.35rem;
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-family: var(--fuente-texto);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+/* Cerrar sesión: queda abajo, separado del resto */
+.menu-lateral__salir {
+  margin-top: auto;
+  padding-top: var(--espacio-medio);
+  border-top: 1px solid var(--color-borde);
+}
+
+.menu-lateral__salir .menu-lateral__enlace,
+.menu-lateral__salir .icono {
+  color: var(--color-error);
+}
+
+/* Sin animaciones si la persona lo pidió en su sistema */
+@media (prefers-reduced-motion: reduce) {
+  .menu-lateral,
+  .menu-lateral__fondo {
+    transition: none;
+  }
+}
+
+/* ---------- Interruptor (encendido / apagado) ---------- */
+/* <label class="interruptor"> con un <input type="checkbox" role="switch"> */
+.interruptor {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radio-campo);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.interruptor:hover {
+  background: var(--color-superficie);
+}
+
+.interruptor .icono {
+  color: var(--color-naranja-oscuro);
+}
+
+.interruptor__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.interruptor__detalle {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--color-texto-suave);
+}
+
+/* El checkbox real queda invisible pero sigue funcionando con teclado */
+.interruptor__control {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+/* Pista y círculo dibujados con CSS */
+.interruptor__pista {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--color-borde);
+  transition: background-color 0.2s ease;
+}
+
+.interruptor__pista::after {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.interruptor__control:checked + .interruptor__pista {
+  background: var(--color-naranja-boton);
+}
+
+.interruptor__control:checked + .interruptor__pista::after {
+  transform: translateX(1.1rem);
+}
+
+.interruptor__control:focus-visible + .interruptor__pista {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+/* ---------- Filtro de luz azul (Protección de la vista) ---------- */
+/* Capa cálida sobre toda la página; no bloquea los clics */
+html.filtro-luz-azul body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(255, 150, 50, 0.16);
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 /* ---------- Separador con texto ("o") ---------- */

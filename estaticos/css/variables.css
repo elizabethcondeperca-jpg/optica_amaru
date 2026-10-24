@@ -24,6 +24,11 @@
   --color-naranja-boton: #C2531A;  /* fondo de botones naranjas (contraste AA con texto blanco) */
   --color-naranja-boton-hover: #A8481A;
   --color-naranja-suave: #FDEBE0;  /* fondo naranja muy claro */
+  --color-naranja-suave-hover: #FAD9C6;
+  --color-naranja-vivo: #EE6A24;   /* inicio del degradado de "Solicitar lentes" */
+  --color-naranja-intenso: #DD5419;/* fin del degradado (más vivo, menos café) */
+  --color-marca-hover: #333333;
+  --color-texto-ayuda: #A59C98;    /* textos de ejemplo dentro de los campos */
 
   /* ---------- Colores de estado ---------- */
   --color-exito: #1C7C4A;
@@ -47,4 +52,42 @@
 
   /* ---------- Sombras ---------- */
   --sombra-suave: 0 10px 30px rgba(26, 26, 26, 0.08);
+
+  /* ---------- Ilustraciones (tarjeta de perfil del cliente) ---------- */
+  --color-ilustracion-fondo: #FDEBE0;
+}
+
+/* =============================================================================
+   MODO NOCTURNO (Protección de la vista, menú lateral)
+   Se activa con la clase "modo-nocturno" en <html> (js/modo_vista.js).
+   Solo se cambian los colores: el resto del diseño queda igual.
+   ============================================================================= */
+html.modo-nocturno {
+  color-scheme: dark;
+
+  --color-fondo: #141110;
+  --color-pantalla: #201B1A;
+  --color-superficie: #181413;
+  --color-borde: #3A322F;
+  --color-texto: #F3EEEB;
+  --color-texto-suave: #C4B8B2;
+  --color-texto-ayuda: #8C807B;
+
+  --color-marca: #F3EEEB;          /* botones principales claros sobre fondo oscuro */
+  --color-marca-texto: #1A1A1A;
+  --color-marca-hover: #D9D0CC;
+  --color-acento-suave: #3B261B;
+  --color-naranja-oscuro: #F7A06B; /* naranja claro para que se lea sobre oscuro */
+  --color-naranja-suave: #3B261B;
+  --color-naranja-suave-hover: #4A2F21;
+
+  --color-exito: #7FD1A3;
+  --color-exito-fondo: #17301F;
+  --color-aviso: #F3B67A;
+  --color-aviso-fondo: #3B2A17;
+  --color-error: #F28B8B;
+  --color-error-fondo: #3B1E1E;
+
+  --sombra-suave: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --color-ilustracion-fondo: #3B261B;
 }
