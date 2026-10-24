@@ -37,3 +37,21 @@
     }
   });
 })();
+
+/* ---------- Mostrar u ocultar la contraseña ---------- */
+// Botones con data-mostrar-contrasena="id-del-campo" (ícono de ojo).
+(function iniciarMostrarContrasena() {
+  const botones = document.querySelectorAll("[data-mostrar-contrasena]");
+
+  botones.forEach(function (boton) {
+    const campo = document.getElementById(boton.dataset.mostrarContrasena);
+    if (!campo) return;
+
+    boton.addEventListener("click", function () {
+      const mostrar = campo.type === "password";
+      campo.type = mostrar ? "text" : "password";
+      boton.setAttribute("aria-pressed", String(mostrar));
+      boton.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+    });
+  });
+})();

@@ -1,0 +1,15 @@
+{% load static %}
+{# =========================================================================== #}
+{# Pantalla de bienvenida con el logo de la óptica.                            #}
+{# Se muestra solo la primera vez que se abre la app en la pestaña del         #}
+{# navegador. La controla estaticos/js/bienvenida.js y la anima                #}
+{# estaticos/css/bienvenida.css. Se puede saltar tocando la pantalla.          #}
+{# =========================================================================== #}
+<div class="bienvenida" data-bienvenida aria-hidden="true">
+  <div class="bienvenida__contenido">
+    <img src="{% static 'imagenes/logo_optica_amaru.png' %}" alt="" class="bienvenida__logo" width="220" height="220">
+    <p class="bienvenida__lema">Tus lentes sin salir de casa</p>
+    {# Barra de carga con el naranja del logo #}
+    <div class="bienvenida__barra"><span class="bienvenida__barra-relleno"></span></div>
+  </div>
+</div>

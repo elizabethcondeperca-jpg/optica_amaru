@@ -5,16 +5,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block titulo %}{{ nombre_optica }}{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'imagenes/logo_optica_amaru.png' %}">
+
+  {# ===== Tipografías de la guía de estilo (Google Fonts) ===== #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
 
   {# ===== Hojas de estilo (en orden: variables, base, componentes, utilidades) ===== #}
   <link rel="stylesheet" href="{% static 'css/variables.css' %}">
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
   <link rel="stylesheet" href="{% static 'css/utilidades.css' %}">
+  <link rel="stylesheet" href="{% static 'css/bienvenida.css' %}">
   {# Estilos propios de cada página #}
   {% block estilos %}{% endblock %}
+
+  {# Bienvenida: va en el <head> para activarse antes de dibujar la página #}
+  <script src="{% static 'js/bienvenida.js' %}"></script>
 </head>
 <body class="{% block clase_cuerpo %}{% endblock %}">
+
+  {# ===== Pantalla de bienvenida con el logo (solo al abrir la app) ===== #}
+  {% include "parciales/_bienvenida.html" %}
 
   {# ===== Encabezado ===== #}
   {% block encabezado %}
@@ -36,6 +49,7 @@
 
   {# ===== Scripts ===== #}
   <script src="{% static 'js/principal.js' %}"></script>
+  <script src="{% static 'js/desplegable.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
