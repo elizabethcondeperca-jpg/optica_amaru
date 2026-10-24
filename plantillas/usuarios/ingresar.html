@@ -69,7 +69,7 @@
       </div>
     </div>
 
-    <a href="#" class="ingreso__olvido">¿Olvidaste tu contraseña?</a> {# PENDIENTE: recuperación #}
+    <a href="{% url 'usuarios:recuperar_contrasena' %}" class="ingreso__olvido">¿Olvidaste tu contraseña?</a>
 
     <button type="submit" class="boton boton--principal">Ingresar</button>
   </form>

@@ -25,8 +25,10 @@
   --color-naranja-boton-hover: #A8481A;
   --color-naranja-suave: #FDEBE0;  /* fondo naranja muy claro */
   --color-naranja-suave-hover: #FAD9C6;
-  --color-naranja-vivo: #EE6A24;   /* inicio del degradado de "Solicitar lentes" */
-  --color-naranja-intenso: #DD5419;/* fin del degradado (más vivo, menos café) */
+  /* "Solicitar lentes": coral oscuro de base (texto blanco con buen
+     contraste, 4.4:1) y salmón al pasar el mouse. */
+  --color-coral: #D44A28;
+  --color-coral-hover: #E8705A;    /* salmón: contraste 3:1 con texto grande */
   --color-marca-hover: #333333;
   --color-texto-ayuda: #A59C98;    /* textos de ejemplo dentro de los campos */
 

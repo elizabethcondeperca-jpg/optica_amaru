@@ -22,8 +22,9 @@
   padding: 0.75rem var(--espacio-medio) 0;
 }
 
+/* Logo horizontal (rectangular) al centro */
 .cabecera-cliente__logo {
-  width: 44px;
+  width: 110px;
   height: auto;
 }
 
@@ -89,10 +90,55 @@
   color: var(--color-texto-suave);
 }
 
-.tarjeta-perfil__imagen {
-  width: 104px;
-  height: 104px;
-  flex-shrink: 0;
+
+/* ---------- Variante con foto de fondo (según el tipo de cliente) ---------- */
+/* La foto va a la derecha y un degradado oscuro a la izquierda permite
+   leer el texto blanco. Cada tipo de cliente solo cambia la foto.       */
+.tarjeta-perfil--foto {
+  --foto-perfil: none;               /* la define cada tipo de cliente */
+  min-height: 170px;
+  align-items: flex-end;
+  background:
+    linear-gradient(90deg, #22170F 0%, rgba(34, 23, 15, 0.92) 40%, rgba(34, 23, 15, 0) 70%),
+    var(--foto-perfil) right center / auto 100% no-repeat,
+    #22170F;                           /* color de las sombras de las fotos */
+  color: #FFFFFF;
+}
+
+.tarjeta-perfil--convenio {
+  --foto-perfil: url("../../imagenes/fotos/cliente_convenio.jpg");
+}
+
+.tarjeta-perfil--particular {
+  --foto-perfil: url("../../imagenes/fotos/cliente_particular.jpg");
+}
+
+/* Empresa: la foto tiene personas a ambos lados, así que el texto va
+   abajo, sobre un degradado que sube desde el borde inferior.        */
+.tarjeta-perfil--empresa {
+  --foto-perfil: url("../../imagenes/fotos/cliente_empresa.jpg");
+  min-height: 210px;
+  background:
+    linear-gradient(0deg, #22170F 0%, rgba(34, 23, 15, 0.85) 38%, rgba(34, 23, 15, 0) 65%),
+    var(--foto-perfil) center 20% / cover no-repeat,
+    #22170F;
+}
+
+.tarjeta-perfil--foto .tarjeta-perfil__texto {
+  max-width: 58%;
+}
+
+.tarjeta-perfil--empresa .tarjeta-perfil__texto {
+  max-width: none;
+}
+
+.tarjeta-perfil--foto .tarjeta-perfil__etiqueta {
+  background: var(--color-naranja-boton);
+  color: #FFFFFF;
+}
+
+.tarjeta-perfil--foto .tarjeta-perfil__detalle {
+  color: rgba(255, 255, 255, 0.92);
 }
 
 /* ---------- Tarjeta del pedido en curso ---------- */

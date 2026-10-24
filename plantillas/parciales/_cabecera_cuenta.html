@@ -1,0 +1,11 @@
+{# ========================================================================= #}
+{# CABECERA SIMPLE: botón volver, título y Aa+                              #}
+{# Uso: {% include "parciales/_cabecera_cuenta.html" with titulo="..." volver_url=url %} #}
+{# ========================================================================= #}
+<header class="cabecera-cuenta">
+  <a href="{{ volver_url }}" class="boton-icono" aria-label="Volver">
+    {% include "iconos/flecha_izquierda.svg" %}
+  </a>
+  <h1 class="cabecera-cuenta__titulo">{{ titulo }}</h1>
+  <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
+</header>

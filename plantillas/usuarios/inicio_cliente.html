@@ -18,7 +18,12 @@
           aria-controls="menu-lateral" aria-expanded="false" aria-label="Abrir menú">
     {% include "iconos/menu.svg" %}
   </button>
-  <img src="{% static 'imagenes/logo_optica_amaru.png' %}" alt="Óptica Amaru" class="cabecera-cliente__logo logo-marca" width="44" height="44">
+  {# Dos versiones del logo: la normal y la de letras claras para modo nocturno #}
+  {# (el CSS muestra solo una según el modo elegido)                          #}
+  <img src="{% static 'imagenes/logo_optica_amaru_horizontal.png' %}" alt="Óptica Amaru"
+       class="cabecera-cliente__logo logo-diurno" width="110" height="48">
+  <img src="{% static 'imagenes/logo_optica_amaru_horizontal_nocturno.png' %}" alt=""
+       class="cabecera-cliente__logo logo-nocturno" width="110" height="48">
   <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
 </header>
 
@@ -41,7 +46,8 @@
   {# Tarjeta de perfil: ilustración según el tipo de cliente               #}
   {# tipo_cliente: "convenio", "empresa" o "particular" (lo envía la vista) #}
   {# ===================================================================== #}
-  <div class="tarjeta-perfil">
+  {# Cada tipo de cliente tiene su foto de fondo (estaticos/imagenes/fotos) #}
+  <div class="tarjeta-perfil tarjeta-perfil--foto tarjeta-perfil--{{ tipo_cliente }}">
     <div class="tarjeta-perfil__texto">
       {% if tipo_cliente == "convenio" %}
         <span class="tarjeta-perfil__etiqueta">Convenio empresa</span>
@@ -57,9 +63,6 @@
         <p class="tarjeta-perfil__detalle">Elige tu armazón y recíbelos en casa.</p>
       {% endif %}
     </div>
-    {# Imagen decorativa: el texto de al lado ya explica el tipo de cliente #}
-    <img src="{% static 'imagenes/ilustraciones/cliente_'|add:tipo_cliente|add:'.svg' %}"
-         alt="" class="tarjeta-perfil__imagen" width="104" height="104">
   </div>
 
   {# ===================================================================== #}

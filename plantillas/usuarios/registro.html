@@ -1,24 +1,163 @@
 {% extends "base.html" %}
+{% load static %}
+
 {% block titulo %}Crear cuenta · {{ nombre_optica }}{% endblock %}
 
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/registro.css' %}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-registro{% endblock %}
+
+{# Esta página tiene su propia cabecera y no usa el pie común #}
+{% block encabezado %}
+<header class="cabecera-registro">
+  <a href="{% url 'usuarios:ingresar' %}" class="boton-icono" aria-label="Volver al ingreso">
+    {% include "iconos/flecha_izquierda.svg" %}
+  </a>
+  <h1 class="cabecera-registro__titulo">Crear cuenta</h1>
+  <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
+</header>
+{% endblock %}
+{% block pie %}{% endblock %}
+
 {% block contenido %}
-{# ======================================================================= #}
-{# Crear cuenta #}
-{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
-{# ======================================================================= #}
+{# ========================================================================= #}
+{# REGISTRO DEL CLIENTE (RF01 · HU01, V2.6)                                  #}
+{# Campos según RF01 y los formularios de la clienta (autorizaciones de      #}
+{# descuento de los sindicatos piden nombre, RUT, fono, domicilio y correo). #}
+{# PENDIENTE (backend): formulario de Django con estos mismos "name",        #}
+{# validar el RUT (apps/usuarios/validadores.py) y enviar el código de       #}
+{# verificación al correo. El modelo Usuario aún no tiene domicilio ni       #}
+{# tipo_cliente.                                                             #}
+{# ========================================================================= #}
 <section class="registro">
-  <h1>Crear cuenta</h1>
-  <form method="post" class="formulario" novalidate>
+  <p class="registro__intro">Te registras una sola vez. La próxima vez solo ingresas con tu RUT y contraseña.</p>
+
+  <form method="post" class="registro__tarjeta formulario" novalidate>
     {% csrf_token %}
-    <label class="formulario__campo">Nombre completo <input type="text" name="nombre"></label>
-    <label class="formulario__campo">RUT <input type="text" name="rut" placeholder="15.234.678-9"></label>
-    <label class="formulario__campo">Correo <input type="email" name="correo"></label>
-    <label class="formulario__campo">Teléfono <input type="tel" name="telefono"></label>
-    <label class="formulario__campo">Contraseña <input type="password" name="contrasena" autocomplete="new-password"></label>
-    <label class="formulario__campo">Repetir contraseña <input type="password" name="contrasena_confirmacion" autocomplete="new-password"></label>
-    <label class="formulario__campo">Código de convenio (opcional) <input type="text" name="codigo_convenio"></label>
-    <label class="formulario__casilla"><input type="checkbox" name="acepta_datos"> Acepto el uso de mis datos para gestionar mis pedidos</label>
+
+    {# ===================================================================== #}
+    {# 1. Tipo de cliente (y código si tiene convenio)                       #}
+    {# Va primero: define qué campos se piden después.                       #}
+    {# ===================================================================== #}
+    <fieldset class="registro__grupo">
+      <legend class="registro__subtitulo"><span class="registro__paso">1</span> Tipo de cliente</legend>
+
+      <div class="formulario__campo">
+        <label for="campo-tipo-cliente" class="formulario__etiqueta">¿Cómo compras tus lentes?</label>
+        <select id="campo-tipo-cliente" name="tipo_cliente" class="formulario__control"
+                data-desplegable data-controla-convenio required>
+          <option value="convenio" selected>Empresa en convenio</option>
+          <option value="empresa">Empresa (sin convenio)</option>
+          <option value="particular">Particular</option>
+        </select>
+      </div>
+
+      {# Solo se muestra con "Empresa en convenio" (js/registro.js) — RF04 #}
+      <div class="formulario__campo" data-solo-convenio>
+        <label for="campo-codigo-convenio" class="formulario__etiqueta">Código de convenio</label>
+        <input id="campo-codigo-convenio" type="text" name="codigo_convenio" class="formulario__control"
+               placeholder="Ej.: MINERA-2026" autocapitalize="characters"
+               aria-describedby="ayuda-convenio" required>
+        <p id="ayuda-convenio" class="formulario__ayuda">Te lo entrega tu empresa o sindicato. La empresa confirma cada pedido antes de aplicar el descuento.</p>
+      </div>
+    </fieldset>
+
+    <hr class="registro__separador">
+
+    {# ===================================================================== #}
+    {# 2. Datos personales                                                   #}
+    {# ===================================================================== #}
+    <fieldset class="registro__grupo">
+      <legend class="registro__subtitulo"><span class="registro__paso">2</span> Tus datos</legend>
+
+      <div class="formulario__campo">
+        <label for="campo-nombre" class="formulario__etiqueta">Nombre completo</label>
+        <input id="campo-nombre" type="text" name="nombre" class="formulario__control"
+               autocomplete="name" placeholder="Ej.: Carlos Rojas Muñoz" required>
+      </div>
+
+      <div class="formulario__campo">
+        <label for="campo-rut" class="formulario__etiqueta">RUT</label>
+        <input id="campo-rut" type="text" name="rut" class="formulario__control" data-formato-rut
+               autocomplete="username" placeholder="15.234.678-9" maxlength="12" required>
+      </div>
+
+      <div class="formulario__campo">
+        <label for="campo-telefono" class="formulario__etiqueta">Teléfono</label>
+        <input id="campo-telefono" type="tel" name="telefono" class="formulario__control"
+               autocomplete="tel" inputmode="tel" placeholder="+56 9 1234 5678" required>
+      </div>
+
+      <div class="formulario__campo">
+        <label for="campo-domicilio" class="formulario__etiqueta">Domicilio</label>
+        <input id="campo-domicilio" type="text" name="domicilio" class="formulario__control"
+               autocomplete="street-address" placeholder="Ej.: Av. Granaderos 2450, Calama"
+               aria-describedby="ayuda-domicilio" required>
+        {# Ayuda solo para convenio (js/registro.js) #}
+        <p id="ayuda-domicilio" class="formulario__ayuda" data-solo-convenio>Lo piden algunos sindicatos en la autorización de descuento.</p>
+      </div>
+    </fieldset>
+
+    <hr class="registro__separador">
+
+    {# ===================================================================== #}
+    {# 3. Datos de la cuenta                                                 #}
+    {# ===================================================================== #}
+    <fieldset class="registro__grupo">
+      <legend class="registro__subtitulo"><span class="registro__paso">3</span> Tu cuenta</legend>
+
+      <div class="formulario__campo">
+        <label for="campo-correo" class="formulario__etiqueta">Correo</label>
+        <input id="campo-correo" type="email" name="correo" class="formulario__control"
+               autocomplete="email" placeholder="nombre@correo.cl"
+               aria-describedby="ayuda-correo" required>
+        <p id="ayuda-correo" class="formulario__ayuda">Te enviaremos un código para verificarlo. También sirve para firmar con código.</p>
+      </div>
+
+      <div class="formulario__campo">
+        <label for="campo-contrasena" class="formulario__etiqueta">Contraseña</label>
+        <div class="campo-con-boton">
+          <input id="campo-contrasena" type="password" name="contrasena" class="formulario__control"
+                 autocomplete="new-password" aria-describedby="ayuda-contrasena" required>
+          <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena"
+                  aria-label="Mostrar contraseña" aria-pressed="false">
+            {% include "iconos/ojo.svg" %}
+          </button>
+        </div>
+        <p id="ayuda-contrasena" class="formulario__ayuda">Mínimo 8 caracteres.</p>
+      </div>
+
+      <div class="formulario__campo">
+        <label for="campo-contrasena-confirmacion" class="formulario__etiqueta">Repetir contraseña</label>
+        <div class="campo-con-boton">
+          <input id="campo-contrasena-confirmacion" type="password" name="contrasena_confirmacion"
+                 class="formulario__control" autocomplete="new-password" required>
+          <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena-confirmacion"
+                  aria-label="Mostrar contraseña" aria-pressed="false">
+            {% include "iconos/ojo.svg" %}
+          </button>
+        </div>
+      </div>
+    </fieldset>
+
+    {# Aviso de datos personales: el detalle se muestra al primer ingreso (RF27) #}
+    <p class="registro__aviso">
+      {% include "iconos/escudo.svg" %}
+      <span>Usamos tus datos solo para gestionar tus pedidos (Ley N° 21.719). Al entrar por primera vez te mostraremos el detalle.</span>
+    </p>
+
     <button type="submit" class="boton boton--principal">Crear cuenta</button>
   </form>
+
+  <p class="registro__ingresar">
+    ¿Ya tienes cuenta? <a href="{% url 'usuarios:ingresar' %}">Ingresa aquí</a>
+  </p>
 </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/formato_rut.js' %}"></script>
+  <script src="{% static 'js/registro.js' %}"></script>
 {% endblock %}

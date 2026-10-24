@@ -145,6 +145,7 @@
 }
 
 .formulario__ayuda {
+  margin: 0;
   font-size: 0.8rem;
   color: var(--color-texto-suave);
 }
@@ -281,6 +282,19 @@ html.modo-nocturno .logo-marca {
   background: #FFFFFF;
 }
 
+/* Logos con versión nocturna (letras claras, sin recuadro blanco) */
+.logo-nocturno {
+  display: none;
+}
+
+html.modo-nocturno .logo-diurno {
+  display: none;
+}
+
+html.modo-nocturno .logo-nocturno {
+  display: block;
+}
+
 /* ---------- Tarjetas del menú ---------- */
 .menu-tarjetas {
   display: grid;
@@ -338,13 +352,14 @@ html.modo-nocturno .logo-marca {
   gap: var(--espacio-medio);
   min-height: 0;
   border: 0;
-  background: linear-gradient(120deg, var(--color-naranja-vivo) 0%, var(--color-naranja-intenso) 100%);
+  background: var(--color-coral);
+  transition: background-color 0.2s ease, transform 0.15s ease;
   color: #FFFFFF;
-  box-shadow: 0 8px 20px rgba(238, 106, 36, 0.28);
+  box-shadow: 0 8px 22px rgba(212, 74, 40, 0.3);
 }
 
 .tarjeta--destacada:hover {
-  background: linear-gradient(120deg, var(--color-naranja-intenso) 0%, var(--color-naranja-boton) 100%);
+  background: var(--color-coral-hover);
 }
 
 .tarjeta--destacada .tarjeta__icono {
@@ -367,6 +382,7 @@ html.modo-nocturno .logo-marca {
 
 .tarjeta--destacada .tarjeta__detalle {
   color: #FFFFFF;
+  font-size: 0.88rem;                 /* un poco más grande: se lee mejor */
   font-weight: 600;
 }
 
@@ -615,6 +631,133 @@ html.modo-nocturno .logo-marca {
   outline-offset: 2px;
 }
 
+/* ---------- Casilla de verificación personalizada ---------- */
+/* <label class="casilla"> con <input type="checkbox" class="casilla__control"> */
+.casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+/* El checkbox real queda invisible pero funciona con teclado y lectores */
+.casilla__control {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.casilla__caja {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  border: 2px solid var(--color-texto-suave);
+  border-radius: 6px;
+  background: var(--color-pantalla);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+/* Marca ✓ dibujada con bordes */
+.casilla__caja::after {
+  content: "";
+  width: 0.4rem;
+  height: 0.75rem;
+  margin-top: -0.15rem;
+  border: solid #FFFFFF;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.15s ease;
+}
+
+.casilla__control:checked + .casilla__caja {
+  border-color: var(--color-coral);
+  background: var(--color-coral);
+}
+
+.casilla__control:checked + .casilla__caja::after {
+  transform: rotate(45deg) scale(1);
+}
+
+.casilla__control:focus-visible + .casilla__caja {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+.casilla__texto {
+  line-height: 1.4;
+}
+
+/* ---------- Botón desactivado ---------- */
+.boton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Código de verificación de 6 dígitos ---------- */
+/* parciales/_codigo_verificacion.html + js/codigo_verificacion.js */
+.codigo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.codigo__titulo {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.codigo__casillas {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.45rem;
+}
+
+.codigo__casilla {
+  width: 100%;
+  min-width: 0;
+  height: 3.4rem;
+  padding: 0;
+  border: 1.5px solid var(--color-borde);
+  border-radius: var(--radio-campo);
+  background: var(--color-pantalla);
+  color: var(--color-texto);
+  font: inherit;
+  font-family: var(--fuente-titulos);
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.codigo__casilla:focus {
+  outline: none;
+  border-color: var(--color-naranja-logo);
+  box-shadow: 0 0 0 3px rgba(238, 106, 36, 0.18);
+}
+
+/* Casilla con número: borde coral */
+.codigo__casilla--llena {
+  border-color: var(--color-coral);
+}
+
+.codigo__tiempo {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+  text-align: center;
+}
+
+.codigo__tiempo--vencido {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
 /* ---------- Filtro de luz azul (Protección de la vista) ---------- */
 /* Capa cálida sobre toda la página; no bloquea los clics */
 html.filtro-luz-azul body::after {
@@ -646,8 +789,9 @@ html.filtro-luz-azul body::after {
 
 /* ---------- Mensajes del sistema ---------- */
 .mensajes {
+  max-width: 440px;
   list-style: none;
-  margin: 0;
+  margin: var(--espacio-medio) auto 0;
   padding: 0 var(--espacio-medio);
 }
 
@@ -655,11 +799,13 @@ html.filtro-luz-azul body::after {
   padding: 0.75rem 1rem;
   border-radius: var(--radio-campo);
   font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .mensaje--success { background: var(--color-exito-fondo); color: var(--color-exito); }
 .mensaje--warning { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .mensaje--error   { background: var(--color-error-fondo); color: var(--color-error); }
+.mensaje--info    { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
 
 /* ---------- Lista desplegable personalizada ---------- */
 /* La crea js/desplegable.js a partir de un <select data-desplegable>. */
