@@ -1,28 +1,140 @@
 {% extends "base.html" %}
+{% load static %}
+
 {% block titulo %}Inicio · {{ nombre_optica }}{% endblock %}
 
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/inicio_cliente.css' %}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-cliente{% endblock %}
+
+{# ========================================================================= #}
+{# Encabezado propio: botón ☰ (menú lateral), logo y botón Aa+             #}
+{# ========================================================================= #}
+{% block encabezado %}
+<header class="cabecera-cliente">
+  <button type="button" class="boton-icono boton-icono--naranja" data-abrir-menu
+          aria-controls="menu-lateral" aria-expanded="false" aria-label="Abrir menú">
+    {% include "iconos/menu.svg" %}
+  </button>
+  {# Dos versiones del logo: la normal y la de letras claras para modo nocturno #}
+  {# (el CSS muestra solo una según el modo elegido)                          #}
+  <img src="{% static 'imagenes/logo_optica_amaru_horizontal.png' %}" alt="Óptica Amaru"
+       class="cabecera-cliente__logo logo-diurno" width="110" height="48">
+  <img src="{% static 'imagenes/logo_optica_amaru_horizontal_nocturno.png' %}" alt=""
+       class="cabecera-cliente__logo logo-nocturno" width="110" height="48">
+  <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
+</header>
+
+{# Menú lateral: Inicio, Mi receta, Garantía, Mi cuenta y Cerrar sesión #}
+{% include "parciales/_menu_lateral_cliente.html" with activa="inicio" %}
+{% endblock %}
+
 {% block contenido %}
-{# ======================================================================= #}
-{# Inicio #}
-{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
-{# ======================================================================= #}
-<section class="inicio-cliente">
-  <p class="inicio-cliente__saludo">Hola, <strong>{{ user.first_name|default:"cliente" }}</strong></p>
+<section class="inicio-cliente" aria-labelledby="saludo-cliente">
 
-  {# Menú principal del cliente: una tarjeta por opción #}
-  <nav class="menu-tarjetas">
-    <a href="#" class="tarjeta tarjeta--destacada">Solicitar lentes</a>          {# HU09 · Ciclo 2 #}
-    <a href="#" class="tarjeta">Garantía o cambio de armazón</a>                  {# HU17 · Ciclo 3 #}
-    <a href="#" class="tarjeta">Mi receta</a>                                     {# HU05 · Ciclo 2 #}
-    <a href="#" class="tarjeta">Agendar hora</a>                                  {# HU07 · Ciclo 3 #}
-    <a href="#" class="tarjeta">Mis pedidos</a>                                   {# HU13 · Ciclo 2 #}
-    <a href="{% url 'catalogo:listado' %}" class="tarjeta">Catálogo</a>    {# HU34 · Ciclo 1 #}
-    <a href="{% url 'contacto:contacto' %}" class="tarjeta">Contáctanos</a> {# HU33 · Ciclo 1 #}
+  {# ===================================================================== #}
+  {# Saludo                                                                 #}
+  {# ===================================================================== #}
+  <div class="inicio-cliente__saludo">
+    <p class="inicio-cliente__hola">Hola,</p>
+    <h1 id="saludo-cliente" class="inicio-cliente__nombre">{{ user.first_name|default:"cliente" }}</h1>
+  </div>
+
+  {# ===================================================================== #}
+  {# Tarjeta de perfil: ilustración según el tipo de cliente               #}
+  {# tipo_cliente: "convenio", "empresa" o "particular" (lo envía la vista) #}
+  {# ===================================================================== #}
+  {# Cada tipo de cliente tiene su foto de fondo (estaticos/imagenes/fotos) #}
+  <div class="tarjeta-perfil tarjeta-perfil--foto tarjeta-perfil--{{ tipo_cliente }}">
+    <div class="tarjeta-perfil__texto">
+      {% if tipo_cliente == "convenio" %}
+        <span class="tarjeta-perfil__etiqueta">Convenio empresa</span>
+        <p class="tarjeta-perfil__titulo">Tus lentes de seguridad con convenio</p>
+        <p class="tarjeta-perfil__detalle">Pídelos con el beneficio de tu empresa.</p>
+      {% elif tipo_cliente == "empresa" %}
+        <span class="tarjeta-perfil__etiqueta">Empresa</span>
+        <p class="tarjeta-perfil__titulo">Lentes de seguridad y ópticos</p>
+        <p class="tarjeta-perfil__detalle">Para ti y tu equipo de trabajo.</p>
+      {% else %}
+        <span class="tarjeta-perfil__etiqueta">Particular</span>
+        <p class="tarjeta-perfil__titulo">Lentes a tu medida</p>
+        <p class="tarjeta-perfil__detalle">Elige tu armazón y recíbelos en casa.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ===================================================================== #}
+  {# Acción principal: Solicitar lentes (HU09 · Ciclo 2)                    #}
+  {# ===================================================================== #}
+  <a href="#" class="tarjeta tarjeta--destacada">
+    <span class="tarjeta__icono">{% include "iconos/mas.svg" %}</span>
+    <span class="tarjeta__texto">
+      <span class="tarjeta__titulo">Solicitar lentes</span>
+      <span class="tarjeta__detalle">Nuevo pedido con tu receta o sin graduación</span>
+    </span>
+    <span class="tarjeta__flecha">{% include "iconos/flecha_derecha.svg" %}</span>
+  </a>
+
+  {# ===================================================================== #}
+  {# Pedido en curso (HU13)                                                 #}
+  {# PENDIENTE (backend): enviar "pedido_activo" desde la vista con numero, #}
+  {# estado, fecha_estimada y descripcion.                                   #}
+  {# ===================================================================== #}
+  {% if pedido_activo %}
+    <a href="#" class="pedido-actual">
+      <div class="pedido-actual__fila">
+        <span class="pedido-actual__numero">Pedido N° {{ pedido_activo.numero }}</span>
+        <span class="etiqueta-estado">{{ pedido_activo.estado }}</span>
+      </div>
+      <p class="pedido-actual__detalle">{{ pedido_activo.descripcion }}</p>
+      <p class="pedido-actual__fecha">Listo aprox. el <strong>{{ pedido_activo.fecha_estimada }}</strong></p>
+    </a>
+  {% else %}
+    <div class="pedido-actual pedido-actual--vacio">
+      <span class="pedido-actual__icono">{% include "iconos/gafas.svg" %}</span>
+      <div>
+        <p class="pedido-actual__titulo">Aún no tienes pedidos en curso</p>
+        <p class="pedido-actual__detalle">Cuando pidas tus lentes, aquí verás en qué etapa van.</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {# ===================================================================== #}
+  {# Accesos principales (el resto de opciones está en el menú lateral)     #}
+  {# ===================================================================== #}
+  <nav class="menu-tarjetas" aria-label="Accesos principales">
+    <a href="{% url 'catalogo:listado' %}" class="tarjeta">             {# HU34 · Ciclo 1 #}
+      <span class="tarjeta__icono">{% include "iconos/gafas.svg" %}</span>
+      <span class="tarjeta__titulo">Catálogo</span>
+      <span class="tarjeta__detalle">Armazones y cristales</span>
+    </a>
+
+    <a href="#" class="tarjeta">                                        {# HU13 · Ciclo 2 #}
+      <span class="tarjeta__icono">{% include "iconos/paquete.svg" %}</span>
+      <span class="tarjeta__titulo">Mis pedidos</span>
+      <span class="tarjeta__detalle">Estado e historial</span>
+    </a>
+
+    <a href="#" class="tarjeta">                                        {# HU07 · Ciclo 3 #}
+      <span class="tarjeta__icono">{% include "iconos/calendario.svg" %}</span>
+      <span class="tarjeta__titulo">Agendar hora</span>
+      <span class="tarjeta__detalle">Examen visual</span>
+    </a>
+
+    <a href="{% url 'contacto:contacto' %}" class="tarjeta">            {# HU33 · Ciclo 1 #}
+      <span class="tarjeta__icono">{% include "iconos/mensaje.svg" %}</span>
+      <span class="tarjeta__titulo">Contáctanos</span>
+      <span class="tarjeta__detalle">WhatsApp y redes</span>
+    </a>
   </nav>
-
-  <form method="post" action="{% url 'usuarios:salir' %}">
-    {% csrf_token %}
-    <button type="submit" class="boton boton--enlace">Cerrar sesión</button>
-  </form>
 </section>
+{% endblock %}
+
+{# Sin pie de página: en el celular basta con el menú lateral #}
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}"></script>
 {% endblock %}

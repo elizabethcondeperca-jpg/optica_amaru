@@ -1,0 +1,141 @@
+/* =============================================================================
+   PÁGINA: CREAR CUENTA (plantillas/usuarios/registro.html)
+   Formulario en una tarjeta dividida en 3 pasos: datos, tipo de cliente y
+   cuenta. Mismo fondo cálido del ingreso. Diseño mobile-first.
+   ============================================================================= */
+
+/* ---------- Fondo ---------- */
+.pagina-registro {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--color-pantalla) 0%, var(--color-superficie) 100%);
+}
+
+.pagina-registro .contenido-principal {
+  max-width: 440px;
+  padding-top: 0;
+}
+
+/* ---------- Cabecera: volver, título y Aa+ ---------- */
+.cabecera-registro {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0.75rem var(--espacio-medio);
+}
+
+.cabecera-registro__titulo {
+  flex: 1;
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+/* ---------- Texto de introducción ---------- */
+.registro__intro {
+  max-width: 32ch;                    /* líneas cortas, más fáciles de leer */
+  margin: 0 auto var(--espacio-medio);
+  color: var(--color-texto-suave);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+/* ---------- Tarjeta con el formulario ---------- */
+.registro__tarjeta {
+  gap: var(--espacio-grande);
+  padding: var(--espacio-grande) var(--espacio-medio);
+  border-radius: 20px;
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+}
+
+/* Cada paso es un fieldset sin el borde del navegador */
+.registro__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-medio);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Línea suave entre pasos (un <hr>, porque el borde de un fieldset
+   se dibuja cruzando el título) */
+.registro__separador {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--color-borde);
+}
+
+.registro__subtitulo {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.9rem;              /* el título no participa del "gap" */
+  padding: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* Número del paso en un círculo coral */
+.registro__paso {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--color-coral);
+  color: #FFFFFF;
+  font-family: var(--fuente-texto);
+  font-size: 0.85rem;
+}
+
+/* Elementos ocultos cuando no es convenio (código y ayudas) */
+[data-solo-convenio][hidden] {
+  display: none;
+}
+
+/* ---------- Aviso de datos personales ---------- */
+.registro__aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--radio-campo);
+  background: var(--color-naranja-suave);
+  color: var(--color-texto);
+  font-size: 0.85rem;
+}
+
+.registro__aviso .icono {
+  color: var(--color-naranja-oscuro);
+}
+
+/* ---------- Enlace para volver a ingresar ---------- */
+.registro__ingresar {
+  margin: var(--espacio-grande) 0 var(--espacio-medio);
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--color-texto-suave);
+}
+
+.registro__ingresar a {
+  color: var(--color-naranja-oscuro);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.registro__ingresar a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Pantallas grandes ---------- */
+@media (min-width: 768px) {
+  .registro__tarjeta {
+    padding: 2rem;
+  }
+}

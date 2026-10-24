@@ -1,0 +1,198 @@
+/* =============================================================================
+   PÁGINA: INICIO DEL CLIENTE (plantillas/usuarios/inicio_cliente.html)
+   Saludo, tarjeta de perfil, Solicitar lentes, pedido en curso y
+   tarjetas de accesos principales.
+   El menú lateral está en css/componentes.css.
+   ============================================================================= */
+
+/* ---------- Fondo ---------- */
+.pagina-cliente {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--color-pantalla) 0%, var(--color-superficie) 100%);
+  padding-bottom: var(--espacio-grande);
+}
+
+/* ---------- Encabezado: botón ☰, logo y Aa+ ---------- */
+.cabecera-cliente {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0.75rem var(--espacio-medio) 0;
+}
+
+/* Logo horizontal (rectangular) al centro */
+.cabecera-cliente__logo {
+  width: 110px;
+  height: auto;
+}
+
+/* ---------- Contenido ---------- */
+.inicio-cliente {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Saludo */
+.inicio-cliente__hola {
+  margin: 0;
+  color: var(--color-texto-suave);
+}
+
+.inicio-cliente__nombre {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.1;
+}
+
+/* ---------- Tarjeta de perfil (ilustración según tipo de cliente) ---------- */
+.tarjeta-perfil {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-medio);
+  padding: var(--espacio-medio);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+}
+
+.tarjeta-perfil__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+/* Etiqueta pequeña con el tipo de cliente */
+.tarjeta-perfil__etiqueta {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tarjeta-perfil__titulo {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tarjeta-perfil__detalle {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+}
+
+
+/* ---------- Variante con foto de fondo (según el tipo de cliente) ---------- */
+/* La foto va a la derecha y un degradado oscuro a la izquierda permite
+   leer el texto blanco. Cada tipo de cliente solo cambia la foto.       */
+.tarjeta-perfil--foto {
+  --foto-perfil: none;               /* la define cada tipo de cliente */
+  min-height: 170px;
+  align-items: flex-end;
+  background:
+    linear-gradient(90deg, #22170F 0%, rgba(34, 23, 15, 0.92) 40%, rgba(34, 23, 15, 0) 70%),
+    var(--foto-perfil) right center / auto 100% no-repeat,
+    #22170F;                           /* color de las sombras de las fotos */
+  color: #FFFFFF;
+}
+
+.tarjeta-perfil--convenio {
+  --foto-perfil: url("../../imagenes/fotos/cliente_convenio.jpg");
+}
+
+.tarjeta-perfil--particular {
+  --foto-perfil: url("../../imagenes/fotos/cliente_particular.jpg");
+}
+
+/* Empresa: la foto tiene personas a ambos lados, así que el texto va
+   abajo, sobre un degradado que sube desde el borde inferior.        */
+.tarjeta-perfil--empresa {
+  --foto-perfil: url("../../imagenes/fotos/cliente_empresa.jpg");
+  min-height: 210px;
+  background:
+    linear-gradient(0deg, #22170F 0%, rgba(34, 23, 15, 0.85) 38%, rgba(34, 23, 15, 0) 65%),
+    var(--foto-perfil) center 20% / cover no-repeat,
+    #22170F;
+}
+
+.tarjeta-perfil--foto .tarjeta-perfil__texto {
+  max-width: 58%;
+}
+
+.tarjeta-perfil--empresa .tarjeta-perfil__texto {
+  max-width: none;
+}
+
+.tarjeta-perfil--foto .tarjeta-perfil__etiqueta {
+  background: var(--color-naranja-boton);
+  color: #FFFFFF;
+}
+
+.tarjeta-perfil--foto .tarjeta-perfil__detalle {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* ---------- Tarjeta del pedido en curso ---------- */
+.pedido-actual {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: var(--espacio-medio);
+  border-left: 4px solid var(--color-naranja-logo);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+  color: var(--color-texto);
+  text-decoration: none;
+}
+
+.pedido-actual__fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pedido-actual__numero {
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+}
+
+.pedido-actual__titulo {
+  margin: 0;
+  font-weight: 700;
+}
+
+.pedido-actual__detalle,
+.pedido-actual__fecha {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+}
+
+/* Sin pedidos: ícono a la izquierda y texto a la derecha */
+.pedido-actual--vacio {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.pedido-actual__icono {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+}
