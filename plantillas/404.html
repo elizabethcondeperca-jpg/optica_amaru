@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Página no encontrada · {{ nombre_optica }}{% endblock %}
+{% block contenido %}
+{# Página que muestra Django cuando la ruta no existe (con MODO_DEPURACION=0) #}
+<section class="error">
+  <h1>No encontramos esta página</h1>
+  <a href="{% url 'usuarios:ingresar' %}" class="boton boton--principal">Volver al inicio</a>
+</section>
+{% endblock %}

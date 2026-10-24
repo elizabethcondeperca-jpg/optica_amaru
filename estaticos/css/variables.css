@@ -1,0 +1,41 @@
+/* =============================================================================
+   VARIABLES DE DISEÑO · Óptica Amaru
+   Colores de la óptica (blanco, negro y salmón) en tonos claros, según la
+   Guía de estilo (03_Diseno/Guia_de_estilo.docx).
+   Para cambiar un color en todo el sitio, se cambia SOLO aquí.
+   ============================================================================= */
+
+:root {
+  /* ---------- Colores principales ---------- */
+  --color-fondo: #F7F2EF;
+  --color-pantalla: #FFFFFF;
+  --color-superficie: #FBF3EF;
+  --color-borde: #EBDDD6;
+  --color-texto: #1A1A1A;
+  --color-texto-suave: #5C5350;
+
+  /* ---------- Colores de marca ---------- */
+  --color-marca: #1A1A1A;          /* negro: botones principales */
+  --color-marca-texto: #FFFFFF;
+  --color-acento: #F6B19C;         /* salmón claro */
+  --color-acento-suave: #FDE7DF;
+
+  /* ---------- Colores de estado ---------- */
+  --color-exito: #1C7C4A;
+  --color-exito-fondo: #E3F3EA;
+  --color-aviso: #8A4B12;
+  --color-aviso-fondo: #FDEBD9;
+  --color-error: #9B1C1C;
+  --color-error-fondo: #FBE4E4;
+
+  /* ---------- Tipografía ---------- */
+  --fuente-titulos: "Trebuchet MS", sans-serif;
+  --fuente-texto: "Segoe UI", system-ui, sans-serif;
+  --tamano-texto: 1rem;            /* 16 px: mínimo para buena lectura */
+
+  /* ---------- Espaciados y bordes ---------- */
+  --espacio-pequeno: 0.5rem;
+  --espacio-medio: 1rem;
+  --espacio-grande: 1.5rem;
+  --radio-borde: 14px;
+}

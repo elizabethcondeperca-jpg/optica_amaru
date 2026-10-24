@@ -1,0 +1,41 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block titulo %}{{ nombre_optica }}{% endblock %}</title>
+
+  {# ===== Hojas de estilo (en orden: variables, base, componentes, utilidades) ===== #}
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/componentes.css' %}">
+  <link rel="stylesheet" href="{% static 'css/utilidades.css' %}">
+  {# Estilos propios de cada página #}
+  {% block estilos %}{% endblock %}
+</head>
+<body class="{% block clase_cuerpo %}{% endblock %}">
+
+  {# ===== Encabezado ===== #}
+  {% block encabezado %}
+    {% include "parciales/_encabezado.html" %}
+  {% endblock %}
+
+  {# ===== Mensajes del sistema (éxito, error, aviso) ===== #}
+  {% include "parciales/_mensajes.html" %}
+
+  {# ===== Contenido principal de cada página ===== #}
+  <main class="contenido-principal">
+    {% block contenido %}{% endblock %}
+  </main>
+
+  {# ===== Pie de página ===== #}
+  {% block pie %}
+    {% include "parciales/_pie.html" %}
+  {% endblock %}
+
+  {# ===== Scripts ===== #}
+  <script src="{% static 'js/principal.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,8 @@
+{# Mensajes enviados desde las vistas con django.contrib.messages #}
+{% if messages %}
+  <ul class="mensajes">
+    {% for mensaje in messages %}
+      <li class="mensaje mensaje--{{ mensaje.tags }}">{{ mensaje }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}

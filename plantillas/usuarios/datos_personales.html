@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Tus datos personales · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Tus datos personales #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="aviso-legal">
+  <h1>Tus datos personales</h1>
+  <div class="aviso-legal__texto">
+    <p><strong>Ley N° 21.719 de protección de datos personales</strong></p>
+    <p>Óptica Amaru usa tus datos y tu receta solo para gestionar tus pedidos, garantías y citas.</p>
+  </div>
+  <form method="post" class="formulario">
+    {% csrf_token %}
+    <label class="formulario__casilla"><input type="checkbox" name="toma_conocimiento" required> Leí y tomo conocimiento de cómo se usan mis datos.</label>
+    <button type="submit" class="boton boton--principal">Continuar</button>
+  </form>
+</section>
+{% endblock %}

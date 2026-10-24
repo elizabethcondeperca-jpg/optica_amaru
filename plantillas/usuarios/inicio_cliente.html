@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Inicio #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="inicio-cliente">
+  <p class="inicio-cliente__saludo">Hola, <strong>{{ user.first_name|default:"cliente" }}</strong></p>
+
+  {# Menú principal del cliente: una tarjeta por opción #}
+  <nav class="menu-tarjetas">
+    <a href="#" class="tarjeta tarjeta--destacada">Solicitar lentes</a>          {# HU09 · Ciclo 2 #}
+    <a href="#" class="tarjeta">Garantía o cambio de armazón</a>                  {# HU17 · Ciclo 3 #}
+    <a href="#" class="tarjeta">Mi receta</a>                                     {# HU05 · Ciclo 2 #}
+    <a href="#" class="tarjeta">Agendar hora</a>                                  {# HU07 · Ciclo 3 #}
+    <a href="#" class="tarjeta">Mis pedidos</a>                                   {# HU13 · Ciclo 2 #}
+    <a href="{% url 'catalogo:listado' %}" class="tarjeta">Catálogo</a>    {# HU34 · Ciclo 1 #}
+    <a href="{% url 'contacto:contacto' %}" class="tarjeta">Contáctanos</a> {# HU33 · Ciclo 1 #}
+  </nav>
+
+  <form method="post" action="{% url 'usuarios:salir' %}">
+    {% csrf_token %}
+    <button type="submit" class="boton boton--enlace">Cerrar sesión</button>
+  </form>
+</section>
+{% endblock %}

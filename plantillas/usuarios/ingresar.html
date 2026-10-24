@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Ingresar · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Ingresar #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="ingreso">
+  <h1 class="ingreso__titulo">{{ nombre_optica }}</h1>
+
+  {# Formulario de inicio de sesión del cliente #}
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    {# Tipo de cliente: empresa, empresa en convenio o particular #}
+    <fieldset class="formulario__grupo">
+      <legend>Tipo de cliente</legend>
+      <label><input type="radio" name="tipo_cliente" value="empresa"> Empresa</label>
+      <label><input type="radio" name="tipo_cliente" value="convenio" checked> Empresa en convenio</label>
+      <label><input type="radio" name="tipo_cliente" value="particular"> Particular</label>
+    </fieldset>
+
+    <label class="formulario__campo">RUT
+      <input type="text" name="rut" placeholder="15.234.678-9" autocomplete="username">
+    </label>
+    <label class="formulario__campo">Contraseña
+      <input type="password" name="contrasena" autocomplete="current-password">
+    </label>
+
+    <button type="submit" class="boton boton--principal">Ingresar</button>
+  </form>
+
+  {# Otras opciones #}
+  <nav class="ingreso__opciones">
+    <a href="{% url 'usuarios:registro' %}" class="boton boton--secundario">Crear cuenta</a>
+    <a href="#" class="boton boton--secundario">Entrar como invitado</a> {# Ciclo 3 #}
+    <a href="{% url 'catalogo:listado' %}">Ver catálogo</a>
+    <a href="{% url 'contacto:contacto' %}">Contáctanos</a>
+    <a href="{% url 'usuarios:ingresar_personal' %}">¿Eres parte del equipo de la óptica? Ingresa aquí</a>
+  </nav>
+</section>
+{% endblock %}

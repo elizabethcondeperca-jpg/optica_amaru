@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Panel del trabajador · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Panel del trabajador #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="panel">
+  <h1>Panel del trabajador</h1>
+  {# Ciclo 2 en adelante: pedidos, recetas, lotes y retiros #}
+  <nav class="menu-tarjetas">
+    <a href="#" class="tarjeta">Pedidos</a>
+    <a href="#" class="tarjeta">Recetas por revisar</a>
+    <a href="#" class="tarjeta">Lotes de autorización</a>
+    <a href="#" class="tarjeta">Registrar retiro</a>
+  </nav>
+</section>
+{% endblock %}

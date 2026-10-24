@@ -1,0 +1,77 @@
+/* =============================================================================
+   COMPONENTES
+   Piezas reutilizables: encabezado, botones, formularios, tarjetas y mensajes.
+   Nombres de clases en español con el formato bloque__elemento--variante.
+   ============================================================================= */
+
+/* ---------- Encabezado ---------- */
+.encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--espacio-pequeno) var(--espacio-medio);
+}
+
+/* ---------- Botones ---------- */
+.boton {
+  display: inline-block;
+  padding: 0.85rem 1.1rem;
+  border-radius: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boton--principal {
+  background: var(--color-marca);
+  color: var(--color-marca-texto);
+  border: 0;
+}
+
+.boton--secundario {
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  border: 1px solid var(--color-borde);
+}
+
+/* ---------- Formularios ---------- */
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-medio);
+}
+
+.formulario__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+/* ---------- Tarjetas del menú ---------- */
+.menu-tarjetas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.tarjeta {
+  background: var(--color-superficie);
+  border-radius: var(--radio-borde);
+  padding: var(--espacio-medio);
+  color: var(--color-texto);
+  text-decoration: none;
+}
+
+.tarjeta--destacada {
+  grid-column: span 2;
+  background: var(--color-acento);
+}
+
+/* ---------- Mensajes del sistema ---------- */
+.mensaje--success { background: var(--color-exito-fondo); color: var(--color-exito); }
+.mensaje--warning { background: var(--color-aviso-fondo); color: var(--color-aviso); }
+.mensaje--error   { background: var(--color-error-fondo); color: var(--color-error); }
+
+/* PENDIENTE (frontend): completar el diseño de cada componente. */

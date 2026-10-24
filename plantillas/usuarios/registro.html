@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Crear cuenta · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Crear cuenta #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="registro">
+  <h1>Crear cuenta</h1>
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <label class="formulario__campo">Nombre completo <input type="text" name="nombre"></label>
+    <label class="formulario__campo">RUT <input type="text" name="rut" placeholder="15.234.678-9"></label>
+    <label class="formulario__campo">Correo <input type="email" name="correo"></label>
+    <label class="formulario__campo">Teléfono <input type="tel" name="telefono"></label>
+    <label class="formulario__campo">Contraseña <input type="password" name="contrasena" autocomplete="new-password"></label>
+    <label class="formulario__campo">Repetir contraseña <input type="password" name="contrasena_confirmacion" autocomplete="new-password"></label>
+    <label class="formulario__campo">Código de convenio (opcional) <input type="text" name="codigo_convenio"></label>
+    <label class="formulario__casilla"><input type="checkbox" name="acepta_datos"> Acepto el uso de mis datos para gestionar mis pedidos</label>
+    <button type="submit" class="boton boton--principal">Crear cuenta</button>
+  </form>
+</section>
+{% endblock %}

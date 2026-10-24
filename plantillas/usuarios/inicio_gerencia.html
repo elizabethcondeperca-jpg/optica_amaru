@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Panel de gerencia · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Panel de gerencia #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="panel">
+  <h1>Panel de gerencia</h1>
+  <nav class="menu-tarjetas">
+    <a href="{% url 'personal:listado' %}" class="tarjeta">Cuentas del personal</a> {# HU20-HU23 · Ciclo 1 #}
+    <a href="{% url 'catalogo:administrar' %}" class="tarjeta">Catálogo</a>        {# HU35 · Ciclo 1 #}
+    <a href="#" class="tarjeta">Lotes por revisar</a>                                     {# HU28 · Ciclo 2 #}
+    <a href="#" class="tarjeta">Historial e informe anual</a>                             {# HU29 · Ciclo 3 #}
+  </nav>
+</section>
+{% endblock %}

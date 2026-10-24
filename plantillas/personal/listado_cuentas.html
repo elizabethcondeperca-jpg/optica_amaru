@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Cuentas del personal · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Cuentas del personal #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="panel">
+  <h1>Cuentas del personal</h1>
+  <a href="{% url 'personal:nueva' %}" class="boton boton--principal">Nueva cuenta</a>
+  {# PENDIENTE: tabla con nombre, rol y estado (activa/inactiva) #}
+</section>
+{% endblock %}

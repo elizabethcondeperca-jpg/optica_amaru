@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Ingreso del personal · {{ nombre_optica }}{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Ingreso del personal #}
+{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# ======================================================================= #}
+<section class="ingreso">
+  <h1 class="ingreso__titulo">Ingreso del personal</h1>
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    <label class="formulario__campo">Correo
+      <input type="email" name="correo" autocomplete="username">
+    </label>
+    <label class="formulario__campo">Contraseña
+      <input type="password" name="contrasena" autocomplete="current-password">
+    </label>
+    <button type="submit" class="boton boton--principal">Ingresar</button>
+  </form>
+  <a href="{% url 'usuarios:ingresar' %}">Volver al ingreso de clientes</a>
+</section>
+{% endblock %}

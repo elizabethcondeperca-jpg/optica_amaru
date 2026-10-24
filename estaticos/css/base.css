@@ -1,0 +1,54 @@
+/* =============================================================================
+   ESTILOS BASE
+   Reglas generales para todo el sitio (diseño mobile-first).
+   ============================================================================= */
+
+/* ---------- Reinicio básico ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--fuente-texto);
+  font-size: var(--tamano-texto);
+  line-height: 1.45;
+}
+
+/* ---------- Letra grande (botón Aa+) ---------- */
+html.letra-grande {
+  font-size: 115%;
+}
+
+/* ---------- Títulos ---------- */
+h1,
+h2,
+h3 {
+  font-family: var(--fuente-titulos);
+  margin: 0 0 var(--espacio-medio);
+}
+
+/* ---------- Contenido principal ---------- */
+.contenido-principal {
+  max-width: 440px;               /* ancho de celular; se ajusta en escritorio */
+  margin: 0 auto;
+  padding: var(--espacio-medio);
+}
+
+/* ---------- Accesibilidad: foco visible con teclado ---------- */
+:focus-visible {
+  outline: 2px solid var(--color-marca);
+  outline-offset: 2px;
+}
+
+/* ---------- Respetar a quienes prefieren menos animación ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
