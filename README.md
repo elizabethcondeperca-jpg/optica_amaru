@@ -82,7 +82,7 @@ optica_amaru/
 ├── plantillas/           HTML (base.html, parciales y una carpeta por módulo)
 ├── estaticos/            CSS, JavaScript e imágenes del sitio
 │   ├── css/              variables.css · base.css · componentes.css · utilidades.css
-│   ├── js/               principal.js
+│   ├── js/               principal · modo_vista · menu_lateral · codigo_verificacion
 │   └── imagenes/
 ├── requisitos.txt        Dependencias
 ├── .env.ejemplo          Modelo del archivo de configuración local

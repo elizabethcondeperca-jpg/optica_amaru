@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}Tus datos personales · {{ nombre_optica }}{% endblock %}
+{% block titulo %}Tus datos personales · Óptica Amaru{% endblock %}
 
 {% block estilos %}
   <link rel="stylesheet" href="{% static 'css/paginas/datos_personales.css' %}">
@@ -73,18 +73,15 @@
   </a>
 
   {# ----- Casilla y botón (el botón se activa al marcar la casilla) ----- #}
-  <form method="post" class="datos__formulario" data-formulario-conocimiento>
+  {# El botón se ve desactivado hasta marcar la casilla (datos_personales.css) #}
+  <form method="post" class="datos__formulario">
     {% csrf_token %}
     <label class="casilla">
-      <input type="checkbox" name="toma_conocimiento" class="casilla__control" required data-casilla-conocimiento>
+      <input type="checkbox" name="toma_conocimiento" class="casilla__control" required>
       <span class="casilla__caja" aria-hidden="true"></span>
       <span class="casilla__texto">Leí y tomo conocimiento de cómo se usan mis datos.</span>
     </label>
-    <button type="submit" class="boton boton--principal" data-boton-continuar disabled>Continuar</button>
+    <button type="submit" class="boton boton--principal datos__continuar">Continuar</button>
   </form>
 </section>
-{% endblock %}
-
-{% block scripts %}
-  <script src="{% static 'js/datos_personales.js' %}"></script>
 {% endblock %}

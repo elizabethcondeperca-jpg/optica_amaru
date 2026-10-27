@@ -93,8 +93,9 @@
   font-size: 0.85rem;
 }
 
-/* Elementos ocultos cuando no es convenio (código y ayudas) */
-[data-solo-convenio][hidden] {
+/* Código de convenio y sus ayudas: solo se ven si el tipo elegido es
+   "Empresa en convenio". Lo hace CSS con :has(), sin JavaScript. */
+.registro__tarjeta:not(:has(#campo-tipo-cliente option[value="convenio"]:checked)) [data-solo-convenio] {
   display: none;
 }
 

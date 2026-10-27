@@ -1,78 +1,54 @@
 """
-Modelo de usuario del sistema.
+Modelo de usuario del sistema Óptica Amaru.
 
-IMPORTANTE: el modelo de usuario debe quedar definido antes de la primera
-migración. Si el equipo quiere cambiarlo (por ejemplo, usar una tabla ROL como
-en el modelo de datos), hay que hacerlo ANTES de que alguien cargue datos reales.
+Usuario hereda de AbstractUser (el usuario que ya trae Django, con contraseña,
+nombre, apellido, correo, etc.) y le agrega los datos de la óptica.
+
+El RUT se guarda en el campo "username" de Django: así se inicia sesión con el
+RUT sin tener que programar nada extra.
+
+IMPORTANTE: si se cambia este modelo hay que borrar la base de datos, crearla
+de nuevo y ejecutar makemigrations y migrate (todavía no hay datos reales).
 """
 
-from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 from .validadores import formatear_rut, validar_rut
 
 
-class GestorUsuarios(BaseUserManager):
-    """Crea usuarios usando el RUT como identificador en vez del nombre de usuario."""
-
-    use_in_migrations = True
-
-    def _crear_usuario(self, rut, email, password, **campos_extra):
-        if not rut:
-            raise ValueError("El RUT es obligatorio.")
-        usuario = self.model(rut=formatear_rut(rut), email=self.normalize_email(email), **campos_extra)
-        usuario.set_password(password)
-        usuario.save(using=self._db)
-        return usuario
-
-    def create_user(self, rut, email=None, password=None, **campos_extra):
-        campos_extra.setdefault("is_staff", False)
-        campos_extra.setdefault("is_superuser", False)
-        return self._crear_usuario(rut, email, password, **campos_extra)
-
-    def create_superuser(self, rut, email=None, password=None, **campos_extra):
-        campos_extra.setdefault("is_staff", True)
-        campos_extra.setdefault("is_superuser", True)
-        campos_extra.setdefault("rol", Usuario.Rol.GERENTE)
-        return self._crear_usuario(rut, email, password, **campos_extra)
-
-
 class Usuario(AbstractUser):
-    """Cuenta del sistema. El rol define qué menú y qué funciones ve cada persona."""
+    """Cuenta del sistema: cliente, trabajador o gerente."""
 
-    class Rol(models.TextChoices):
-        CLIENTE = "cliente", "Cliente"
-        TRABAJADOR = "trabajador", "Trabajador de la óptica"
-        GERENTE = "gerente", "Gerente/Administrador"
+    # Opciones de rol: (valor que se guarda, texto que se muestra)
+    ROLES = [
+        ("cliente", "Cliente"),
+        ("trabajador", "Trabajador de la óptica"),
+        ("gerente", "Gerente/Administrador"),
+    ]
 
-    # Se reemplaza el nombre de usuario de Django por el RUT
-    username = None
-    rut = models.CharField("RUT", max_length=12, unique=True, validators=[validar_rut])
+    # Opciones de tipo de cliente (RF01)
+    TIPOS_CLIENTE = [
+        ("convenio", "Empresa en convenio"),
+        ("empresa", "Empresa (sin convenio)"),
+        ("particular", "Particular"),
+    ]
+
+    # El "nombre de usuario" de Django es el RUT (ej.: 15.234.678-9)
+    username = models.CharField("RUT", max_length=12, unique=True, validators=[validar_rut])
     email = models.EmailField("correo", unique=True)
     telefono = models.CharField("teléfono", max_length=15, blank=True)
-    rol = models.CharField(max_length=12, choices=Rol.choices, default=Rol.CLIENTE)
-
-    USERNAME_FIELD = "rut"
-    REQUIRED_FIELDS = ["email"]
-
-    objects = GestorUsuarios()
-
-    class Meta:
-        verbose_name = "usuario"
-        verbose_name_plural = "usuarios"
+    domicilio = models.CharField(max_length=150, blank=True)
+    rol = models.CharField(max_length=12, choices=ROLES, default="cliente")
+    tipo_cliente = models.CharField("tipo de cliente", max_length=12, choices=TIPOS_CLIENTE, blank=True)
 
     def save(self, *args, **kwargs):
         # El RUT siempre se guarda con el mismo formato: 15.234.678-9
-        self.rut = formatear_rut(self.rut)
+        self.username = formatear_rut(self.username)
+        # El superusuario (createsuperuser) es la gerente
+        if self.is_superuser:
+            self.rol = "gerente"
         super().save(*args, **kwargs)
 
-    @property
-    def es_cliente(self):
-        return self.rol == self.Rol.CLIENTE
-
-    @property
-    def es_personal(self):
-        return self.rol in (self.Rol.TRABAJADOR, self.Rol.GERENTE)
-
     def __str__(self):
-        return f"{self.get_full_name() or self.rut} ({self.get_rol_display()})"
+        return f"{self.first_name or self.username} ({self.get_rol_display()})"

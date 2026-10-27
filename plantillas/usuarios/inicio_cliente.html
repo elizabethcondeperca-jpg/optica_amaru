@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}Inicio · {{ nombre_optica }}{% endblock %}
+{% block titulo %}Inicio · Óptica Amaru{% endblock %}
 
 {% block estilos %}
   <link rel="stylesheet" href="{% static 'css/paginas/inicio_cliente.css' %}">
@@ -14,7 +14,7 @@
 {# ========================================================================= #}
 {% block encabezado %}
 <header class="cabecera-cliente">
-  <button type="button" class="boton-icono boton-icono--naranja" data-abrir-menu
+  <button type="button" id="boton-abrir-menu" class="boton-icono boton-icono--naranja"
           aria-controls="menu-lateral" aria-expanded="false" aria-label="Abrir menú">
     {% include "iconos/menu.svg" %}
   </button>

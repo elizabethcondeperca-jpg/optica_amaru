@@ -7,9 +7,9 @@
 {# ========================================================================= #}
 
 {# Fondo oscuro: al tocarlo se cierra el menú #}
-<div class="menu-lateral__fondo" data-cerrar-menu></div>
+<div id="fondo-menu" class="menu-lateral__fondo"></div>
 
-<aside id="menu-lateral" class="menu-lateral" aria-label="Menú" inert>
+<aside id="menu-lateral" class="menu-lateral" aria-label="Menú">
 
   {# ----- Cabecera: logo, nombre y botón cerrar ----- #}
   <div class="menu-lateral__cabecera">
@@ -18,7 +18,7 @@
       <span class="menu-lateral__nombre">{{ user.first_name|default:"Cliente" }}</span>
       <span class="menu-lateral__rol">Óptica Amaru</span>
     </div>
-    <button type="button" class="boton-icono" data-cerrar-menu aria-label="Cerrar menú">
+    <button type="button" id="boton-cerrar-menu" class="boton-icono" aria-label="Cerrar menú">
       {% include "iconos/cerrar.svg" %}
     </button>
   </div>
@@ -64,7 +64,7 @@
         Filtro de luz azul
         <span class="interruptor__detalle">Colores más cálidos y suaves</span>
       </span>
-      <input type="checkbox" role="switch" class="interruptor__control" data-preferencia-vista="filtro-luz-azul">
+      <input type="checkbox" role="switch" class="interruptor__control" id="interruptor-filtro">
       <span class="interruptor__pista" aria-hidden="true"></span>
     </label>
 
@@ -74,7 +74,7 @@
         Modo nocturno
         <span class="interruptor__detalle">Fondo oscuro para la noche</span>
       </span>
-      <input type="checkbox" role="switch" class="interruptor__control" data-preferencia-vista="modo-nocturno">
+      <input type="checkbox" role="switch" class="interruptor__control" id="interruptor-nocturno">
       <span class="interruptor__pista" aria-hidden="true"></span>
     </label>
   </section>

@@ -1,10 +1,9 @@
 """Sección Contáctanos (HU33)."""
 
-from django.views.generic import TemplateView
+from django.shortcuts import render
 
 
-class ContactoVista(TemplateView):
+def contacto(request):
     """WhatsApp, redes sociales, teléfonos, dirección y horario de la óptica."""
-
-    template_name = "contacto/contacto.html"
-    # PENDIENTE (backend): leer los datos desde el modelo DatoContacto (editable por la gerente).
+    # PENDIENTE (backend): leer los datos desde un modelo editable por la gerente.
+    return render(request, "contacto/contacto.html")

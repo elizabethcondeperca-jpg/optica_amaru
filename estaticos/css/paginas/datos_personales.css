@@ -150,3 +150,11 @@
   gap: var(--espacio-medio);
   margin: var(--espacio-grande) 0 var(--espacio-medio);
 }
+
+/* "Continuar" se ve desactivado hasta marcar la casilla (solo CSS, sin JS).
+   Igual la casilla es obligatoria (required) y el backend lo vuelve a revisar. */
+.datos__formulario:has(.casilla__control:not(:checked)) .datos__continuar {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}

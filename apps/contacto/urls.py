@@ -7,5 +7,5 @@ from . import views
 app_name = "contacto"
 
 urlpatterns = [
-    path("", views.ContactoVista.as_view(), name="contacto"),
+    path("", views.contacto, name="contacto"),
 ]

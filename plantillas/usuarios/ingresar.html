@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}Ingresar · {{ nombre_optica }}{% endblock %}
+{% block titulo %}Ingresar · Óptica Amaru{% endblock %}
 
 {# Estilos propios de esta página #}
 {% block estilos %}
@@ -15,6 +15,11 @@
 {% block pie %}{% endblock %}
 
 {% block contenido %}
+{# Pantalla de bienvenida con el logo: la vista la muestra una vez por sesión #}
+{% if mostrar_bienvenida %}
+  {% include "parciales/_bienvenida.html" %}
+{% endif %}
+
 <section class="ingreso" aria-labelledby="titulo-ingreso">
 
   {# ===================================================================== #}
@@ -38,7 +43,7 @@
     {# Tipo de cliente: lista desplegable #}
     <div class="formulario__campo">
       <label for="campo-tipo-cliente" id="etiqueta-tipo-cliente" class="formulario__etiqueta">Tipo de cliente</label>
-      <select id="campo-tipo-cliente" name="tipo_cliente" class="formulario__control" data-desplegable required>
+      <select id="campo-tipo-cliente" name="tipo_cliente" class="formulario__control" required>
         <option value="convenio" selected>Empresa en convenio</option>
         <option value="empresa">Empresa (sin convenio)</option>
         <option value="particular">Particular</option>
