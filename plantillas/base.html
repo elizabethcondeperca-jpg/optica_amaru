@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block titulo %}{{ nombre_optica }}{% endblock %}</title>
+  <title>{% block titulo %}Óptica Amaru{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'imagenes/logo_optica_amaru.png' %}">
 
   {# ===== Tipografías de la guía de estilo (Google Fonts) ===== #}
@@ -21,15 +21,11 @@
   {# Estilos propios de cada página #}
   {% block estilos %}{% endblock %}
 
-  {# Bienvenida y protección de la vista: van en el <head> para activarse #}
-  {# antes de dibujar la página (sin parpadeos)                           #}
-  <script src="{% static 'js/bienvenida.js' %}"></script>
+  {# Protección de la vista: va en el <head> para aplicar el modo nocturno #}
+  {# antes de dibujar la página (sin parpadeo blanco)                      #}
   <script src="{% static 'js/modo_vista.js' %}"></script>
 </head>
 <body class="{% block clase_cuerpo %}{% endblock %}">
-
-  {# ===== Pantalla de bienvenida con el logo (solo al abrir la app) ===== #}
-  {% include "parciales/_bienvenida.html" %}
 
   {# ===== Encabezado ===== #}
   {% block encabezado %}
@@ -51,7 +47,6 @@
 
   {# ===== Scripts ===== #}
   <script src="{% static 'js/principal.js' %}"></script>
-  <script src="{% static 'js/desplegable.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

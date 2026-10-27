@@ -1,88 +1,79 @@
 /* =============================================================================
    PROTECCIÓN DE LA VISTA · Óptica Amaru
-   Filtro de luz azul y modo nocturno (interruptores del menú lateral).
-   - Se carga en el <head> para aplicar la preferencia ANTES de dibujar la
-     página (así no hay un parpadeo blanco al usar el modo nocturno).
-   - La preferencia se guarda en el navegador y vale para todas las páginas.
-   - Modo nocturno: si la persona nunca lo ha cambiado a mano, sigue la
-     configuración del celular o computador (modo oscuro del sistema).
-     Cuando lo cambia en la app, se respeta lo que eligió.
-   - Interruptores: <input type="checkbox" data-preferencia-vista="...">
+   Modo nocturno y filtro de luz azul (interruptores del menú lateral).
+
+   Cómo funciona:
+   - Se pone una clase en la etiqueta <html> ("modo-nocturno" o
+     "filtro-luz-azul") y el CSS (variables.css y componentes.css) cambia
+     los colores.
+   - Lo que elige la persona se guarda en el navegador (localStorage), así
+     se mantiene al cambiar de página.
+   - Si nunca eligió el modo nocturno, se usa el modo del celular o
+     computador (claro u oscuro).
+   - Este archivo se carga en el <head> para aplicar los colores antes de
+     dibujar la página (así no hay un parpadeo blanco).
    ============================================================================= */
 
-"use strict";
+const raiz = document.documentElement;   // la etiqueta <html>
 
-(function iniciarProteccionVista() {
-  const raiz = document.documentElement;
+/* ---------- 1. Al abrir la página: aplicar lo que se eligió antes ---------- */
 
-  // Preferencia (valor de data-preferencia-vista) → clase que se pone en <html>
-  const PREFERENCIAS = {
-    "filtro-luz-azul": "filtro-luz-azul",
-    "modo-nocturno": "modo-nocturno",
-  };
+// Modo nocturno: "1" = activado, "0" = desactivado, null = nunca lo eligió
+const modoNocturnoGuardado = localStorage.getItem("vista-modo-nocturno");
 
-  // Modo oscuro del sistema (celular o computador)
-  const sistemaOscuro = window.matchMedia
-    ? window.matchMedia("(prefers-color-scheme: dark)")
-    : null;
+if (modoNocturnoGuardado === "1") {
+  raiz.classList.add("modo-nocturno");
+} else if (modoNocturnoGuardado === null) {
+  // Nunca lo eligió: se usa el modo del celular o computador
+  const sistemaOscuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  if (sistemaOscuro) {
+    raiz.classList.add("modo-nocturno");
+  }
+}
 
-  // Devuelve true/false si la persona eligió algo, o null si nunca eligió
-  function leerPreferencia(nombre) {
-    try {
-      const valor = localStorage.getItem("vista-" + nombre);
-      return valor === null ? null : valor === "1";
-    } catch (error) {
-      return null; // sin almacenamiento disponible
-    }
+// Filtro de luz azul: solo se activa si la persona lo eligió
+if (localStorage.getItem("vista-filtro-luz-azul") === "1") {
+  raiz.classList.add("filtro-luz-azul");
+}
+
+/* ---------- 2. Funciones de los interruptores ---------- */
+
+function cambiarModoNocturno(evento) {
+  const activado = evento.target.checked;
+  if (activado) {
+    raiz.classList.add("modo-nocturno");
+    localStorage.setItem("vista-modo-nocturno", "1");
+  } else {
+    raiz.classList.remove("modo-nocturno");
+    localStorage.setItem("vista-modo-nocturno", "0");
+  }
+}
+
+function cambiarFiltroLuzAzul(evento) {
+  const activado = evento.target.checked;
+  if (activado) {
+    raiz.classList.add("filtro-luz-azul");
+    localStorage.setItem("vista-filtro-luz-azul", "1");
+  } else {
+    raiz.classList.remove("filtro-luz-azul");
+    localStorage.setItem("vista-filtro-luz-azul", "0");
+  }
+}
+
+/* ---------- 3. Cuando la página terminó de cargar: conectar los interruptores ---------- */
+
+document.addEventListener("DOMContentLoaded", function () {
+  const interruptorNocturno = document.getElementById("interruptor-nocturno");
+  const interruptorFiltro = document.getElementById("interruptor-filtro");
+
+  // Solo existen en las páginas que tienen el menú lateral
+  if (interruptorNocturno) {
+    interruptorNocturno.checked = raiz.classList.contains("modo-nocturno");
+    interruptorNocturno.addEventListener("change", cambiarModoNocturno);
   }
 
-  // Valor que se aplica: lo elegido o, si no hay, el valor por defecto
-  function valorActual(nombre) {
-    const elegido = leerPreferencia(nombre);
-    if (elegido !== null) return elegido;
-    if (nombre === "modo-nocturno" && sistemaOscuro) return sistemaOscuro.matches;
-    return false;
+  if (interruptorFiltro) {
+    interruptorFiltro.checked = raiz.classList.contains("filtro-luz-azul");
+    interruptorFiltro.addEventListener("change", cambiarFiltroLuzAzul);
   }
-
-  function guardarPreferencia(nombre, activa) {
-    try {
-      localStorage.setItem("vista-" + nombre, activa ? "1" : "0");
-    } catch (error) {
-      /* sin almacenamiento: solo aplica en esta página */
-    }
-  }
-
-  // 1) Aplicar de inmediato lo que el cliente eligió antes
-  Object.keys(PREFERENCIAS).forEach(function (nombre) {
-    raiz.classList.toggle(PREFERENCIAS[nombre], valorActual(nombre));
-  });
-
-  // Si cambia el modo del sistema (ej.: el celular pasa a oscuro de noche)
-  // y la persona no eligió a mano, la app cambia junto con él.
-  if (sistemaOscuro && sistemaOscuro.addEventListener) {
-    sistemaOscuro.addEventListener("change", function () {
-      if (leerPreferencia("modo-nocturno") !== null) return;
-      const activo = sistemaOscuro.matches;
-      raiz.classList.toggle("modo-nocturno", activo);
-      const interruptor = document.querySelector('[data-preferencia-vista="modo-nocturno"]');
-      if (interruptor) interruptor.checked = activo;
-    });
-  }
-
-  // 2) Conectar los interruptores cuando la página termine de cargar
-  document.addEventListener("DOMContentLoaded", function () {
-    const interruptores = document.querySelectorAll("[data-preferencia-vista]");
-
-    interruptores.forEach(function (interruptor) {
-      const nombre = interruptor.dataset.preferenciaVista;
-      if (!PREFERENCIAS[nombre]) return;
-
-      interruptor.checked = raiz.classList.contains(PREFERENCIAS[nombre]);
-
-      interruptor.addEventListener("change", function () {
-        raiz.classList.toggle(PREFERENCIAS[nombre], interruptor.checked);
-        guardarPreferencia(nombre, interruptor.checked);
-      });
-    });
-  });
-})();
+});

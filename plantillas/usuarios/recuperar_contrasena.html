@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}Recuperar contraseña · {{ nombre_optica }}{% endblock %}
+{% block titulo %}Recuperar contraseña · Óptica Amaru{% endblock %}
 
 {% block estilos %}
   <link rel="stylesheet" href="{% static 'css/paginas/cuenta.css' %}">
@@ -38,7 +38,7 @@
       {% csrf_token %}
       <div class="formulario__campo">
         <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-        <input id="campo-rut" type="text" name="rut" class="formulario__control" data-formato-rut
+        <input id="campo-rut" type="text" name="rut" class="formulario__control"
                autocomplete="username" placeholder="15.234.678-9" maxlength="12" required autofocus>
       </div>
       <button type="submit" class="boton boton--principal">Enviar código</button>
@@ -49,8 +49,4 @@
     ¿Ya no tienes acceso a tu correo? <a href="{% url 'contacto:contacto' %}">Contáctanos</a>
   </p>
 </section>
-{% endblock %}
-
-{% block scripts %}
-  <script src="{% static 'js/formato_rut.js' %}"></script>
 {% endblock %}

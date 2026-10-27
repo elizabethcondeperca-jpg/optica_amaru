@@ -1,4 +1,4 @@
-"""Registro del modelo Usuario en el panel de administración."""
+"""Registro del modelo Usuario en el panel de administración (/administracion/)."""
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
@@ -8,16 +8,12 @@ from .models import Usuario
 
 @admin.register(Usuario)
 class UsuarioAdmin(UserAdmin):
-    ordering = ("rut",)
-    list_display = ("rut", "first_name", "last_name", "email", "rol", "is_active")
-    list_filter = ("rol", "is_active")
-    search_fields = ("rut", "first_name", "last_name", "email")
-    fieldsets = (
-        (None, {"fields": ("rut", "password")}),
-        ("Datos personales", {"fields": ("first_name", "last_name", "email", "telefono")}),
-        ("Rol y permisos", {"fields": ("rol", "is_active", "is_staff", "is_superuser", "groups")}),
-        ("Fechas", {"fields": ("last_login", "date_joined")}),
-    )
-    add_fieldsets = (
-        (None, {"classes": ("wide",), "fields": ("rut", "email", "rol", "password1", "password2")}),
+    # Columnas del listado
+    list_display = ["username", "first_name", "last_name", "email", "rol", "is_active"]
+    list_filter = ["rol", "is_active"]
+    search_fields = ["username", "first_name", "last_name", "email"]
+
+    # Se agregan los campos de la óptica al formulario de edición
+    fieldsets = UserAdmin.fieldsets + (
+        ("Datos de la óptica", {"fields": ["rol", "telefono", "domicilio", "tipo_cliente"]}),
     )

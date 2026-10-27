@@ -1,16 +1,15 @@
 """Catálogo de armazones (HU34 a HU36)."""
 
-from django.views.generic import TemplateView
+from django.shortcuts import render
 
 
-class ListadoCatalogoVista(TemplateView):
-    """Catálogo visible para todos, con sugerencias según el tipo de cliente."""
-
-    template_name = "catalogo/listado.html"
+def listado(request):
+    """Catálogo visible para todos."""
     # PENDIENTE (backend): modelos Armazon y ArmazonVariante, filtros por tipo, color y talla.
+    return render(request, "catalogo/listado.html")
 
 
-class AdministrarCatalogoVista(TemplateView):
+def administrar(request):
     """Agregar, editar y desactivar productos (solo gerente)."""
-
-    template_name = "catalogo/administrar.html"
+    # PENDIENTE (backend): listado de armazones y ModelForm para agregar y editar.
+    return render(request, "catalogo/administrar.html")

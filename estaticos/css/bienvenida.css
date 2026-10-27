@@ -2,21 +2,13 @@
    PANTALLA DE BIENVENIDA
    Aparece al abrir la app: el logo entra suave sobre un fondo blanco a crema,
    una barra naranja (color del logo) se llena y luego la pantalla se desvanece.
-   Duración total: 3,1 segundos.
-   Si se cambian los tiempos, actualizar también DURACION_MS en js/bienvenida.js.
+   Duración total: 3,1 segundos. Todo es CSS: no usa JavaScript.
+   La plantilla parciales/_bienvenida.html solo se incluye en el ingreso, y la
+   vista "ingresar" la muestra una vez por sesión.
    ============================================================================= */
 
-/* ---------- Oculta por defecto: solo se ve si el script la activa ---------- */
-.bienvenida {
-  display: none;
-}
-
-html.mostrar-bienvenida body {
-  overflow: hidden;                     /* evita que se mueva la página de fondo */
-}
-
 /* ---------- Capa que cubre toda la pantalla ---------- */
-html.mostrar-bienvenida .bienvenida {
+.bienvenida {
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -26,7 +18,7 @@ html.mostrar-bienvenida .bienvenida {
   background: linear-gradient(180deg,
               var(--color-pantalla) 0%,
               var(--color-superficie) 100%);
-  cursor: pointer;
+  cursor: pointer;                      /* se puede tocar para saltarla */
   /* Se desvanece al final, cuando la barra ya se llenó (espera 2,6 s y dura 0,5 s) */
   animation: bienvenida-salida 0.5s ease-in 2.6s forwards;
 }
@@ -76,8 +68,8 @@ html.mostrar-bienvenida .bienvenida {
   animation: bienvenida-carga 1.8s ease-in-out 0.6s both;
 }
 
-/* ---------- Al tocar la pantalla: salida rápida ---------- */
-html.mostrar-bienvenida .bienvenida.bienvenida--saltar {
+/* ---------- Al tocar la pantalla: salida rápida (js/principal.js) ---------- */
+.bienvenida.bienvenida--saltar {
   animation: bienvenida-salida 0.3s ease-in forwards;
 }
 
@@ -97,6 +89,7 @@ html.mostrar-bienvenida .bienvenida.bienvenida--saltar {
   to   { transform: scaleX(1); }
 }
 
+/* Al terminar queda invisible y deja de tapar la página (visibility: hidden) */
 @keyframes bienvenida-salida {
   to { opacity: 0; visibility: hidden; }
 }
@@ -111,7 +104,7 @@ html.mostrar-bienvenida .bienvenida.bienvenida--saltar {
     animation: none;
   }
 
-  html.mostrar-bienvenida .bienvenida {
+  .bienvenida {
     animation: bienvenida-salida 0.3s ease-in 0.7s forwards;
   }
 }

@@ -1,17 +1,15 @@
 """Cuentas del personal de la óptica (HU20 a HU23). Solo la gerente las administra."""
 
-from django.views.generic import TemplateView
+from django.shortcuts import render
 
 
-class ListadoCuentasVista(TemplateView):
+def listado_cuentas(request):
     """Listado de cuentas con rol y estado (HU23)."""
+    # PENDIENTE (backend): Usuario.objects.exclude(rol="cliente") y enviarlas a la plantilla.
+    return render(request, "personal/listado_cuentas.html")
 
-    template_name = "personal/listado_cuentas.html"
-    # PENDIENTE (backend): listar usuarios del personal y filtrar por rol y estado.
 
-
-class FormularioCuentaVista(TemplateView):
+def formulario_cuenta(request):
     """Crear o editar una cuenta del personal (HU20, HU21, HU22)."""
-
-    template_name = "personal/formulario_cuenta.html"
-    # PENDIENTE (backend): formulario, validación de correo único y desactivación.
+    # PENDIENTE (backend): ModelForm de Usuario con nombre, RUT, correo, rol y activo.
+    return render(request, "personal/formulario_cuenta.html")

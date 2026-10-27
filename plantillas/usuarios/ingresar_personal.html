@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}Acceso del personal · {{ nombre_optica }}{% endblock %}
+{% block titulo %}Acceso del personal · Óptica Amaru{% endblock %}
 
 {% block estilos %}
   <link rel="stylesheet" href="{% static 'css/paginas/ingresar_personal.css' %}">
@@ -46,7 +46,7 @@
 
     <div class="formulario__campo">
       <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-      <input id="campo-rut" type="text" name="rut" class="formulario__control" data-formato-rut
+      <input id="campo-rut" type="text" name="rut" class="formulario__control"
              autocomplete="username" placeholder="15.234.678-9" maxlength="12" required>
     </div>
 
@@ -72,8 +72,4 @@
   </form>
 
 </section>
-{% endblock %}
-
-{% block scripts %}
-  <script src="{% static 'js/formato_rut.js' %}"></script>
 {% endblock %}

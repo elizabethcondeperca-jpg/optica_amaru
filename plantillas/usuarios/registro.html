@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}Crear cuenta · {{ nombre_optica }}{% endblock %}
+{% block titulo %}Crear cuenta · Óptica Amaru{% endblock %}
 
 {% block estilos %}
   <link rel="stylesheet" href="{% static 'css/paginas/registro.css' %}">
@@ -47,14 +47,14 @@
       <div class="formulario__campo">
         <label for="campo-tipo-cliente" class="formulario__etiqueta">¿Cómo compras tus lentes?</label>
         <select id="campo-tipo-cliente" name="tipo_cliente" class="formulario__control"
-                data-desplegable data-controla-convenio required>
+                required>
           <option value="convenio" selected>Empresa en convenio</option>
           <option value="empresa">Empresa (sin convenio)</option>
           <option value="particular">Particular</option>
         </select>
       </div>
 
-      {# Solo se muestra con "Empresa en convenio" (js/registro.js) — RF04 #}
+      {# Solo se muestra con "Empresa en convenio" (lo hace registro.css) — RF04 #}
       <div class="formulario__campo" data-solo-convenio>
         <label for="campo-codigo-convenio" class="formulario__etiqueta">Código de convenio</label>
         <input id="campo-codigo-convenio" type="text" name="codigo_convenio" class="formulario__control"
@@ -80,7 +80,7 @@
 
       <div class="formulario__campo">
         <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-        <input id="campo-rut" type="text" name="rut" class="formulario__control" data-formato-rut
+        <input id="campo-rut" type="text" name="rut" class="formulario__control"
                autocomplete="username" placeholder="15.234.678-9" maxlength="12" required>
       </div>
 
@@ -95,7 +95,7 @@
         <input id="campo-domicilio" type="text" name="domicilio" class="formulario__control"
                autocomplete="street-address" placeholder="Ej.: Av. Granaderos 2450, Calama"
                aria-describedby="ayuda-domicilio" required>
-        {# Ayuda solo para convenio (js/registro.js) #}
+        {# Ayuda solo para convenio (lo hace registro.css) #}
         <p id="ayuda-domicilio" class="formulario__ayuda" data-solo-convenio>Lo piden algunos sindicatos en la autorización de descuento.</p>
       </div>
     </fieldset>
@@ -155,9 +155,4 @@
     ¿Ya tienes cuenta? <a href="{% url 'usuarios:ingresar' %}">Ingresa aquí</a>
   </p>
 </section>
-{% endblock %}
-
-{% block scripts %}
-  <script src="{% static 'js/formato_rut.js' %}"></script>
-  <script src="{% static 'js/registro.js' %}"></script>
 {% endblock %}

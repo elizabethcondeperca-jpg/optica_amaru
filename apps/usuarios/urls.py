@@ -1,4 +1,4 @@
-"""Rutas de inicio de sesión, registro e inicio por rol."""
+"""Rutas del módulo usuarios."""
 
 from django.urls import path
 
@@ -7,20 +7,22 @@ from . import views
 app_name = "usuarios"
 
 urlpatterns = [
-    # Acceso
-    path("", views.IngresarClienteVista.as_view(), name="ingresar"),
-    path("ingresar/personal/", views.IngresarPersonalVista.as_view(), name="ingresar_personal"),
-    path("registro/", views.RegistroVista.as_view(), name="registro"),
-    path("salir/", views.CerrarSesionVista.as_view(), name="salir"),
-    path("verificar-correo/", views.VerificarCorreoVista.as_view(), name="verificar_correo"),
-    path("recuperar-contrasena/", views.RecuperarContrasenaVista.as_view(), name="recuperar_contrasena"),
-    path("recuperar-contrasena/nueva/", views.NuevaContrasenaVista.as_view(), name="nueva_contrasena"),
+    # Ingreso y registro
+    path("", views.ingresar, name="ingresar"),
+    path("ingresar/personal/", views.ingresar_personal, name="ingresar_personal"),
+    path("registro/", views.registro, name="registro"),
+    path("salir/", views.salir, name="salir"),
+
+    # Verificar correo y recuperar contraseña
+    path("verificar-correo/", views.verificar_correo, name="verificar_correo"),
+    path("recuperar-contrasena/", views.recuperar_contrasena, name="recuperar_contrasena"),
+    path("recuperar-contrasena/nueva/", views.nueva_contrasena, name="nueva_contrasena"),
 
     # Ley N° 21.719
-    path("datos-personales/", views.DatosPersonalesVista.as_view(), name="datos_personales"),
+    path("datos-personales/", views.datos_personales, name="datos_personales"),
 
     # Inicio según el rol
-    path("cliente/inicio/", views.InicioClienteVista.as_view(), name="inicio_cliente"),
-    path("trabajador/inicio/", views.InicioTrabajadorVista.as_view(), name="inicio_trabajador"),
-    path("gerencia/inicio/", views.InicioGerenciaVista.as_view(), name="inicio_gerencia"),
+    path("cliente/inicio/", views.inicio_cliente, name="inicio_cliente"),
+    path("trabajador/inicio/", views.inicio_trabajador, name="inicio_trabajador"),
+    path("gerencia/inicio/", views.inicio_gerencia, name="inicio_gerencia"),
 ]

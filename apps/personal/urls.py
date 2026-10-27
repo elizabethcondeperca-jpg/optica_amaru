@@ -7,6 +7,6 @@ from . import views
 app_name = "personal"
 
 urlpatterns = [
-    path("", views.ListadoCuentasVista.as_view(), name="listado"),
-    path("nueva/", views.FormularioCuentaVista.as_view(), name="nueva"),
+    path("", views.listado_cuentas, name="listado"),
+    path("nueva/", views.formulario_cuenta, name="nueva"),
 ]

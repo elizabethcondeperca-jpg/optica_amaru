@@ -166,6 +166,61 @@ select.formulario__control {
   background-position: right 0.9rem center;
 }
 
+/* ---------- Lista de opciones del select (solo CSS) ---------- */
+/* Chrome y Edge permiten dar estilo a la lista con "appearance: base-select".
+   Los navegadores que aún no lo permiten muestran la lista normal. */
+@supports (appearance: base-select) {
+  select.formulario__control,
+  select.formulario__control::picker(select) {
+    appearance: base-select;
+  }
+
+  /* Se oculta la flecha del navegador: se usa la flecha naranja de arriba */
+  select.formulario__control::picker-icon {
+    display: none;
+  }
+
+  /* Caja que se abre con las opciones */
+  select.formulario__control::picker(select) {
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-campo);
+    background: var(--color-pantalla);
+    box-shadow: 0 14px 34px rgba(26, 26, 26, 0.14);
+  }
+
+  /* Cada opción */
+  select.formulario__control option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.85rem;
+    border-radius: 9px;
+    color: var(--color-texto);
+    cursor: pointer;
+  }
+
+  /* Opción bajo el mouse o elegida con el teclado */
+  select.formulario__control option:hover,
+  select.formulario__control option:focus-visible {
+    outline: none;
+    background: var(--color-naranja-suave);
+  }
+
+  /* Opción seleccionada: texto naranja y check a la derecha */
+  select.formulario__control option:checked {
+    color: var(--color-naranja-oscuro);
+    font-weight: 700;
+  }
+
+  select.formulario__control option::checkmark {
+    order: 1;                         /* el check va al final, a la derecha */
+    color: var(--color-naranja-logo);
+  }
+}
+
 /* Campo con un botón dentro (ej.: mostrar contraseña) */
 .campo-con-boton {
   position: relative;
@@ -807,88 +862,3 @@ html.filtro-luz-azul body::after {
 .mensaje--error   { background: var(--color-error-fondo); color: var(--color-error); }
 .mensaje--info    { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
 
-/* ---------- Lista desplegable personalizada ---------- */
-/* La crea js/desplegable.js a partir de un <select data-desplegable>. */
-.desplegable {
-  position: relative;
-}
-
-/* El select original queda oculto, pero se sigue enviando con el formulario */
-.desplegable select {
-  display: none;
-}
-
-.desplegable__boton {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  text-align: left;
-  cursor: pointer;
-}
-
-.desplegable__flecha {
-  flex-shrink: 0;
-  color: var(--color-naranja-oscuro);
-  transition: transform 0.2s ease;
-}
-
-.desplegable__boton[aria-expanded="true"] {
-  border-color: var(--color-naranja-logo);
-  box-shadow: 0 0 0 3px rgba(238, 106, 36, 0.18);
-}
-
-.desplegable__boton[aria-expanded="true"] .desplegable__flecha {
-  transform: rotate(180deg);
-}
-
-.desplegable__lista {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: 20;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  border: 1px solid var(--color-borde);
-  border-radius: var(--radio-campo);
-  background: var(--color-pantalla);
-  box-shadow: 0 14px 34px rgba(26, 26, 26, 0.14);
-  animation: desplegable-abrir 0.15s ease-out;
-}
-
-.desplegable__opcion {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 0.85rem;
-  border-radius: 9px;
-  cursor: pointer;
-}
-
-/* Opción bajo el mouse o elegida con las flechas del teclado */
-.desplegable__opcion:hover,
-.desplegable__opcion--activa {
-  background: var(--color-naranja-suave);
-}
-
-/* Opción seleccionada: texto naranja y check */
-.desplegable__opcion[aria-selected="true"] {
-  color: var(--color-naranja-oscuro);
-  font-weight: 700;
-}
-
-.desplegable__check {
-  visibility: hidden;
-  color: var(--color-naranja-logo);
-}
-
-.desplegable__opcion[aria-selected="true"] .desplegable__check {
-  visibility: visible;
-}
-
-@keyframes desplegable-abrir {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}

@@ -19,7 +19,7 @@ No se traducen: `manage.py`, `settings.py`, `urls.py`, `models.py`, `views.py`, 
 |---|---|---|
 | Variables y funciones | minúsculas_con_guion_bajo | `monto_cubierto`, `calcular_cobertura()` |
 | Clases y modelos | MayusculaInicial | `Pedido`, `LoteAutorizacion` |
-| Vistas basadas en clases | terminan en `Vista` | `InicioClienteVista` |
+| Vistas | funciones en minúsculas, como en clases | `def inicio_cliente(request):` |
 | Constantes | MAYUSCULAS | `MAXIMO_INTENTOS = 3` |
 | Pruebas | métodos `test_...` (Django lo exige) | `test_rut_invalido` |
 
@@ -62,8 +62,9 @@ No se traducen: `manage.py`, `settings.py`, `urls.py`, `models.py`, `views.py`, 
 
 ## 6. JavaScript
 
-- Archivos en `estaticos/js/`, en español y camelCase: `iniciarBotonLetra()`, `const totalPedido`.
-- `"use strict";` al inicio y comentarios por sección.
+- Archivos en `estaticos/js/`, en español y camelCase: `cambiarModoNocturno()`, `const botonAbrirMenu`.
+- **JavaScript básico**: funciones con `function`, `if`, `getElementById`, `addEventListener`, `classList` y `localStorage`. Si algo se puede hacer solo con CSS o HTML, se hace sin JavaScript.
+- Comentarios por sección que expliquen qué hace cada función.
 
 ## 7. Imágenes y archivos
 
