@@ -7,9 +7,9 @@ nombre, apellido, correo, etc.) y le agrega los datos de la óptica.
 El RUT se guarda en el campo "username" de Django: así se inicia sesión con el
 RUT sin tener que programar nada extra.
 
-IMPORTANTE: si se cambia este modelo hay que borrar la base de datos, crearla
-de nuevo y ejecutar makemigrations y migrate (todavía no hay datos reales).
-"""
+IMPORTANTE: Los cambios en los campos del modelo se aplican mediante migraciones:
+python manage.py makemigrations usuarios
+python manage.py migrate """
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -34,13 +34,18 @@ class Usuario(AbstractUser):
         ("particular", "Particular"),
     ]
 
-    # El "nombre de usuario" de Django es el RUT (ej.: 15.234.678-9)
+    
+    first_name = models.CharField("nombres", max_length=100)
+    last_name = models.CharField("apellidos", max_length=100)
+
+    #Usamos el campo username para guardar el RUT.
     username = models.CharField("RUT", max_length=12, unique=True, validators=[validar_rut])
     email = models.EmailField("correo", unique=True)
     telefono = models.CharField("teléfono", max_length=15, blank=True)
     domicilio = models.CharField(max_length=150, blank=True)
     rol = models.CharField(max_length=12, choices=ROLES, default="cliente")
     tipo_cliente = models.CharField("tipo de cliente", max_length=12, choices=TIPOS_CLIENTE, blank=True)
+    """convenio = models.ForeignKey("convenios.Convenio", on_delete=models.PROTECT, null=True, blank=True, related_name="clientes")"""
 
     def save(self, *args, **kwargs):
         # El RUT siempre se guarda con el mismo formato: 15.234.678-9
@@ -51,4 +56,4 @@ class Usuario(AbstractUser):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.first_name or self.username} ({self.get_rol_display()})"
+        return f"{self.get_full_name() or self.username} ({self.get_rol_display()})"
