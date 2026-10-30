@@ -26,11 +26,7 @@ class Armazon(models.Model):
     tipo_uso = models.CharField("tipo de uso", max_length=10, choices=TIPOS_USO)
     certificacion = models.CharField("certificación", max_length=60, blank=True)
     precio = models.PositiveIntegerField("precio (CLP)")
-    foto = models.ImageField(
-        upload_to="armazones/",
-        blank=True,
-        validators=[FileExtensionValidator(["jpg", "jpeg", "png"]), validar_tamano_foto],
-    )
+    foto = models.ImageField(upload_to="armazones/", blank=True, validators=[FileExtensionValidator(["jpg", "jpeg", "png"]), validar_tamano_foto],)
     # Se desactiva en vez de borrarse, para conservar los pedidos antiguos (HU35).
     activo = models.BooleanField(default=True)
 
@@ -41,7 +37,12 @@ class Armazon(models.Model):
 
     def tiene_stock(self):
         """True si queda al menos una unidad de algún color y talla."""
-        return self.variantes.filter(stock__gt=0).exists()
+        # Con all() aprovecha el prefetch_related del listado.
+        return any(variante.stock > 0 for variante in self.variantes.all())
+
+    def precio_clp(self):
+        """Precio con formato chileno. Ej: 25000 -> '$25.000'."""
+        return f"${self.precio:,}".replace(",", ".")
 
     def __str__(self):
         return self.modelo

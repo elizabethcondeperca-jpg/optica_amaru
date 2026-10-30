@@ -3,11 +3,21 @@
 
 {% block contenido %}
 {# ======================================================================= #}
-{# Catálogo #}
-{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# Catálogo (HU34)                                                         #}
+{# Diseño: pendiente (frontend). El backend ya entrega los datos.          #}
+{#                                                                         #}
+{# armazones: solo los activos. Cada uno trae:                             #}
+{#   modelo, foto, get_tipo_uso_display, certificacion, precio_clp,        #}
+{#   tiene_stock y variantes.all (cada variante: color, talla y stock).    #}
+{#   foto puede venir vacía: usar {% if armazon.foto %} antes de foto.url. #}
+{#                                                                         #}
+{# Filtros: formulario method="get" con los campos tipo, color y talla.    #}
+{#   tipos: lista de pares (valor, texto).                                 #}
+{#   colores y tallas: listas de texto.                                    #}
+{#   tipo, color y talla: lo que eligió el cliente, para dejarlo marcado.  #}
 {# ======================================================================= #}
 <section class="catalogo">
   <h1>Catálogo de armazones</h1>
-  {# PENDIENTE: filtros por tipo, color y talla, y tarjetas de producto #}
+  {# PENDIENTE (frontend): filtros y tarjetas de producto #}
 </section>
 {% endblock %}
