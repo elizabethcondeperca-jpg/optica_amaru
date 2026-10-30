@@ -45,7 +45,7 @@ class Usuario(AbstractUser):
     domicilio = models.CharField(max_length=150, blank=True)
     rol = models.CharField(max_length=12, choices=ROLES, default="cliente")
     tipo_cliente = models.CharField("tipo de cliente", max_length=12, choices=TIPOS_CLIENTE, blank=True)
-    """convenio = models.ForeignKey("convenios.Convenio", on_delete=models.PROTECT, null=True, blank=True, related_name="clientes")"""
+    convenio = models.ForeignKey("convenios.Convenio", on_delete=models.PROTECT, null=True, blank=True, related_name="clientes")
 
     def save(self, *args, **kwargs):
         # El RUT siempre se guarda con el mismo formato: 15.234.678-9
