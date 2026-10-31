@@ -9,4 +9,6 @@ app_name = "personal"
 urlpatterns = [
     path("", views.listado_cuentas, name="listado"),
     path("nueva/", views.formulario_cuenta, name="nueva"),
+    path("<int:pk>/editar/", views.formulario_cuenta, name="editar"),
+    path("<int:pk>/estado/", views.cambiar_estado, name="estado"),
 ]
