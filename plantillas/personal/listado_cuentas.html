@@ -3,12 +3,27 @@
 
 {% block contenido %}
 {# ======================================================================= #}
-{# Cuentas del personal #}
-{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# Cuentas del personal (HU22, HU23)                                       #}
+{# Diseño: pendiente (frontend). El backend ya funciona.                   #}
+{#                                                                         #}
+{# cuentas: trabajadores y gerentes, ya filtradas. Cada una trae:          #}
+{#   pk, username (RUT), get_full_name, get_rol_display e is_active.       #}
+{#   get_full_name puede venir vacío: usar |default:cuenta.username.       #}
+{#                                                                         #}
+{# Filtros: formulario method="get" con los campos rol y estado.           #}
+{#   roles: pares (valor, texto) para las opciones de rol.                 #}
+{#   estado: valores "activa" e "inactiva".                                #}
+{#   rol y estado: lo elegido, para dejarlo marcado.                       #}
+{#                                                                         #}
+{# Enlaces: {% url 'personal:nueva' %}                                     #}
+{#          {% url 'personal:editar' cuenta.pk %}                          #}
+{# Desactivar o activar: formulario method="post" con {% csrf_token %} a   #}
+{#          {% url 'personal:estado' cuenta.pk %}. No funciona con enlace. #}
+{#          No mostrarlo en la propia cuenta: {% if cuenta != user %}.     #}
 {# ======================================================================= #}
 <section class="panel">
   <h1>Cuentas del personal</h1>
   <a href="{% url 'personal:nueva' %}" class="boton boton--principal">Nueva cuenta</a>
-  {# PENDIENTE: tabla con nombre, rol y estado (activa/inactiva) #}
+  {# PENDIENTE (frontend): filtros y tabla con nombre, rol, estado y acciones #}
 </section>
 {% endblock %}
