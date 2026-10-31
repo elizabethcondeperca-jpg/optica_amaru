@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.personal",   # Cuentas del personal de la óptica
     "apps.catalogo",   # Catálogo de armazones
     "apps.contacto",   # Sección Contáctanos
+    "apps.convenios", # Sección Convenios
 ]
 
 MIDDLEWARE = [

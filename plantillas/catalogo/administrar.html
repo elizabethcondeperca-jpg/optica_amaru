@@ -3,11 +3,21 @@
 
 {% block contenido %}
 {# ======================================================================= #}
-{# Administrar catálogo #}
-{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# Administrar catálogo (HU35)                                             #}
+{# Diseño: pendiente (frontend). El backend ya funciona.                   #}
+{#                                                                         #}
+{# armazones: todos, incluidos los inactivos. Cada uno trae:               #}
+{#   pk, modelo, foto, get_tipo_uso_display, precio_clp, activo y          #}
+{#   stock_total (viene vacío sin variantes: usar |default:0).             #}
+{#   foto puede venir vacía: usar {% if armazon.foto %} antes de foto.url. #}
+{#                                                                         #}
+{# Enlaces: {% url 'catalogo:nuevo' %}                                     #}
+{#          {% url 'catalogo:editar' armazon.pk %}                         #}
+{# Desactivar o activar: formulario method="post" con {% csrf_token %} a   #}
+{#          {% url 'catalogo:estado' armazon.pk %}. No funciona con enlace. #}
 {# ======================================================================= #}
 <section class="panel">
   <h1>Administrar catálogo</h1>
-  {# PENDIENTE: listado de productos con opción de agregar, editar y desactivar #}
+  {# PENDIENTE (frontend): listado de armazones con agregar, editar y desactivar #}
 </section>
 {% endblock %}

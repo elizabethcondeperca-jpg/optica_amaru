@@ -3,11 +3,23 @@
 
 {% block contenido %}
 {# ======================================================================= #}
-{# Cuenta del personal #}
-{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
+{# Crear o editar una cuenta del personal (HU20, HU21)                     #}
+{# Diseño: pendiente (frontend). El backend ya funciona.                   #}
+{#                                                                         #}
+{# cuenta: la cuenta que se edita; viene vacía al crear.                   #}
+{# form: first_name, last_name, email, telefono y rol. Al crear trae       #}
+{#   además username (RUT), password1 y password2.                         #}
+{# El RUT no se edita: al editar, mostrar cuenta.username como texto.      #}
+{#                                                                         #}
+{# Obligatorio para que funcione:                                          #}
+{#   1. <form method="post"> y {% csrf_token %}.                           #}
+{#   2. Mostrar errores: campo.errors.                                     #}
+{#   3. Mostrar campo.help_text: indica cuándo el rol no se puede cambiar. #}
+{#      El de la contraseña trae HTML: usar |safe.                         #}
+{# Los campos ya traen la clase formulario__control.                       #}
 {# ======================================================================= #}
 <section class="panel">
-  <h1>Nueva cuenta del personal</h1>
-  {# PENDIENTE: formulario con nombre, correo, rol y contraseña #}
+  <h1>{% if cuenta %}Editar cuenta{% else %}Nueva cuenta del personal{% endif %}</h1>
+  {# PENDIENTE (frontend): formulario de la cuenta #}
 </section>
 {% endblock %}

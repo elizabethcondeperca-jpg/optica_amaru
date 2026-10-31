@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Armazón · Óptica Amaru{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Agregar o editar un armazón (HU35)                                      #}
+{# Diseño: pendiente (frontend). El backend ya funciona.                   #}
+{#                                                                         #}
+{# form: modelo, tipo_uso, certificacion, precio y foto.                   #}
+{# variantes: filas de color, talla y stock.                               #}
+{# editando: True al editar y False al crear.                              #}
+{#                                                                         #}
+{# Obligatorio para que funcione:                                          #}
+{#   1. <form method="post" enctype="multipart/form-data"> y {% csrf_token %}. #}
+{#      Sin enctype la foto no se guarda y no aparece ningún error.        #}
+{#   2. {{ variantes.management_form }} antes de las filas.                #}
+{#   3. En cada fila, recorrer fila.hidden_fields además de los campos.    #}
+{#   4. Mostrar errores: form.non_field_errors, campo.errors,              #}
+{#      variantes.non_form_errors y fila.non_field_errors.                 #}
+{# Los campos ya traen la clase formulario__control.                       #}
+{# ======================================================================= #}
+<section class="panel">
+  <h1>{% if editando %}Editar armazón{% else %}Nuevo armazón{% endif %}</h1>
+  {# PENDIENTE (frontend): formulario del armazón y sus colores y tallas #}
+</section>
+{% endblock %}

@@ -39,3 +39,8 @@ def validar_rut(rut):
         raise ValidationError("Ingresa un RUT válido, por ejemplo 15.234.678-9.")
     if calcular_digito_verificador(cuerpo) != digito:
         raise ValidationError("El dígito verificador del RUT no es correcto.")
+
+def normalizar_rut(rut):
+    """Comprueba el RUT y lo devuelve con puntos y guion."""
+    validar_rut(rut)
+    return formatear_rut(rut)
