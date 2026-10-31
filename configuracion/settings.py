@@ -113,6 +113,11 @@ AUTH_USER_MODEL = "usuarios.Usuario"
 
 LOGIN_URL = "usuarios:ingresar"
 
+# La sesión termina al cerrar el navegador (y dura como máximo 8 horas).
+# Así, al volver a abrir la app se ve otra vez la pantalla de bienvenida.
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_AGE = 60 * 60 * 8
+
 # Reglas de las contraseñas (mínimo 8 caracteres, no muy común, no solo números)
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

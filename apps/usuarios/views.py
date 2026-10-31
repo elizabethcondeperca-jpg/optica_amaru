@@ -33,11 +33,8 @@ def ingresar(request):
         request.session["tipo_cliente"] = request.POST.get("tipo_cliente", "particular")
         return redirect("usuarios:inicio_cliente")
 
-    # La pantalla de bienvenida con el logo se muestra solo la primera vez en la sesión
-    mostrar_bienvenida = not request.session.get("bienvenida_vista", False)
-    request.session["bienvenida_vista"] = True
-
-    return render(request, "usuarios/ingresar.html", {"mostrar_bienvenida": mostrar_bienvenida})
+    # La pantalla de bienvenida con el logo se muestra cada vez que se entra (se salta con un toque)
+    return render(request, "usuarios/ingresar.html")
 
 
 def ingresar_personal(request):
@@ -71,8 +68,6 @@ def salir(request):
     """Cerrar sesión (el botón del menú envía un POST)."""
     if request.method == "POST":
         logout(request)
-        # Al volver al ingreso no se repite la pantalla de bienvenida
-        request.session["bienvenida_vista"] = True
     return redirect("usuarios:ingresar")
 
 

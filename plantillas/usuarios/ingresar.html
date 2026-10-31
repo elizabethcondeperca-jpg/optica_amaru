@@ -15,10 +15,8 @@
 {% block pie %}{% endblock %}
 
 {% block contenido %}
-{# Pantalla de bienvenida con el logo: la vista la muestra una vez por sesión #}
-{% if mostrar_bienvenida %}
-  {% include "parciales/_bienvenida.html" %}
-{% endif %}
+{# Pantalla de bienvenida con el logo: se muestra cada vez que se entra y se salta con un toque #}
+{% include "parciales/_bienvenida.html" %}
 
 <section class="ingreso" aria-labelledby="titulo-ingreso">
 
