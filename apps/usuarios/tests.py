@@ -53,11 +53,11 @@ class PaginasPruebas(TestCase):
             respuesta = self.client.get(reverse("usuarios:" + nombre))
             self.assertEqual(respuesta.status_code, 200, nombre)
 
-    def test_bienvenida_solo_la_primera_vez(self):
+    def test_bienvenida_cada_vez(self):
         primera = self.client.get(reverse("usuarios:ingresar"))
         segunda = self.client.get(reverse("usuarios:ingresar"))
         self.assertContains(primera, 'class="bienvenida"')
-        self.assertNotContains(segunda, 'class="bienvenida"')
+        self.assertContains(segunda, 'class="bienvenida"')
 
     def test_ingreso_temporal_lleva_al_menu(self):
         respuesta = self.client.post(reverse("usuarios:ingresar"), {"tipo_cliente": "convenio"})
