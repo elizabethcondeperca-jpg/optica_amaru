@@ -58,7 +58,7 @@ def registro(request):
         # PENDIENTE (backend): formulario (ModelForm de Usuario) que valide el RUT,
         # guarde nombre, teléfono, domicilio, correo, tipo de cliente y código de convenio.
         request.session["tipo_cliente"] = request.POST.get("tipo_cliente", "particular")
-        request.session["correo_por_verificar"] = request.POST.get("correo", "")
+        request.session["correo_por_verificar"] = request.POST.get("email", "")
         return redirect("usuarios:verificar_correo")
 
     return render(request, "usuarios/registro.html")

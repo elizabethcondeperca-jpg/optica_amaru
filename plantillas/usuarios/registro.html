@@ -72,15 +72,23 @@
     <fieldset class="registro__grupo">
       <legend class="registro__subtitulo"><span class="registro__paso">2</span> Tus datos</legend>
 
+      {# Nombres y apellidos por separado: el modelo Usuario los guarda en  #}
+      {# first_name y last_name (mismos "name" que usa RegistroForm).        #}
       <div class="formulario__campo">
-        <label for="campo-nombre" class="formulario__etiqueta">Nombre completo</label>
-        <input id="campo-nombre" type="text" name="nombre" class="formulario__control"
-               autocomplete="name" placeholder="Ej.: Carlos Rojas Muñoz" required>
+        <label for="campo-nombres" class="formulario__etiqueta">Nombres</label>
+        <input id="campo-nombres" type="text" name="first_name" class="formulario__control"
+               autocomplete="given-name" placeholder="Ej.: Carlos Andrés" maxlength="100" required>
+      </div>
+
+      <div class="formulario__campo">
+        <label for="campo-apellidos" class="formulario__etiqueta">Apellidos</label>
+        <input id="campo-apellidos" type="text" name="last_name" class="formulario__control"
+               autocomplete="family-name" placeholder="Ej.: Rojas Muñoz" maxlength="100" required>
       </div>
 
       <div class="formulario__campo">
         <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-        <input id="campo-rut" type="text" name="rut" class="formulario__control"
+        <input id="campo-rut" type="text" name="username" class="formulario__control"
                autocomplete="username" placeholder="15.234.678-9" maxlength="12" required>
       </div>
 
@@ -110,7 +118,7 @@
 
       <div class="formulario__campo">
         <label for="campo-correo" class="formulario__etiqueta">Correo</label>
-        <input id="campo-correo" type="email" name="correo" class="formulario__control"
+        <input id="campo-correo" type="email" name="email" class="formulario__control"
                autocomplete="email" placeholder="nombre@correo.cl"
                aria-describedby="ayuda-correo" required>
         <p id="ayuda-correo" class="formulario__ayuda">Te enviaremos un código para verificarlo. También sirve para firmar con código.</p>
@@ -119,7 +127,7 @@
       <div class="formulario__campo">
         <label for="campo-contrasena" class="formulario__etiqueta">Contraseña</label>
         <div class="campo-con-boton">
-          <input id="campo-contrasena" type="password" name="contrasena" class="formulario__control"
+          <input id="campo-contrasena" type="password" name="password1" class="formulario__control"
                  autocomplete="new-password" aria-describedby="ayuda-contrasena" required>
           <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena"
                   aria-label="Mostrar contraseña" aria-pressed="false">
@@ -132,7 +140,7 @@
       <div class="formulario__campo">
         <label for="campo-contrasena-confirmacion" class="formulario__etiqueta">Repetir contraseña</label>
         <div class="campo-con-boton">
-          <input id="campo-contrasena-confirmacion" type="password" name="contrasena_confirmacion"
+          <input id="campo-contrasena-confirmacion" type="password" name="password2"
                  class="formulario__control" autocomplete="new-password" required>
           <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena-confirmacion"
                   aria-label="Mostrar contraseña" aria-pressed="false">
