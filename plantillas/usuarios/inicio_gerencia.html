@@ -1,18 +1,75 @@
 {% extends "base.html" %}
+{% load static %}
+
 {% block titulo %}Panel de gerencia · Óptica Amaru{% endblock %}
 
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-panel{% endblock %}
+
+{# Encabezado (☰, logo y Aa+) y menú lateral del personal #}
+{% block encabezado %}
+  {% include "parciales/_cabecera_panel.html" with panel="gerencia" activa="inicio" %}
+{% endblock %}
+
 {% block contenido %}
-{# ======================================================================= #}
-{# Panel de gerencia #}
-{# Diseño: pendiente (frontend). Backend: ver PENDIENTE en la vista.       #}
-{# ======================================================================= #}
-<section class="panel">
-  <h1>Panel de gerencia</h1>
-  <nav class="menu-tarjetas">
-    <a href="{% url 'personal:listado' %}" class="tarjeta">Cuentas del personal</a> {# HU20-HU23 · Ciclo 1 #}
-    <a href="{% url 'catalogo:administrar' %}" class="tarjeta">Catálogo</a>        {# HU35 · Ciclo 1 #}
-    <a href="#" class="tarjeta">Lotes por revisar</a>                                     {# HU28 · Ciclo 2 #}
-    <a href="#" class="tarjeta">Historial e informe anual</a>                             {# HU29 · Ciclo 3 #}
+<section class="panel-inicio" aria-labelledby="saludo-panel">
+
+  {# ===================================================================== #}
+  {# Saludo y rol                                                           #}
+  {# ===================================================================== #}
+  <div class="panel-inicio__saludo">
+    <p class="panel-inicio__hola">Hola,</p>
+    <h1 id="saludo-panel" class="panel-inicio__nombre">{{ user.first_name|default:"Gerente" }}</h1>
+  </div>
+
+  {# Tarjeta negra: identifica el lado del personal (igual que su ingreso) #}
+  <div class="tarjeta-rol">
+    <span class="tarjeta-rol__etiqueta">Gerencia</span>
+    <p class="tarjeta-rol__titulo">Panel de administración</p>
+    <p class="tarjeta-rol__detalle">Administra las cuentas del personal y el catálogo de la óptica.</p>
+  </div>
+
+  {# ===================================================================== #}
+  {# Accesos de la gerencia                                                 #}
+  {# Las tarjetas "Próximamente" no son enlaces hasta que exista su vista.  #}
+  {# ===================================================================== #}
+  <h2 class="panel-inicio__subtitulo">Administración</h2>
+  <nav class="menu-tarjetas" aria-label="Accesos de la gerencia">
+    <a href="{% url 'personal:listado' %}" class="tarjeta">               {# HU20-HU23 · Ciclo 1 #}
+      <span class="tarjeta__icono">{% include "iconos/usuario.svg" %}</span>
+      <span class="tarjeta__titulo">Cuentas del personal</span>
+      <span class="tarjeta__detalle">Crear, editar y desactivar</span>
+    </a>
+
+    <a href="{% url 'catalogo:administrar' %}" class="tarjeta">           {# HU35 · Ciclo 1 #}
+      <span class="tarjeta__icono">{% include "iconos/gafas.svg" %}</span>
+      <span class="tarjeta__titulo">Catálogo</span>
+      <span class="tarjeta__detalle">Armazones, precios y stock</span>
+    </a>
+
+    <div class="tarjeta tarjeta--proximamente" aria-disabled="true">      {# HU28 · Ciclo 2 #}
+      <span class="tarjeta__icono">{% include "iconos/paquete.svg" %}</span>
+      <span class="tarjeta__titulo">Lotes por revisar</span>
+      <span class="tarjeta__detalle">Autorizaciones de convenio</span>
+      <span class="etiqueta-proximamente">Próximamente</span>
+    </div>
+
+    <div class="tarjeta tarjeta--proximamente" aria-disabled="true">      {# HU29 · Ciclo 3 #}
+      <span class="tarjeta__icono">{% include "iconos/reloj.svg" %}</span>
+      <span class="tarjeta__titulo">Historial e informe</span>
+      <span class="tarjeta__detalle">Pedidos del último año</span>
+      <span class="etiqueta-proximamente">Próximamente</span>
+    </div>
   </nav>
 </section>
+{% endblock %}
+
+{# Sin pie de página: basta con el menú lateral #}
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}"></script>
 {% endblock %}

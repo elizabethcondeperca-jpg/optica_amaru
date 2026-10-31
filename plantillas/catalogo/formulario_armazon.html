@@ -1,26 +1,134 @@
 {% extends "base.html" %}
-{% block titulo %}Armazón · Óptica Amaru{% endblock %}
+{% load static %}
+
+{% block titulo %}{% if editando %}Editar armazón{% else %}Nuevo armazón{% endif %} · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-panel{% endblock %}
+
+{# Encabezado (☰, logo y Aa+) y menú lateral del personal #}
+{% block encabezado %}
+  {% include "parciales/_cabecera_panel.html" with panel="gerencia" activa="catalogo" %}
+{% endblock %}
 
 {% block contenido %}
 {# ======================================================================= #}
 {# Agregar o editar un armazón (HU35)                                      #}
-{# Diseño: pendiente (frontend). El backend ya funciona.                   #}
 {#                                                                         #}
 {# form: modelo, tipo_uso, certificacion, precio y foto.                   #}
-{# variantes: filas de color, talla y stock.                               #}
+{# variantes: formset con filas de color, talla y stock (mínimo una).      #}
 {# editando: True al editar y False al crear.                              #}
 {#                                                                         #}
-{# Obligatorio para que funcione:                                          #}
-{#   1. <form method="post" enctype="multipart/form-data"> y {% csrf_token %}. #}
-{#      Sin enctype la foto no se guarda y no aparece ningún error.        #}
-{#   2. {{ variantes.management_form }} antes de las filas.                #}
-{#   3. En cada fila, recorrer fila.hidden_fields además de los campos.    #}
-{#   4. Mostrar errores: form.non_field_errors, campo.errors,              #}
-{#      variantes.non_form_errors y fila.non_field_errors.                 #}
-{# Los campos ya traen la clase formulario__control.                       #}
+{# Para que funcione:                                                      #}
+{#   - enctype="multipart/form-data": sin esto la foto no se guarda.       #}
+{#   - variantes.management_form antes de las filas.                       #}
+{#   - fila.hidden_fields en cada fila (id de la variante).                #}
 {# ======================================================================= #}
-<section class="panel">
-  <h1>{% if editando %}Editar armazón{% else %}Nuevo armazón{% endif %}</h1>
-  {# PENDIENTE (frontend): formulario del armazón y sus colores y tallas #}
+<section class="admin admin--formulario" aria-labelledby="titulo-armazon">
+
+  <div class="admin__cabecera">
+    <a href="{% url 'catalogo:administrar' %}" class="admin__volver">
+      {% include "iconos/flecha_izquierda.svg" %} Catálogo
+    </a>
+    <h1 id="titulo-armazon" class="admin__titulo">{% if editando %}Editar armazón{% else %}Nuevo armazón{% endif %}</h1>
+    <p class="admin__intro">Todos los colores y tallas del armazón tienen el mismo precio.</p>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="tarjeta-formulario formulario" novalidate>
+    {% csrf_token %}
+
+    {% for error in form.non_field_errors %}
+      <p class="mensaje mensaje--error">{{ error }}</p>
+    {% endfor %}
+
+    {# ===================================================================== #}
+    {# 1. Datos del armazón                                                  #}
+    {# ===================================================================== #}
+    <fieldset class="tarjeta-formulario__grupo">
+      <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">1</span> Datos del armazón</legend>
+
+      {% include "parciales/_campo_formulario.html" with campo=form.modelo %}
+      <div class="formulario__dos-columnas">
+        {% include "parciales/_campo_formulario.html" with campo=form.tipo_uso %}
+        {% include "parciales/_campo_formulario.html" with campo=form.precio %}
+      </div>
+      {% include "parciales/_campo_formulario.html" with campo=form.certificacion %}
+
+      {# Foto: se escribe el campo a mano para mostrar la foto actual en vez del #}
+      {# texto "Actualmente / Limpiar / Modificar" que pone Django.             #}
+      {# La casilla se llama "foto-clear": así la reconoce el formulario.       #}
+      <div class="campo-foto{% if form.foto.errors %} formulario__campo--error{% endif %}">
+        {% if form.instance.foto %}
+          <img src="{{ form.instance.foto.url }}" alt="Foto actual del armazón" class="campo-foto__vista" width="88" height="88">
+        {% else %}
+          <span class="campo-foto__vista campo-foto__vista--vacia" aria-hidden="true">{% include "iconos/gafas.svg" %}</span>
+        {% endif %}
+        <div class="campo-foto__control">
+          <label for="{{ form.foto.id_for_label }}" class="formulario__etiqueta">
+            {% if form.instance.foto %}Cambiar foto{% else %}Foto{% endif %}
+          </label>
+          <input type="file" name="{{ form.foto.html_name }}" id="{{ form.foto.id_for_label }}"
+                 accept="image/jpeg,image/png" class="formulario__control">
+          <p class="formulario__ayuda">JPG o PNG de hasta 5 MB.</p>
+          {% if form.instance.foto %}
+            <label class="campo-foto__quitar">
+              <input type="checkbox" name="{{ form.foto.html_name }}-clear" id="{{ form.foto.id_for_label }}-quitar">
+              Quitar la foto actual
+            </label>
+          {% endif %}
+          {% for error in form.foto.errors %}
+            <p class="formulario__error">{{ error }}</p>
+          {% endfor %}
+        </div>
+      </div>
+    </fieldset>
+
+    <hr class="tarjeta-formulario__separador">
+
+    {# ===================================================================== #}
+    {# 2. Colores, tallas y stock (formset)                                  #}
+    {# Las filas vacías se ignoran. Un color agotado queda con stock 0.      #}
+    {# ===================================================================== #}
+    <fieldset class="tarjeta-formulario__grupo">
+      <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">2</span> Colores, tallas y stock</legend>
+      <p class="formulario__ayuda">Completa una fila por cada combinación. Deja en blanco las filas que no uses.</p>
+
+      {{ variantes.management_form }}
+
+      {% for error in variantes.non_form_errors %}
+        <p class="mensaje mensaje--error">{{ error }}</p>
+      {% endfor %}
+
+      <div class="variantes">
+        {% for fila in variantes %}
+          <div class="variante">
+            {% for oculto in fila.hidden_fields %}{{ oculto }}{% endfor %}
+            {% for error in fila.non_field_errors %}
+              <p class="formulario__error variante__error">{{ error }}</p>
+            {% endfor %}
+            {% include "parciales/_campo_formulario.html" with campo=fila.color %}
+            {% include "parciales/_campo_formulario.html" with campo=fila.talla %}
+            {% include "parciales/_campo_formulario.html" with campo=fila.stock %}
+          </div>
+        {% endfor %}
+      </div>
+      <p class="formulario__ayuda">¿Necesitas más filas? Guarda y vuelve a editar: aparecen dos filas nuevas cada vez.</p>
+    </fieldset>
+
+    <div class="tarjeta-formulario__botones">
+      <a href="{% url 'catalogo:administrar' %}" class="boton boton--secundario">Cancelar</a>
+      <button type="submit" class="boton boton--principal">{% if editando %}Guardar cambios{% else %}Agregar armazón{% endif %}</button>
+    </div>
+  </form>
 </section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}"></script>
 {% endblock %}
