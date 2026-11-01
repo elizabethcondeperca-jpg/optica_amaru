@@ -37,24 +37,51 @@
 {# gerente) lo define la cuenta.                                             #}
 {# Las cuentas del personal las crea la gerente (RF21), por eso no hay       #}
 {# "Crear cuenta" ni recuperación por correo aquí.                           #}
-{# PENDIENTE (backend): autenticar con RUT y contraseña, revisar que la      #}
-{# cuenta esté activa (RF22) y redirigir según el rol.                       #}
+{# Ingreso mediante IngresoPersonalForm: RUT, contraseña y cuenta activa.    #}
+{# El rol guardado en la cuenta determina el panel de destino.               #}
 {# ========================================================================= #}
 <section class="personal">
   <form method="post" class="personal__tarjeta formulario" novalidate>
     {% csrf_token %}
 
+    {% if formulario.errors %}
+      <div class="formulario__errores" role="alert">
+        <ul>
+          {% for campo in formulario %}
+            {% for error in campo.errors %}
+              <li>{{ campo.label }}: {{ error }}</li>
+            {% endfor %}
+          {% endfor %}
+
+          {% for error in formulario.non_field_errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
     <div class="formulario__campo">
       <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-      <input id="campo-rut" type="text" name="rut" class="formulario__control"
-             autocomplete="username" placeholder="15.234.678-9" maxlength="12" required>
+      <input id="campo-rut"
+       type="text"
+       name="username"
+       class="formulario__control"
+       value="{{ formulario.username.value|default_if_none:'' }}"
+       autocomplete="username"
+       placeholder="12.345.678-5"
+       maxlength="12"
+       required>
     </div>
 
     <div class="formulario__campo">
       <label for="campo-contrasena" class="formulario__etiqueta">Contraseña</label>
       <div class="campo-con-boton">
-        <input id="campo-contrasena" type="password" name="contrasena" class="formulario__control"
-               autocomplete="current-password" required>
+        <input id="campo-contrasena"
+        type="password"
+        name="password"
+        class="formulario__control"
+        autocomplete="current-password"
+        required>
         <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena"
                 aria-label="Mostrar contraseña" aria-pressed="false">
           {% include "iconos/ojo.svg" %}

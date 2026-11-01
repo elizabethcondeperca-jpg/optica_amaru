@@ -169,3 +169,35 @@ class IngresoClienteForm(AuthenticationForm):
             or usuario.tipo_cliente != self.cleaned_data.get("tipo_cliente")
         ):
             raise self.get_invalid_login_error()
+
+class IngresoPersonalForm(AuthenticationForm):
+    """Autentica cuentas activas de trabajadores y gerencia."""
+
+    username = forms.CharField(
+        label="RUT",
+        max_length=12,
+    )
+
+    error_messages = {
+        "invalid_login": "No pudimos iniciar sesión con los datos ingresados.",
+        "inactive": "No pudimos iniciar sesión con los datos ingresados.",
+    }
+
+    def clean_username(self):
+        """Valida y normaliza el RUT antes de autenticar."""
+        rut = self.cleaned_data["username"]
+
+        if not rut.isascii():
+            raise forms.ValidationError(
+                "Ingresa un RUT válido.",
+                code="invalid",
+            )
+
+        return normalizar_rut(rut)
+
+    def confirm_login_allowed(self, usuario):
+        """Permite ingresar solamente a cuentas activas del personal."""
+        super().confirm_login_allowed(usuario)
+
+        if usuario.rol not in ("trabajador", "gerente"):
+            raise self.get_invalid_login_error()

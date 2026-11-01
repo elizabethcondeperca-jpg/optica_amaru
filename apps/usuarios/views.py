@@ -18,7 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .forms import IngresoClienteForm, RegistroForm
+from .forms import IngresoClienteForm, IngresoPersonalForm, RegistroForm
 
 def enmascarar_correo(correo):
     """Oculta parte del correo: 'carlos.rojas@correo.cl' -> 'ca**********@correo.cl'."""
@@ -63,18 +63,41 @@ def ingresar(request):
 
 
 
+@never_cache
+@sensitive_post_parameters("password")
+@require_http_methods(["GET", "POST"])
 def ingresar_personal(request):
-    """Ingreso del personal de la óptica (trabajador y gerente) con RUT y contraseña."""
-    if request.method == "POST":
-        # TEMPORAL (frontend): con el RUT 11.111.111-1 entra a gerencia;
-        # con cualquier otro, al panel del trabajador.
-        # PENDIENTE (backend): validar el RUT y la contraseña y revisar el rol de la cuenta.
-        rut = request.POST.get("rut", "").replace(".", "").replace("-", "")
-        if rut == "111111111":
-            return redirect("usuarios:inicio_gerencia")
-        return redirect("usuarios:inicio_trabajador")
+    """Autentica al personal y muestra el panel correspondiente a su rol."""
 
-    return render(request, "usuarios/ingresar_personal.html")
+    destinos = {
+        "trabajador": "usuarios:inicio_trabajador",
+        "gerente": "usuarios:inicio_gerencia",
+    }
+
+    # Si el personal ya tiene una sesión, vuelve a su panel.
+    if request.user.is_authenticated:
+        destino = destinos.get(request.user.rol)
+
+        if destino:
+            return redirect(destino)
+
+    formulario = IngresoPersonalForm(
+        request=request,
+        data=request.POST if request.method == "POST" else None,
+    )
+
+    if request.method == "POST" and formulario.is_valid():
+        usuario = formulario.get_user()
+
+        login(request, usuario)
+
+        return redirect(destinos[usuario.rol])
+
+    return render(
+        request,
+        "usuarios/ingresar_personal.html",
+        {"formulario": formulario},
+    )
 
 
 @require_http_methods(["GET", "POST"])
