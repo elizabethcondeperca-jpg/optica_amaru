@@ -31,36 +31,72 @@
   </header>
 
   {# ===================================================================== #}
-  {# Formulario de ingreso (HU02)                                           #}
-  {# PENDIENTE (backend): cambiar los campos por {{ formulario }} o usar    #}
-  {# los mismos nombres: tipo_cliente, rut y contrasena.                    #}
+  {# Formulario de ingreso (HU02)                                          #}
+  {# Ingreso del cliente: validación mediante IngresoClienteForm.          #}
+  {# Campos: tipo_cliente, username (RUT) y password.                      #}
   {# ===================================================================== #}
+  
   <form method="post" class="ingreso__tarjeta formulario" novalidate>
     {% csrf_token %}
+    {% if formulario.errors %}
+      <div class="formulario__errores" role="alert">
+        <ul>
+          {% for campo in formulario %}
+            {% for error in campo.errors %}
+              <li>{{ campo.label }}: {{ error }}</li>
+            {% endfor %}
+          {% endfor %}
+
+          {% for error in formulario.non_field_errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
 
     {# Tipo de cliente: lista desplegable #}
     <div class="formulario__campo">
       <label for="campo-tipo-cliente" id="etiqueta-tipo-cliente" class="formulario__etiqueta">Tipo de cliente</label>
-      <select id="campo-tipo-cliente" name="tipo_cliente" class="formulario__control" required>
-        <option value="convenio" selected>Empresa en convenio</option>
-        <option value="empresa">Empresa (sin convenio)</option>
-        <option value="particular">Particular</option>
+      <select id="campo-tipo-cliente"
+        name="tipo_cliente"
+        class="formulario__control"
+        required>
+        <option value="">Selecciona tu tipo de cliente</option>
+
+        {% for valor, etiqueta in formulario.tipo_cliente.field.choices %}
+          <option value="{{ valor }}"
+                  {% if formulario.tipo_cliente.value == valor %}selected{% endif %}>
+            {{ etiqueta }}
+          </option>
+        {% endfor %}
       </select>
     </div>
 
     {# RUT #}
     <div class="formulario__campo">
       <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-      <input id="campo-rut" type="text" name="rut" class="formulario__control"
-             placeholder="15.234.678-9" autocomplete="username" inputmode="text" required>
+      <input id="campo-rut"
+       type="text"
+       name="username"
+       class="formulario__control"
+       value="{{ formulario.username.value|default_if_none:'' }}"
+       placeholder="12.345.678-5"
+       maxlength="12"
+       autocomplete="username"
+       inputmode="text"
+       required>
     </div>
 
     {# Contraseña con botón para mostrarla #}
     <div class="formulario__campo">
       <label for="campo-contrasena" class="formulario__etiqueta">Contraseña</label>
       <div class="campo-con-boton">
-        <input id="campo-contrasena" type="password" name="contrasena" class="formulario__control"
-               autocomplete="current-password" required>
+        <input id="campo-contrasena"
+       type="password"
+       name="password"
+       class="formulario__control"
+       autocomplete="current-password"
+       required>
         <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena"
                 aria-label="Mostrar contraseña" aria-pressed="false">
           {# Ícono de ojo #}
