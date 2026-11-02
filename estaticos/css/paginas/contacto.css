@@ -69,50 +69,66 @@
   color: var(--color-texto-suave);
 }
 
-/* ---------- Canales: un botón grande por cada uno ---------- */
+/* ---------- Canales: un botón grande y de color por cada uno ---------- */
 .canales {
   display: grid;
   gap: 0.75rem;
 }
 
+/* Cada canal con el color de su red, texto blanco y un círculo decorativo */
 .canal {
-  --color-canal: var(--color-coral);   /* lo cambia cada canal */
+  --fondo-canal: var(--color-coral);   /* lo cambia cada canal */
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--color-borde);
-  border-left: 5px solid var(--color-canal);
+  padding: 1rem;
   border-radius: var(--radio-borde);
-  background: var(--color-pantalla);
-  color: var(--color-texto);
+  background: var(--fondo-canal);
+  color: #FFFFFF;
   text-decoration: none;
-  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04);
+  box-shadow: 0 6px 16px rgba(26, 26, 26, 0.15);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
+.canal::after {
+  content: "";
+  position: absolute;
+  top: -45px;
+  right: -30px;
+  width: 120px;
+  height: 120px;
+  border: 18px solid rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
 .canal:hover {
-  box-shadow: var(--sombra-suave);
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px rgba(26, 26, 26, 0.22);
   transform: translateY(-2px);
 }
 
-/* Colores de cada canal */
-.canal--whatsapp  { --color-canal: #1C8C4E; }
-.canal--instagram { --color-canal: #C13584; }
-.canal--facebook  { --color-canal: #1F5FBF; }
+/* Colores de cada red (con contraste suficiente para el texto blanco) */
+.canal--whatsapp  { --fondo-canal: linear-gradient(135deg, #1C8C4E 0%, #25A35A 100%); }
+.canal--instagram { --fondo-canal: linear-gradient(135deg, #833AB4 0%, #C13584 55%, #E1306C 100%); }
+.canal--facebook  { --fondo-canal: linear-gradient(135deg, #1F5FBF 0%, #2D72D9 100%); }
 
+/* Ícono en un recuadro blanco transparente */
 .canal__icono {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.9rem;
+  height: 2.9rem;
   flex-shrink: 0;
-  border-radius: 12px;
-  background: var(--color-canal);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
   color: #FFFFFF;
 }
 
 .canal__texto {
+  position: relative;                  /* queda sobre el círculo */
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -120,24 +136,34 @@
 }
 
 .canal__nombre {
+  font-family: var(--fuente-titulos);
+  font-size: 1.1rem;
   font-weight: 700;
 }
 
 .canal__dato {
   overflow: hidden;
   font-size: 0.88rem;
-  color: var(--color-texto-suave);
+  color: rgba(255, 255, 255, 0.9);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* Flecha en un círculo blanco */
 .canal__flecha {
-  color: var(--color-texto-suave);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--color-texto);
 }
 
 .canal__flecha .icono {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 /* ---------- Tarjetas: teléfonos y horario / dirección y mapa ---------- */
@@ -257,22 +283,8 @@
   border: 0;
 }
 
-/* ---------- Tablet y computador ---------- */
-@media (min-width: 760px) {
-  .cabecera-contacto,
-  .pagina-contacto .contenido-principal {
-    max-width: 880px;
-  }
-
-  .canales {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .contacto__grilla {
-    grid-template-columns: 1fr 1.2fr;
-    align-items: start;
-  }
-}
+/* Sin media query: igual que las demás pantallas del cliente, se ve
+   como celular (columna de 440 px) también en el computador.       */
 
 /* ---------- Enlace al Linktree (debajo de los canales) ---------- */
 .contacto__todos {
