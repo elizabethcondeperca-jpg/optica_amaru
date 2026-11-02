@@ -81,7 +81,15 @@
     <ul class="lista-admin">
       {% for cuenta in cuentas %}
         <li class="fila-admin{% if not cuenta.is_active %} fila-admin--inactiva{% endif %}">
-          <span class="fila-admin__avatar" aria-hidden="true">{% include "iconos/usuario.svg" %}</span>
+          {# Avatar con las iniciales (ej.: MQ): negro para gerencia y coral para trabajadores. #}
+          {# Si la cuenta no tiene nombre, se muestra el ícono de persona.                      #}
+          <span class="fila-admin__avatar fila-admin__avatar--{{ cuenta.rol }}" aria-hidden="true">
+            {% if cuenta.first_name %}
+              {{ cuenta.first_name|slice:":1"|upper }}{{ cuenta.last_name|slice:":1"|upper }}
+            {% else %}
+              {% include "iconos/usuario.svg" %}
+            {% endif %}
+          </span>
 
           <div class="fila-admin__datos">
             <p class="fila-admin__nombre">

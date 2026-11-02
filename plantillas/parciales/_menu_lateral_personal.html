@@ -58,6 +58,11 @@
             {% include "iconos/inicio.svg" %} Inicio
           </a>
         </li>
+        <li>
+          <a href="{% url 'catalogo:listado' %}" class="menu-lateral__enlace">
+            {% include "iconos/gafas.svg" %} Ver catálogo
+          </a>
+        </li>
       {% endif %}
     </ul>
   </nav>

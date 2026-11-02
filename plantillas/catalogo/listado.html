@@ -11,13 +11,15 @@
 
 {# ========================================================================= #}
 {# Encabezado: volver, logo y Aa+                                            #}
-{# La gerencia vuelve a su administración; el cliente, a su inicio; y el   #}
-{# visitante (sin sesión), al ingreso.                                     #}
+{# Volver: la gerencia, a su administración; el trabajador, a su panel;   #}
+{# el cliente, a su inicio; y el visitante (sin sesión), al ingreso.       #}
 {# ========================================================================= #}
 {% block encabezado %}
 <header class="cabecera-catalogo">
   {% if user.is_authenticated and user.rol == "gerente" %}
     <a href="{% url 'catalogo:administrar' %}" class="boton-icono" aria-label="Volver a la administración del catálogo">
+  {% elif user.is_authenticated and user.rol == "trabajador" %}
+    <a href="{% url 'usuarios:inicio_trabajador' %}" class="boton-icono" aria-label="Volver al panel del trabajador">
   {% elif user.is_authenticated %}
     <a href="{% url 'usuarios:inicio_cliente' %}" class="boton-icono" aria-label="Volver al inicio">
   {% else %}

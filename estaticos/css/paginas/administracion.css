@@ -748,6 +748,24 @@
   color: #FFFFFF;
 }
 
+/* Iniciales dentro del avatar */
+.fila-admin__avatar {
+  font-family: var(--fuente-titulos);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* Gerencia en negro (como su tarjeta del panel); trabajadores en coral */
+.fila-admin__avatar--gerente {
+  background: #1A1A1A;
+  color: #FFFFFF;
+}
+
+html.modo-nocturno .fila-admin__avatar--gerente {
+  box-shadow: 0 0 0 2px var(--color-acento);   /* se separa del fondo oscuro */
+}
+
 .fila-admin--inactiva .fila-admin__avatar,
 .fila-admin--inactiva .fila-admin__foto--vacia {
   background: var(--color-borde);
