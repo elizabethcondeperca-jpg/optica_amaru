@@ -460,7 +460,7 @@
   color: var(--color-texto-suave);
 }
 
-/* ---------- Foto del armazón: vista previa y campo ---------- */
+/* ---------- Foto del armazón: vista previa y botón para subir ---------- */
 .campo-foto {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -468,33 +468,103 @@
   align-items: start;
 }
 
+/* Recuadro de la vista previa */
 .campo-foto__vista {
-  width: 88px;
-  height: 88px;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  overflow: hidden;
   border-radius: var(--radio-campo);
-  object-fit: cover;
   background: var(--color-superficie);
 }
 
+.campo-foto__vista img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .campo-foto__vista--vacia {
-  display: grid;
-  place-items: center;
-  border: 1.5px dashed var(--color-borde);
-  color: var(--color-naranja-oscuro);
+  border: 1.5px dashed var(--color-naranja-logo);
   background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+}
+
+.campo-foto__vista--vacia .icono {
+  width: 36px;
+  height: 36px;
 }
 
 .campo-foto__control {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
-/* Campo de archivo: texto más chico para que quepa en el celular */
-.campo-foto input[type="file"] {
-  padding: 0.6rem;
-  font-size: 0.85rem;
+/* El campo real queda invisible, pero sigue funcionando con teclado */
+.subir-foto__campo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Botón para elegir la foto (es el <label> del campo) */
+.subir-foto {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: var(--radio-campo);
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.subir-foto:hover {
+  border-style: solid;
+  background: var(--color-naranja-suave-hover);
+}
+
+/* Foco con teclado (Tab): se marca el botón */
+.subir-foto__campo:focus-visible + .subir-foto {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+.subir-foto .icono {
+  flex-shrink: 0;
+}
+
+.subir-foto__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.subir-foto__accion {
+  font-weight: 700;
+}
+
+/* Nombre del archivo elegido: se corta con "..." si es muy largo */
+.subir-foto__nombre {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Con error: el botón se pone rojo */
+.formulario__campo--error .subir-foto {
+  border-color: var(--color-error);
+  background: var(--color-error-fondo);
+  color: var(--color-error);
 }
 
 /* Casilla "Quitar la foto actual" */
@@ -538,6 +608,67 @@
 
 .variante__error {
   grid-column: 1 / -1;
+}
+
+/* Fila oculta (se muestra con el botón "+") */
+.variante[hidden] {
+  display: none;
+}
+
+/* Fila con el botón X para quitarla: una columna más a la derecha */
+.variante:has(.variante__quitar) {
+  grid-template-columns: 1.4fr 1fr 1fr auto;
+}
+
+.variante__quitar {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  width: 2.5rem;
+  height: 2.6rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-texto-suave);
+  cursor: pointer;
+}
+
+.variante__quitar:hover {
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+}
+
+.variante__quitar .icono {
+  width: 18px;
+  height: 18px;
+}
+
+/* Botón "+ Agregar otro color o talla" */
+.boton-agregar {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: var(--radio-campo);
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.boton-agregar:hover {
+  border-style: solid;
+  background: var(--color-naranja-suave);
+}
+
+.boton-agregar .icono {
+  width: 20px;
+  height: 20px;
 }
 
 /* =============================================================================

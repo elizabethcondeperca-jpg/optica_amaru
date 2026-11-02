@@ -72,31 +72,40 @@
       </div>
       {% include "parciales/_campo_formulario.html" with campo=form.certificacion %}
 
-      {# Foto: se escribe el campo a mano para mostrar la foto actual en vez del #}
-      {# texto "Actualmente / Limpiar / Modificar" que pone Django.             #}
-      {# La casilla se llama "foto-clear": así la reconoce el formulario.       #}
+      {# Foto del armazón: diseño propio en vez del botón del navegador     #}
+      {# ("Choose File" sale en el idioma del navegador y no se puede cambiar). #}
+      {# El campo real queda oculto y el <label> hace de botón.              #}
+      {# js/foto_armazon.js muestra el nombre y la vista previa al elegirla.  #}
+      {# La casilla se llama "foto-clear": así la reconoce el formulario.    #}
       <div class="campo-foto{% if form.foto.errors %} formulario__campo--error{% endif %}">
-        {% if form.instance.foto %}
-          <img src="{{ form.instance.foto.url }}" alt="Foto actual del armazón" class="campo-foto__vista" width="88" height="88">
-        {% else %}
-          <span class="campo-foto__vista campo-foto__vista--vacia" aria-hidden="true">{% include "iconos/gafas.svg" %}</span>
-        {% endif %}
+
+        {# Vista previa: la foto actual, o los lentes si aún no tiene #}
+        <div class="campo-foto__vista{% if not form.instance.foto %} campo-foto__vista--vacia{% endif %}">
+          <img id="vista-foto" src="{% if form.instance.foto %}{{ form.instance.foto.url }}{% endif %}"
+               alt="Foto del armazón" width="104" height="104"{% if not form.instance.foto %} hidden{% endif %}>
+          <span id="vista-foto-vacia" aria-hidden="true"{% if form.instance.foto %} hidden{% endif %}>{% include "iconos/gafas.svg" %}</span>
+        </div>
+
         <div class="campo-foto__control">
-          <label for="{{ form.foto.id_for_label }}" class="formulario__etiqueta">
-            {% if form.instance.foto %}Cambiar foto{% else %}Foto{% endif %}
-          </label>
+          <span class="formulario__etiqueta">Foto</span>
+
           <input type="file" name="{{ form.foto.html_name }}" id="{{ form.foto.id_for_label }}"
-                 accept="image/jpeg,image/png" class="formulario__control">
-          <p class="formulario__ayuda">JPG o PNG de hasta 5 MB.</p>
+                 accept="image/jpeg,image/png" class="subir-foto__campo">
+          <label for="{{ form.foto.id_for_label }}" class="subir-foto">
+            {% include "iconos/subir.svg" %}
+            <span class="subir-foto__texto">
+              <span id="accion-foto" class="subir-foto__accion">{% if form.instance.foto %}Cambiar foto{% else %}Elegir foto{% endif %}</span>
+              <span id="nombre-foto" class="subir-foto__nombre">JPG o PNG, máx. 5 MB</span>
+            </span>
+          </label>
+
           {% if form.instance.foto %}
             <label class="campo-foto__quitar">
               <input type="checkbox" name="{{ form.foto.html_name }}-clear" id="{{ form.foto.id_for_label }}-quitar">
               Quitar la foto actual
             </label>
           {% endif %}
-          {% for error in form.foto.errors %}
-            <p class="formulario__error">{{ error }}</p>
-          {% endfor %}
+          {% include "parciales/_error_campo.html" with campo=form.foto %}
         </div>
       </div>
     </fieldset>
@@ -105,32 +114,53 @@
 
     {# ===================================================================== #}
     {# 2. Colores, tallas y stock (formset)                                  #}
-    {# Las filas vacías se ignoran. Un color agotado queda con stock 0.      #}
+    {# Se ve una fila vacía (más las ya guardadas). El botón "+" muestra    #}
+    {# otra fila (js/variantes_armazon.js). Las filas vacías se ignoran.    #}
+    {# Un color agotado queda con stock 0: las guardadas no se borran.      #}
     {# ===================================================================== #}
     <fieldset class="tarjeta-formulario__grupo">
       <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">2</span> Colores, tallas y stock</legend>
-      <p class="formulario__ayuda">Completa una fila por cada combinación. Deja en blanco las filas que no uses.</p>
+      <p class="formulario__ayuda">Una fila por cada combinación de color y talla, con las unidades que hay.</p>
 
       {{ variantes.management_form }}
 
       {% for error in variantes.non_form_errors %}
-        <p class="mensaje mensaje--error">{{ error }}</p>
+        <p class="formulario__error">{% include "iconos/alerta.svg" %} <span>{{ error }}</span></p>
       {% endfor %}
 
-      <div class="variantes">
+      <div id="lista-variantes" class="variantes">
         {% for fila in variantes %}
-          <div class="variante">
+          {# Se muestran: las guardadas, la primera vacía y las que traen datos o errores #}
+          <div class="variante"{% if forloop.counter0 > variantes.initial_form_count and not fila.errors %}{% if not variantes.is_bound or not fila.has_changed %} hidden{% endif %}{% endif %}>
             {% for oculto in fila.hidden_fields %}{{ oculto }}{% endfor %}
             {% for error in fila.non_field_errors %}
-              <p class="formulario__error variante__error">{{ error }}</p>
+              <p class="formulario__error variante__error">{% include "iconos/alerta.svg" %} <span>{{ error }}</span></p>
             {% endfor %}
             {% include "parciales/_campo_formulario.html" with campo=fila.color %}
             {% include "parciales/_campo_formulario.html" with campo=fila.talla %}
             {% include "parciales/_campo_formulario.html" with campo=fila.stock %}
+            {# Solo las filas nuevas se pueden quitar (la primera es obligatoria) #}
+            {% if forloop.counter0 >= variantes.initial_form_count and forloop.counter0 >= variantes.min_num %}
+              <button type="button" class="variante__quitar" aria-label="Quitar esta fila">{% include "iconos/cerrar.svg" %}</button>
+            {% endif %}
           </div>
         {% endfor %}
       </div>
-      <p class="formulario__ayuda">¿Necesitas más filas? Guarda y vuelve a editar: aparecen dos filas nuevas cada vez.</p>
+
+      <button type="button" id="boton-agregar-variante" class="boton-agregar">
+        {% include "iconos/mas.svg" %} Agregar otro color o talla
+      </button>
+
+      {# Fila modelo que copia el botón "+" (Django reemplaza __prefix__ por el número de fila) #}
+      <template id="plantilla-variante">
+        <div class="variante">
+          {% for oculto in variantes.empty_form.hidden_fields %}{{ oculto }}{% endfor %}
+          {% include "parciales/_campo_formulario.html" with campo=variantes.empty_form.color %}
+          {% include "parciales/_campo_formulario.html" with campo=variantes.empty_form.talla %}
+          {% include "parciales/_campo_formulario.html" with campo=variantes.empty_form.stock %}
+          <button type="button" class="variante__quitar" aria-label="Quitar esta fila">{% include "iconos/cerrar.svg" %}</button>
+        </div>
+      </template>
     </fieldset>
 
     <div class="tarjeta-formulario__botones">
@@ -145,4 +175,6 @@
 
 {% block scripts %}
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/foto_armazon.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/variantes_armazon.js' %}?v={{ version }}"></script>
 {% endblock %}
