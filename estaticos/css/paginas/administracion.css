@@ -405,15 +405,6 @@
   gap: var(--espacio-medio);
 }
 
-/* Campo con error: borde rojo */
-.formulario__campo--error .formulario__control {
-  border-color: var(--color-error);
-}
-
-.formulario__error {
-  margin: 0;
-}
-
 /* Ayuda de la contraseña de Django: viene como lista */
 .formulario__ayuda ul {
   margin: 0.25rem 0 0;

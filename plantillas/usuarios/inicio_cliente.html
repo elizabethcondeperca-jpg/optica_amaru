@@ -4,7 +4,7 @@
 {% block titulo %}Inicio · Óptica Amaru{% endblock %}
 
 {% block estilos %}
-  <link rel="stylesheet" href="{% static 'css/paginas/inicio_cliente.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paginas/inicio_cliente.css' %}?v={{ version }}">
 {% endblock %}
 
 {% block clase_cuerpo %}pagina-cliente{% endblock %}
@@ -136,5 +136,5 @@
 {% block pie %}{% endblock %}
 
 {% block scripts %}
-  <script src="{% static 'js/menu_lateral.js' %}"></script>
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
 {% endblock %}

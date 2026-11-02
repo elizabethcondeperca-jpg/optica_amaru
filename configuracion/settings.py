@@ -72,6 +72,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.nucleo.contexto.version_estaticos",
             ],
         },
     },
@@ -146,3 +147,12 @@ STATICFILES_DIRS = [BASE_DIR / "estaticos"]
 # Archivos que suben los usuarios (recetas, fotos de garantía)
 MEDIA_URL = "multimedia/"
 MEDIA_ROOT = BASE_DIR / "multimedia"
+
+
+# =============================================================================
+# VERSIÓN DE LOS ARCHIVOS CSS Y JS
+# Se agrega al final de cada enlace (ej.: componentes.css?v=1) para que el
+# navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
+# Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
+# =============================================================================
+VERSION_ESTATICOS = "1"

@@ -4,7 +4,7 @@
 {% block titulo %}Acceso del personal · Óptica Amaru{% endblock %}
 
 {% block estilos %}
-  <link rel="stylesheet" href="{% static 'css/paginas/ingresar_personal.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paginas/ingresar_personal.css' %}?v={{ version }}">
 {% endblock %}
 
 {% block clase_cuerpo %}pagina-personal{% endblock %}
@@ -44,42 +44,30 @@
   <form method="post" class="personal__tarjeta formulario" novalidate>
     {% csrf_token %}
 
-    {% if formulario.errors %}
-      <div class="formulario__errores" role="alert">
-        <ul>
-          {% for campo in formulario %}
-            {% for error in campo.errors %}
-              <li>{{ campo.label }}: {{ error }}</li>
-            {% endfor %}
-          {% endfor %}
+    {# Aviso arriba del formulario (parciales/_alerta_formulario.html) #}
+    {% include "parciales/_alerta_formulario.html" with formulario=formulario %}
 
-          {% for error in formulario.non_field_errors %}
-            <li>{{ error }}</li>
-          {% endfor %}
-        </ul>
-      </div>
-    {% endif %}
-
-    <div class="formulario__campo">
+    <div class="formulario__campo{% if formulario.username.errors %} formulario__campo--error{% endif %}">
       <label for="campo-rut" class="formulario__etiqueta">RUT</label>
       <input id="campo-rut"
        type="text"
        name="username"
-       class="formulario__control"
+       class="formulario__control"{% if formulario.username.errors %} aria-invalid="true"{% endif %}
        value="{{ formulario.username.value|default_if_none:'' }}"
        autocomplete="username"
        placeholder="12.345.678-5"
        maxlength="12"
        required>
+      {% include "parciales/_error_campo.html" with campo=formulario.username %}
     </div>
 
-    <div class="formulario__campo">
+    <div class="formulario__campo{% if formulario.password.errors %} formulario__campo--error{% endif %}">
       <label for="campo-contrasena" class="formulario__etiqueta">Contraseña</label>
       <div class="campo-con-boton">
         <input id="campo-contrasena"
         type="password"
         name="password"
-        class="formulario__control"
+        class="formulario__control"{% if formulario.password.errors %} aria-invalid="true"{% endif %}
         autocomplete="current-password"
         required>
         <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena"
@@ -87,6 +75,7 @@
           {% include "iconos/ojo.svg" %}
         </button>
       </div>
+      {% include "parciales/_error_campo.html" with campo=formulario.password %}
     </div>
 
     <button type="submit" class="boton personal__ingresar">Ingresar</button>

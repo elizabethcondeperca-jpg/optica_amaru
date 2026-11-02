@@ -4,8 +4,8 @@
 {% block titulo %}Administrar catálogo · Óptica Amaru{% endblock %}
 
 {% block estilos %}
-  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}">
-  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
 {% endblock %}
 
 {% block clase_cuerpo %}pagina-panel{% endblock %}
@@ -102,5 +102,5 @@
 {% block pie %}{% endblock %}
 
 {% block scripts %}
-  <script src="{% static 'js/menu_lateral.js' %}"></script>
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
 {% endblock %}

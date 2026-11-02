@@ -131,3 +131,15 @@ html.modo-nocturno .personal__tarjeta {
     padding: 2rem;
   }
 }
+
+/* ---------- Errores sobre la tarjeta negra ---------- */
+/* Rojo más claro para que se lea sobre el negro */
+.personal__tarjeta .formulario__error,
+.personal__tarjeta .formulario__campo--error .formulario__etiqueta {
+  color: #FF9E9E;
+}
+
+.personal__tarjeta .formulario__campo--error .formulario__control {
+  border-color: #FF6B6B;
+  background: #FFE4E4;
+}

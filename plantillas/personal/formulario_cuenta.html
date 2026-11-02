@@ -4,8 +4,8 @@
 {% block titulo %}{% if cuenta %}Editar cuenta{% else %}Nueva cuenta{% endif %} · Óptica Amaru{% endblock %}
 
 {% block estilos %}
-  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}">
-  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
 {% endblock %}
 
 {% block clase_cuerpo %}pagina-panel{% endblock %}
@@ -44,9 +44,8 @@
     {% csrf_token %}
 
     {# Errores que no son de un campo en particular #}
-    {% for error in form.non_field_errors %}
-      <p class="mensaje mensaje--error">{{ error }}</p>
-    {% endfor %}
+    {# Aviso arriba del formulario (parciales/_alerta_formulario.html) #}
+    {% include "parciales/_alerta_formulario.html" with formulario=form %}
 
     {# ===================================================================== #}
     {# 1. Datos personales                                                   #}
@@ -100,5 +99,5 @@
 {% block pie %}{% endblock %}
 
 {% block scripts %}
-  <script src="{% static 'js/menu_lateral.js' %}"></script>
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
 {% endblock %}

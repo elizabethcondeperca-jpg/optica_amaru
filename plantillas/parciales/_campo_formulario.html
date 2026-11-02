@@ -22,7 +22,5 @@
     <div class="formulario__ayuda">{{ campo.help_text|safe }}</div>
   {% endif %}
 
-  {% for error in campo.errors %}
-    <p class="formulario__error">{{ error }}</p>
-  {% endfor %}
+  {% include "parciales/_error_campo.html" with campo=campo %}
 </div>
