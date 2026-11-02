@@ -5,7 +5,7 @@
 
 {# Estilos propios de esta página #}
 {% block estilos %}
-  <link rel="stylesheet" href="{% static 'css/paginas/ingresar.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paginas/ingresar.css' %}?v={{ version }}">
 {% endblock %}
 
 {% block clase_cuerpo %}pagina-ingreso{% endblock %}
@@ -15,8 +15,11 @@
 {% block pie %}{% endblock %}
 
 {% block contenido %}
-{# Pantalla de bienvenida con el logo: se muestra cada vez que se entra y se salta con un toque #}
-{% include "parciales/_bienvenida.html" %}
+{# Pantalla de bienvenida con el logo: se muestra cada vez que se entra y se salta con un toque. #}
+{# No se repite cuando el formulario vuelve con un error.                                      #}
+{% if not formulario.is_bound %}
+  {% include "parciales/_bienvenida.html" %}
+{% endif %}
 
 <section class="ingreso" aria-labelledby="titulo-ingreso">
 
@@ -31,36 +34,61 @@
   </header>
 
   {# ===================================================================== #}
-  {# Formulario de ingreso (HU02)                                           #}
-  {# PENDIENTE (backend): cambiar los campos por {{ formulario }} o usar    #}
-  {# los mismos nombres: tipo_cliente, rut y contrasena.                    #}
+  {# Formulario de ingreso (HU02)                                          #}
+  {# Ingreso del cliente: validación mediante IngresoClienteForm.          #}
+  {# Campos: tipo_cliente, username (RUT) y password.                      #}
   {# ===================================================================== #}
+  
   <form method="post" class="ingreso__tarjeta formulario" novalidate>
     {% csrf_token %}
+    {# Aviso arriba del formulario (parciales/_alerta_formulario.html) #}
+    {% include "parciales/_alerta_formulario.html" with formulario=formulario %}
 
     {# Tipo de cliente: lista desplegable #}
-    <div class="formulario__campo">
+    <div class="formulario__campo{% if formulario.tipo_cliente.errors %} formulario__campo--error{% endif %}">
       <label for="campo-tipo-cliente" id="etiqueta-tipo-cliente" class="formulario__etiqueta">Tipo de cliente</label>
-      <select id="campo-tipo-cliente" name="tipo_cliente" class="formulario__control" required>
-        <option value="convenio" selected>Empresa en convenio</option>
-        <option value="empresa">Empresa (sin convenio)</option>
-        <option value="particular">Particular</option>
+      <select id="campo-tipo-cliente"
+        name="tipo_cliente"
+        class="formulario__control"{% if formulario.tipo_cliente.errors %} aria-invalid="true"{% endif %}
+        required>
+        <option value="">Selecciona tu tipo de cliente</option>
+
+        {% for valor, etiqueta in formulario.tipo_cliente.field.choices %}
+          <option value="{{ valor }}"
+                  {% if formulario.tipo_cliente.value == valor %}selected{% endif %}>
+            {{ etiqueta }}
+          </option>
+        {% endfor %}
       </select>
+      {% include "parciales/_error_campo.html" with campo=formulario.tipo_cliente %}
     </div>
 
     {# RUT #}
-    <div class="formulario__campo">
+    <div class="formulario__campo{% if formulario.username.errors %} formulario__campo--error{% endif %}">
       <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-      <input id="campo-rut" type="text" name="rut" class="formulario__control"
-             placeholder="15.234.678-9" autocomplete="username" inputmode="text" required>
+      <input id="campo-rut"
+       type="text"
+       name="username"
+       class="formulario__control"{% if formulario.username.errors %} aria-invalid="true"{% endif %}
+       value="{{ formulario.username.value|default_if_none:'' }}"
+       placeholder="12.345.678-5"
+       maxlength="12"
+       autocomplete="username"
+       inputmode="text"
+       required>
+      {% include "parciales/_error_campo.html" with campo=formulario.username %}
     </div>
 
     {# Contraseña con botón para mostrarla #}
-    <div class="formulario__campo">
+    <div class="formulario__campo{% if formulario.password.errors %} formulario__campo--error{% endif %}">
       <label for="campo-contrasena" class="formulario__etiqueta">Contraseña</label>
       <div class="campo-con-boton">
-        <input id="campo-contrasena" type="password" name="contrasena" class="formulario__control"
-               autocomplete="current-password" required>
+        <input id="campo-contrasena"
+       type="password"
+       name="password"
+       class="formulario__control"{% if formulario.password.errors %} aria-invalid="true"{% endif %}
+       autocomplete="current-password"
+       required>
         <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena"
                 aria-label="Mostrar contraseña" aria-pressed="false">
           {# Ícono de ojo #}
@@ -70,6 +98,7 @@
           </svg>
         </button>
       </div>
+      {% include "parciales/_error_campo.html" with campo=formulario.password %}
     </div>
 
     <a href="{% url 'usuarios:recuperar_contrasena' %}" class="ingreso__olvido">¿Olvidaste tu contraseña?</a>

@@ -4,7 +4,7 @@
 {% block titulo %}Acceso del personal · Óptica Amaru{% endblock %}
 
 {% block estilos %}
-  <link rel="stylesheet" href="{% static 'css/paginas/ingresar_personal.css' %}">
+  <link rel="stylesheet" href="{% static 'css/paginas/ingresar_personal.css' %}?v={{ version }}">
 {% endblock %}
 
 {% block clase_cuerpo %}pagina-personal{% endblock %}
@@ -37,29 +37,45 @@
 {# gerente) lo define la cuenta.                                             #}
 {# Las cuentas del personal las crea la gerente (RF21), por eso no hay       #}
 {# "Crear cuenta" ni recuperación por correo aquí.                           #}
-{# PENDIENTE (backend): autenticar con RUT y contraseña, revisar que la      #}
-{# cuenta esté activa (RF22) y redirigir según el rol.                       #}
+{# Ingreso mediante IngresoPersonalForm: RUT, contraseña y cuenta activa.    #}
+{# El rol guardado en la cuenta determina el panel de destino.               #}
 {# ========================================================================= #}
 <section class="personal">
   <form method="post" class="personal__tarjeta formulario" novalidate>
     {% csrf_token %}
 
-    <div class="formulario__campo">
+    {# Aviso arriba del formulario (parciales/_alerta_formulario.html) #}
+    {% include "parciales/_alerta_formulario.html" with formulario=formulario %}
+
+    <div class="formulario__campo{% if formulario.username.errors %} formulario__campo--error{% endif %}">
       <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-      <input id="campo-rut" type="text" name="rut" class="formulario__control"
-             autocomplete="username" placeholder="15.234.678-9" maxlength="12" required>
+      <input id="campo-rut"
+       type="text"
+       name="username"
+       class="formulario__control"{% if formulario.username.errors %} aria-invalid="true"{% endif %}
+       value="{{ formulario.username.value|default_if_none:'' }}"
+       autocomplete="username"
+       placeholder="12.345.678-5"
+       maxlength="12"
+       required>
+      {% include "parciales/_error_campo.html" with campo=formulario.username %}
     </div>
 
-    <div class="formulario__campo">
+    <div class="formulario__campo{% if formulario.password.errors %} formulario__campo--error{% endif %}">
       <label for="campo-contrasena" class="formulario__etiqueta">Contraseña</label>
       <div class="campo-con-boton">
-        <input id="campo-contrasena" type="password" name="contrasena" class="formulario__control"
-               autocomplete="current-password" required>
+        <input id="campo-contrasena"
+        type="password"
+        name="password"
+        class="formulario__control"{% if formulario.password.errors %} aria-invalid="true"{% endif %}
+        autocomplete="current-password"
+        required>
         <button type="button" class="campo-con-boton__boton" data-mostrar-contrasena="campo-contrasena"
                 aria-label="Mostrar contraseña" aria-pressed="false">
           {% include "iconos/ojo.svg" %}
         </button>
       </div>
+      {% include "parciales/_error_campo.html" with campo=formulario.password %}
     </div>
 
     <button type="submit" class="boton personal__ingresar">Ingresar</button>

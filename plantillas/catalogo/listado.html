@@ -1,23 +1,182 @@
 {% extends "base.html" %}
+{% load static %}
+
 {% block titulo %}Catálogo · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/catalogo.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-catalogo{% endblock %}
+
+{# ========================================================================= #}
+{# Encabezado: volver, logo y Aa+                                            #}
+{# La gerencia vuelve a su administración; el cliente, a su inicio.        #}
+{# ========================================================================= #}
+{% block encabezado %}
+<header class="cabecera-catalogo">
+  {% if user.is_authenticated and user.rol == "gerente" %}
+    <a href="{% url 'catalogo:administrar' %}" class="boton-icono" aria-label="Volver a la administración del catálogo">
+  {% else %}
+    <a href="{% url 'usuarios:inicio_cliente' %}" class="boton-icono" aria-label="Volver al inicio">
+  {% endif %}
+    {% include "iconos/flecha_izquierda.svg" %}
+  </a>
+  <img src="{% static 'imagenes/logo_optica_amaru_horizontal.png' %}" alt="Óptica Amaru"
+       class="cabecera-catalogo__logo logo-diurno" width="100" height="44">
+  <img src="{% static 'imagenes/logo_optica_amaru_horizontal_nocturno.png' %}" alt=""
+       class="cabecera-catalogo__logo logo-nocturno" width="100" height="44">
+  <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
+</header>
+{% endblock %}
 
 {% block contenido %}
 {# ======================================================================= #}
 {# Catálogo (HU34)                                                         #}
-{# Diseño: pendiente (frontend). El backend ya entrega los datos.          #}
 {#                                                                         #}
 {# armazones: solo los activos. Cada uno trae:                             #}
 {#   modelo, foto, get_tipo_uso_display, certificacion, precio_clp,        #}
 {#   tiene_stock y variantes.all (cada variante: color, talla y stock).    #}
-{#   foto puede venir vacía: usar {% if armazon.foto %} antes de foto.url. #}
+{# tipos: pares (valor, texto). colores y tallas: listas de texto.         #}
+{# tipo, color y talla: lo que eligió el cliente, para dejarlo marcado.    #}
 {#                                                                         #}
-{# Filtros: formulario method="get" con los campos tipo, color y talla.    #}
-{#   tipos: lista de pares (valor, texto).                                 #}
-{#   colores y tallas: listas de texto.                                    #}
-{#   tipo, color y talla: lo que eligió el cliente, para dejarlo marcado.  #}
+{# El tipo se elige con pestañas (enlaces): conservan el color y la talla. #}
+{# El color y la talla van en un formulario method="get" que conserva el   #}
+{# tipo con un campo oculto.                                               #}
 {# ======================================================================= #}
-<section class="catalogo">
-  <h1>Catálogo de armazones</h1>
-  {# PENDIENTE (frontend): filtros y tarjetas de producto #}
+<section class="catalogo" aria-labelledby="titulo-catalogo">
+
+  {# ===================================================================== #}
+  {# Presentación                                                           #}
+  {# ===================================================================== #}
+  <div class="catalogo__presentacion">
+    <h1 id="titulo-catalogo" class="catalogo__titulo">Catálogo de armazones</h1>
+    <p class="catalogo__texto">Lentes de seguridad certificados y lentes ópticos. Todos los colores y tallas de un modelo tienen el mismo precio.</p>
+  </div>
+
+  {# ===================================================================== #}
+  {# Tipo de uso: pestañas                                                  #}
+  {# ===================================================================== #}
+  <nav class="pestanas" aria-label="Tipo de armazón">
+    <a href="?{% if color %}color={{ color|urlencode }}&{% endif %}{% if talla %}talla={{ talla|urlencode }}{% endif %}"
+       class="pestanas__opcion" {% if not tipo %}aria-current="true"{% endif %}>Todos</a>
+    {% for valor, texto in tipos %}
+      <a href="?tipo={{ valor }}{% if color %}&color={{ color|urlencode }}{% endif %}{% if talla %}&talla={{ talla|urlencode }}{% endif %}"
+         class="pestanas__opcion" {% if tipo == valor %}aria-current="true"{% endif %}>{{ texto }}</a>
+    {% endfor %}
+  </nav>
+
+  {# ===================================================================== #}
+  {# Color y talla                                                          #}
+  {# ===================================================================== #}
+  <form method="get" class="filtros-catalogo" aria-label="Filtrar por color y talla">
+    {% if tipo %}<input type="hidden" name="tipo" value="{{ tipo }}">{% endif %}
+
+    <div class="formulario__campo">
+      <label for="filtro-color" class="formulario__etiqueta">Color</label>
+      <select id="filtro-color" name="color" class="formulario__control">
+        <option value="">Todos</option>
+        {% for opcion in colores %}
+          <option value="{{ opcion }}" {% if color == opcion %}selected{% endif %}>{{ opcion }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="formulario__campo">
+      <label for="filtro-talla" class="formulario__etiqueta">Talla</label>
+      <select id="filtro-talla" name="talla" class="formulario__control">
+        <option value="">Todas</option>
+        {% for opcion in tallas %}
+          <option value="{{ opcion }}" {% if talla == opcion %}selected{% endif %}>{{ opcion }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filtros-catalogo__botones">
+      <button type="submit" class="boton boton--naranja">Filtrar</button>
+      {% if tipo or color or talla %}
+        <a href="{% url 'catalogo:listado' %}" class="boton boton--secundario">Quitar filtros</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {# ===================================================================== #}
+  {# Productos                                                              #}
+  {# ===================================================================== #}
+  {% if armazones %}
+    <p class="catalogo__conteo">{{ armazones|length }} modelo{{ armazones|length|pluralize }}</p>
+
+    <ul class="productos">
+      {% for armazon in armazones %}
+        <li class="producto{% if not armazon.tiene_stock %} producto--agotado{% endif %}">
+
+          {# Foto, o los lentes dibujados si aún no tiene #}
+          <div class="producto__foto">
+            {% if armazon.foto %}
+              <img src="{{ armazon.foto.url }}" alt="Armazón {{ armazon.modelo }}" loading="lazy">
+            {% else %}
+              <span class="producto__sin-foto" aria-hidden="true">{% include "iconos/gafas.svg" %}</span>
+            {% endif %}
+            <span class="producto__tipo producto__tipo--{{ armazon.tipo_uso }}">{{ armazon.get_tipo_uso_display }}</span>
+            {% if not armazon.tiene_stock %}
+              <span class="producto__agotado">Agotado</span>
+            {% endif %}
+          </div>
+
+          <div class="producto__cuerpo">
+            <h2 class="producto__modelo">{{ armazon.modelo }}</h2>
+
+            {% if armazon.certificacion %}
+              <p class="producto__certificacion">
+                {% include "iconos/escudo.svg" %} {{ armazon.certificacion }}
+              </p>
+            {% endif %}
+
+            {# Colores y tallas sin repetir (una variante es color + talla) #}
+            {% regroup armazon.variantes.all|dictsort:"color" by color as grupos_color %}
+            <div class="producto__opciones">
+              <span class="producto__etiqueta">Colores</span>
+              <ul class="chips" aria-label="Colores disponibles">
+                {% for grupo in grupos_color %}
+                  <li class="chip">{{ grupo.grouper }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            {% regroup armazon.variantes.all|dictsort:"talla" by talla as grupos_talla %}
+            <div class="producto__opciones">
+              <span class="producto__etiqueta">Tallas</span>
+              <ul class="chips" aria-label="Tallas disponibles">
+                {% for grupo in grupos_talla %}
+                  <li class="chip chip--talla">{{ grupo.grouper }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <p class="producto__precio">{{ armazon.precio_clp }}</p>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+
+    {# PENDIENTE (HU09 · Ciclo 2): botón "Pedir este modelo" en cada producto #}
+    <p class="catalogo__nota">
+      {% include "iconos/mensaje.svg" %}
+      <span>¿Dudas sobre un modelo? <a href="{% url 'contacto:contacto' %}">Escríbenos</a> y te ayudamos a elegir.</span>
+    </p>
+  {% else %}
+    <div class="catalogo__vacio">
+      <span class="catalogo__vacio-icono">{% include "iconos/gafas.svg" %}</span>
+      {% if tipo or color or talla %}
+        <p class="catalogo__vacio-titulo">No hay modelos con esos filtros</p>
+        <p class="catalogo__vacio-texto">Prueba con otro color o talla, o <a href="{% url 'catalogo:listado' %}">mira todo el catálogo</a>.</p>
+      {% else %}
+        <p class="catalogo__vacio-titulo">Pronto verás aquí nuestros armazones</p>
+        <p class="catalogo__vacio-texto">Mientras tanto, <a href="{% url 'contacto:contacto' %}">contáctanos</a> y te contamos los modelos disponibles.</p>
+      {% endif %}
+    </div>
+  {% endif %}
 </section>
 {% endblock %}
+
+{% block pie %}{% endblock %}

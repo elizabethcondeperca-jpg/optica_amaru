@@ -2,10 +2,10 @@
 
 from django import forms
 from django.contrib.auth.forms import BaseUserCreationForm
-
+from apps.convenios.models import Convenio
 from .models import Usuario
 from .validadores import normalizar_rut
-
+from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 
 class RegistroForm(BaseUserCreationForm):
     """
@@ -78,37 +78,126 @@ class RegistroForm(BaseUserCreationForm):
         return normalizar_rut(rut)
 
     def clean_codigo_convenio(self):
-        """Quita espacios exteriores y convierte el código a mayúsculas."""
-        codigo = self.cleaned_data["codigo_convenio"]
-        return codigo.strip().upper()
+        """Quita espacios de los extremos y convierte el código a mayúsculas."""
+        return self.cleaned_data["codigo_convenio"].strip().upper()
+
 
     def clean(self):
-        """Comprueba la relación entre tipo de cliente y código."""
+        """Comprueba el convenio según el tipo de cliente."""
         datos = super().clean()
 
         tipo_cliente = datos.get("tipo_cliente")
-        codigo_convenio = datos.get("codigo_convenio")
+        codigo = datos.get("codigo_convenio")
 
-        if tipo_cliente == "convenio":
-            # Si el campo ya tiene un error, no agregamos otro.
-            if self.has_error("codigo_convenio"):
-                return datos
+        # Prepara al usuario sin convenio.
+        # Esta asignación todavía no escribe en la base de datos.
+        self.instance.convenio = None
 
-            if not codigo_convenio:
-                self.add_error(
-                    "codigo_convenio",
-                    "Ingresa el código de convenio de tu empresa o sindicato.",
-                )
-            else:
-                # TEMPORAL: reemplazar por la búsqueda y comprobación
-                # de vigencia cuando exista el modelo Convenio.
-                self.add_error(
-                    "codigo_convenio",
-                    "El registro con convenio no está disponible por el momento.",
-                )
-
-        elif tipo_cliente in ("empresa", "particular"):
-            # Estos tipos de cliente no deben conservar un código.
+        if tipo_cliente in ("empresa", "particular"):
             datos["codigo_convenio"] = ""
+            return datos
+
+        # Si el tipo falta o es inválido, su campo ya tendrá un error.
+        if tipo_cliente != "convenio":
+            return datos
+
+        # Conserva errores previos, como superar los 30 caracteres.
+        if self.has_error("codigo_convenio"):
+            return datos
+
+        if not codigo:
+            self.add_error(
+                "codigo_convenio",
+                "Ingresa el código de convenio de tu empresa o sindicato.",
+            )
+            return datos
+
+        # Busca un convenio con ese código.
+        # Si no encuentra ninguno, devuelve None.
+        convenio = Convenio.objects.filter(codigo=codigo).first()
+
+        if convenio is None or not convenio.esta_vigente():
+            self.add_error(
+                "codigo_convenio",
+                "El código de convenio no existe o ya no está vigente.",
+            )
+            return datos
+
+        # Asocia el convenio encontrado al usuario que prepara el formulario.
+        self.instance.convenio = convenio
 
         return datos
+
+class IngresoClienteForm(AuthenticationForm):
+    """Comprueba las credenciales de una cuenta de cliente existente."""
+
+    username = forms.CharField(
+        label="RUT",
+        max_length=12,
+    )
+
+    tipo_cliente = forms.ChoiceField(
+        label="Tipo de cliente",
+        choices=Usuario.TIPOS_CLIENTE,
+    )
+
+    error_messages = {
+        "invalid_login": "No pudimos iniciar sesión con los datos ingresados.",
+        "inactive": "No pudimos iniciar sesión con los datos ingresados.",
+    }
+
+    def clean_username(self):
+        """Valida y normaliza el RUT antes de buscar la cuenta."""
+        rut = self.cleaned_data["username"]
+
+        # Rechaza caracteres especiales que el validador no contempla.
+        if not rut.isascii():
+            raise forms.ValidationError(
+                "Ingresa un RUT válido.",
+                code="invalid",
+            )
+
+        return normalizar_rut(rut)
+
+    def confirm_login_allowed(self, usuario):
+        """Comprueba que la cuenta pueda ingresar por esta pantalla."""
+        # Conserva la comprobación de cuenta activa de Django.
+        super().confirm_login_allowed(usuario)
+
+        if (
+            usuario.rol != "cliente"
+            or usuario.tipo_cliente != self.cleaned_data.get("tipo_cliente")
+        ):
+            raise self.get_invalid_login_error()
+
+class IngresoPersonalForm(AuthenticationForm):
+    """Autentica cuentas activas de trabajadores y gerencia."""
+
+    username = forms.CharField(
+        label="RUT",
+        max_length=12,
+    )
+
+    error_messages = {
+        "invalid_login": "No pudimos iniciar sesión con los datos ingresados.",
+        "inactive": "No pudimos iniciar sesión con los datos ingresados.",
+    }
+
+    def clean_username(self):
+        """Valida y normaliza el RUT antes de autenticar."""
+        rut = self.cleaned_data["username"]
+
+        if not rut.isascii():
+            raise forms.ValidationError(
+                "Ingresa un RUT válido.",
+                code="invalid",
+            )
+
+        return normalizar_rut(rut)
+
+    def confirm_login_allowed(self, usuario):
+        """Permite ingresar solamente a cuentas activas del personal."""
+        super().confirm_login_allowed(usuario)
+
+        if usuario.rol not in ("trabajador", "gerente"):
+            raise self.get_invalid_login_error()

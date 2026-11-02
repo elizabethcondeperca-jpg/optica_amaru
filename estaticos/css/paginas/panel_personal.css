@@ -1,0 +1,133 @@
+/* =============================================================================
+   PÁGINA: PANELES DEL PERSONAL
+   (plantillas/usuarios/inicio_gerencia.html e inicio_trabajador.html)
+   Saludo, tarjeta negra del rol y tarjetas de accesos.
+   El menú lateral y las tarjetas base están en css/componentes.css.
+   ============================================================================= */
+
+/* ---------- Fondo ---------- */
+.pagina-panel {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--color-pantalla) 0%, var(--color-superficie) 100%);
+  padding-bottom: var(--espacio-grande);
+}
+
+/* ---------- Encabezado: botón ☰, logo y Aa+ ---------- */
+.cabecera-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0.75rem var(--espacio-medio) 0;
+}
+
+.cabecera-panel__logo {
+  width: 110px;
+  height: auto;
+}
+
+/* ---------- Contenido ---------- */
+.panel-inicio {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Saludo */
+.panel-inicio__hola {
+  margin: 0;
+  color: var(--color-texto-suave);
+}
+
+.panel-inicio__nombre {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.1;
+}
+
+.panel-inicio__subtitulo {
+  margin: 0.25rem 0 -0.5rem;
+  font-size: 1.1rem;
+}
+
+/* ---------- Tarjeta del rol ---------- */
+/* Negra como la tarjeta del acceso del personal: así se distingue de la
+   app de clientes, que usa el coral.                                    */
+.tarjeta-rol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  padding: var(--espacio-medio);
+  border-radius: var(--radio-borde);
+  background: #1A1A1A;
+  color: #FFFFFF;
+  box-shadow: var(--sombra-suave);
+}
+
+.tarjeta-rol__etiqueta {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-acento);
+  color: #1A1A1A;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tarjeta-rol__titulo {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tarjeta-rol__detalle {
+  margin: 0;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* En modo nocturno el fondo ya es oscuro: se marca con un borde salmón */
+html.modo-nocturno .tarjeta-rol {
+  border: 1px solid var(--color-acento);
+}
+
+/* ---------- Tarjetas que aún no están disponibles ---------- */
+.tarjeta--proximamente {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Sin el efecto de "levantarse" porque no se puede tocar */
+.tarjeta--proximamente:hover {
+  border-color: var(--color-borde);
+  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04);
+  transform: none;
+}
+
+.etiqueta-proximamente {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  color: var(--color-texto-suave);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* ---------- Computador de la óptica ---------- */
+/* En pantallas anchas el panel se ensancha y las tarjetas van en 4 columnas */
+@media (min-width: 900px) {
+  .cabecera-panel,
+  .pagina-panel .contenido-principal {
+    max-width: 880px;
+  }
+
+  .pagina-panel .menu-tarjetas {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

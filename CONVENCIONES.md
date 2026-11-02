@@ -55,6 +55,7 @@ No se traducen: `manage.py`, `settings.py`, `urls.py`, `models.py`, `views.py`, 
   - `componentes.css`: botones, formularios, tarjetas, mensajes.
   - `utilidades.css`: clases pequeñas de apoyo.
   - Si una página necesita estilos propios: `estaticos/css/paginas/<pagina>.css` y se carga en `{% block estilos %}`.
+- Los enlaces a CSS y JS llevan `?v={{ version }}` (ej.: `{% static 'css/base.css' %}?v={{ version }}`). Al cambiar estilos o scripts, subir `VERSION_ESTATICOS` en `settings.py` para que el navegador no use la versión vieja guardada en caché.
 - Clases en español con el formato **bloque__elemento--variante**:
   `.tarjeta`, `.tarjeta__titulo`, `.tarjeta--destacada`.
 - Usar las variables: `color: var(--color-texto);` en vez de `#1A1A1A`.
