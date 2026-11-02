@@ -91,6 +91,61 @@ class AdministrarPruebas(TestCase):
         self.assertTrue(armazones.filter(modelo="Patagonia").exists())
         self.assertEqual(armazones.get(modelo="Andes").stock_total, 4)
 
+    def modelos_filtrados(self, **filtros):
+        """Modelos que quedan en administrar con esos filtros GET."""
+        respuesta = self.client.get(reverse("catalogo:administrar"), filtros)
+        return [armazon.modelo for armazon in respuesta.context["armazones"]]
+
+    def test_filtros_de_administrar(self):
+        # Andes (setUp): seguridad, activo y con stock 4.
+        # Patagonia: óptico, inactivo y solo con una variante agotada.
+        # Sin Variantes: Sum devuelve NULL y debe contar como sin stock.
+        patagonia = Armazon.objects.create(modelo="Patagonia", tipo_uso="optico", precio=52990, activo=False)
+        ArmazonVariante.objects.create(armazon=patagonia, color="Gris", talla="L", stock=0)
+        Armazon.objects.create(modelo="Sin Variantes", tipo_uso="seguridad", precio=10000)
+
+        casos = [
+            ({}, ["Andes", "Patagonia", "Sin Variantes"]),
+            ({"tipo": "optico"}, ["Patagonia"]),
+            ({"tipo": "seguridad"}, ["Andes", "Sin Variantes"]),
+            ({"estado": "activo"}, ["Andes", "Sin Variantes"]),
+            ({"estado": "inactivo"}, ["Patagonia"]),
+            ({"estado": "otro"}, ["Andes", "Patagonia", "Sin Variantes"]),
+            ({"stock": "con"}, ["Andes"]),
+            ({"stock": "sin"}, ["Patagonia", "Sin Variantes"]),
+            ({"q": "pata"}, ["Patagonia"]),
+            ({"q": "  ANDES "}, ["Andes"]),
+            ({"q": "no existe"}, []),
+            ({"tipo": "seguridad", "estado": "activo", "stock": "sin"}, ["Sin Variantes"]),
+        ]
+        for filtros, esperado in casos:
+            with self.subTest(filtros=filtros):
+                self.assertEqual(self.modelos_filtrados(**filtros), esperado)
+
+    def test_sin_variantes_el_stock_total_es_cero(self):
+        Armazon.objects.create(modelo="Sin Variantes", tipo_uso="seguridad", precio=10000)
+        armazones = self.client.get(reverse("catalogo:administrar")).context["armazones"]
+        self.assertEqual(armazones.get(modelo="Sin Variantes").stock_total, 0)
+
+    def test_filtros_se_conservan_en_la_pagina(self):
+        respuesta = self.client.get(reverse("catalogo:administrar"), {"q": "andes", "tipo": "seguridad", "estado": "activo", "stock": "con"})
+        self.assertContains(respuesta, 'value="andes"')
+        self.assertContains(respuesta, '<option value="seguridad" selected>', html=False)
+        self.assertContains(respuesta, '<option value="activo" selected>', html=False)
+        self.assertContains(respuesta, '<option value="con" selected>', html=False)
+        self.assertContains(respuesta, "Quitar filtros")
+
+    def test_mensaje_cuando_los_filtros_no_encuentran_nada(self):
+        respuesta = self.client.get(reverse("catalogo:administrar"), {"q": "no existe"})
+        self.assertContains(respuesta, "No hay armazones con esos filtros")
+        self.assertNotContains(respuesta, "El catálogo está vacío")
+
+    def test_mensaje_cuando_el_catalogo_esta_vacio(self):
+        Armazon.objects.all().delete()
+        respuesta = self.client.get(reverse("catalogo:administrar"))
+        self.assertContains(respuesta, "El catálogo está vacío")
+        self.assertNotContains(respuesta, "Quitar filtros")
+
     def test_formulario_recibe_sus_datos(self):
         contexto = self.client.get(reverse("catalogo:nuevo")).context
         self.assertFalse(contexto["editando"])
