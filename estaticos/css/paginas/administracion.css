@@ -138,6 +138,14 @@
   border-radius: var(--radio-borde);
   background: var(--color-pantalla);
   box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* Al pasar el mouse: la tarjeta se levanta y el borde se pone naranja */
+.fila-admin:hover {
+  border-color: var(--color-naranja-logo);
+  box-shadow: var(--sombra-suave);
+  transform: translateY(-3px);
 }
 
 /* Inactiva: se ve más apagada, pero los botones siguen claros */
@@ -757,6 +765,40 @@
   background: var(--color-pantalla);
 }
 
+/* ---------- Tarjetas con más color ---------- */
+/* Fondo que pasa de blanco a salmón muy claro, para que no se vean planas */
+.fila-admin {
+  background: linear-gradient(180deg, var(--color-pantalla) 35%, var(--color-acento-suave) 100%);
+}
+
+.fila-admin--inactiva {
+  background: var(--color-superficie);
+}
+
+/* Precio destacado en naranja */
+.fila-admin__precio {
+  font-family: var(--fuente-titulos);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+
+/* Catálogo: la foto sobre salmón claro (se nota en fotos con fondo transparente) */
+.lista-admin--fotos img.fila-admin__foto {
+  background-color: var(--color-naranja-suave);
+}
+
+/* Línea naranja que separa la foto de los datos */
+@media (min-width: 640px) {
+  .lista-admin--fotos .fila-admin__foto {
+    border-bottom: 3px solid var(--color-naranja-logo);
+  }
+
+  .lista-admin--fotos .fila-admin--inactiva .fila-admin__foto {
+    border-bottom-color: var(--color-borde);
+  }
+}
+
 /* ---------- Mensajes del sistema: mismo ancho que el panel ---------- */
 .pagina-panel .mensajes {
   display: grid;
@@ -793,6 +835,15 @@
     aspect-ratio: 4 / 3;
     margin: 0 calc(-1 * var(--espacio-medio));
     border-radius: 0;
+  }
+
+  /* Al pasar el mouse, la foto se acerca un poco */
+  .lista-admin--fotos .fila-admin__foto {
+    transition: transform 0.3s ease;
+  }
+
+  .lista-admin--fotos .fila-admin:hover .fila-admin__foto {
+    transform: scale(1.04);
   }
 
   /* Sin foto: fondo salmón con el ícono grande */
