@@ -11,14 +11,17 @@
 
 {# ========================================================================= #}
 {# Encabezado: volver, logo y Aa+                                            #}
-{# La gerencia vuelve a su administración; el cliente, a su inicio.        #}
+{# La gerencia vuelve a su administración; el cliente, a su inicio; y el   #}
+{# visitante (sin sesión), al ingreso.                                     #}
 {# ========================================================================= #}
 {% block encabezado %}
 <header class="cabecera-catalogo">
   {% if user.is_authenticated and user.rol == "gerente" %}
     <a href="{% url 'catalogo:administrar' %}" class="boton-icono" aria-label="Volver a la administración del catálogo">
-  {% else %}
+  {% elif user.is_authenticated %}
     <a href="{% url 'usuarios:inicio_cliente' %}" class="boton-icono" aria-label="Volver al inicio">
+  {% else %}
+    <a href="{% url 'usuarios:ingresar' %}" class="boton-icono" aria-label="Volver al ingreso">
   {% endif %}
     {% include "iconos/flecha_izquierda.svg" %}
   </a>
@@ -55,22 +58,20 @@
   </div>
 
   {# ===================================================================== #}
-  {# Tipo de uso: pestañas                                                  #}
+  {# Filtros: tipo (pestañas), color y talla                                #}
   {# ===================================================================== #}
-  <nav class="pestanas" aria-label="Tipo de armazón">
-    <a href="?{% if color %}color={{ color|urlencode }}&{% endif %}{% if talla %}talla={{ talla|urlencode }}{% endif %}"
-       class="pestanas__opcion" {% if not tipo %}aria-current="true"{% endif %}>Todos</a>
-    {% for valor, texto in tipos %}
-      <a href="?tipo={{ valor }}{% if color %}&color={{ color|urlencode }}{% endif %}{% if talla %}&talla={{ talla|urlencode }}{% endif %}"
-         class="pestanas__opcion" {% if tipo == valor %}aria-current="true"{% endif %}>{{ texto }}</a>
-    {% endfor %}
-  </nav>
-
-  {# ===================================================================== #}
-  {# Color y talla                                                          #}
-  {# ===================================================================== #}
-  <form method="get" class="filtros-catalogo" aria-label="Filtrar por color y talla">
+  <form method="get" class="filtros-catalogo" aria-label="Filtrar el catálogo">
     {% if tipo %}<input type="hidden" name="tipo" value="{{ tipo }}">{% endif %}
+
+    {# Tipo de uso: pestañas (son enlaces: filtran al tocarlas y conservan color y talla) #}
+    <nav class="pestanas" aria-label="Tipo de armazón">
+      <a href="?{% if color %}color={{ color|urlencode }}&{% endif %}{% if talla %}talla={{ talla|urlencode }}{% endif %}"
+         class="pestanas__opcion" {% if not tipo %}aria-current="true"{% endif %}>Todos</a>
+      {% for valor, texto in tipos %}
+        <a href="?tipo={{ valor }}{% if color %}&color={{ color|urlencode }}{% endif %}{% if talla %}&talla={{ talla|urlencode }}{% endif %}"
+           class="pestanas__opcion" {% if tipo == valor %}aria-current="true"{% endif %}>{{ texto }}</a>
+      {% endfor %}
+    </nav>
 
     <div class="formulario__campo">
       <label for="filtro-color" class="formulario__etiqueta">Color</label>

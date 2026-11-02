@@ -18,49 +18,97 @@
 <section class="panel-inicio" aria-labelledby="saludo-panel">
 
   {# ===================================================================== #}
-  {# Saludo y rol                                                           #}
+  {# Saludo y fecha de hoy                                                  #}
   {# ===================================================================== #}
-  <div class="panel-inicio__saludo">
-    <p class="panel-inicio__hola">Hola,</p>
-    <h1 id="saludo-panel" class="panel-inicio__nombre">{{ user.first_name|default:"Gerente" }}</h1>
+  <div class="panel-inicio__cabecera">
+    <div class="panel-inicio__saludo">
+      <p class="panel-inicio__hola">Hola,</p>
+      <h1 id="saludo-panel" class="panel-inicio__nombre">{{ user.first_name|default:"Gerente" }}</h1>
+    </div>
+    <p class="panel-inicio__fecha">
+      {% include "iconos/calendario.svg" %}
+      <span>{% now "l j \d\e F" %}</span>
+    </p>
   </div>
 
-  {# Tarjeta negra: identifica el lado del personal (igual que su ingreso) #}
+  {# ===================================================================== #}
+  {# Tarjeta negra: panel de administración y accesos rápidos              #}
+  {# (negra como el ingreso del personal, para distinguirla de los clientes) #}
+  {# ===================================================================== #}
   <div class="tarjeta-rol">
-    <span class="tarjeta-rol__etiqueta">Gerencia</span>
-    <p class="tarjeta-rol__titulo">Panel de administración</p>
-    <p class="tarjeta-rol__detalle">Administra las cuentas del personal y el catálogo de la óptica.</p>
+    <div class="tarjeta-rol__texto">
+      <span class="tarjeta-rol__etiqueta">Gerencia</span>
+      <p class="tarjeta-rol__titulo">Panel de administración</p>
+      <p class="tarjeta-rol__detalle">Administra las cuentas del personal y el catálogo de la óptica.</p>
+    </div>
+
+    <div class="tarjeta-rol__acciones">
+      <a href="{% url 'personal:nueva' %}" class="accion-rapida">
+        {% include "iconos/mas.svg" %} Nueva cuenta
+      </a>
+      <a href="{% url 'catalogo:nuevo' %}" class="accion-rapida">
+        {% include "iconos/mas.svg" %} Nuevo armazón
+      </a>
+      <a href="{% url 'catalogo:listado' %}" class="accion-rapida accion-rapida--borde">
+        {% include "iconos/ojo.svg" %} Ver catálogo
+      </a>
+    </div>
   </div>
 
   {# ===================================================================== #}
-  {# Accesos de la gerencia                                                 #}
-  {# Las tarjetas "Próximamente" no son enlaces hasta que exista su vista.  #}
+  {# Resumen en números                                                     #}
+  {# PENDIENTE (backend): enviar "resumen" desde la vista inicio_gerencia   #}
+  {# con personal_activo, armazones_visibles y armazones_sin_stock.        #}
+  {# Mientras no llegue, esta sección no se muestra.                        #}
+  {# ===================================================================== #}
+  {% if resumen %}
+    <div class="resumen" aria-label="Resumen">
+      <div class="resumen__dato">
+        <span class="resumen__numero">{{ resumen.personal_activo }}</span>
+        <span class="resumen__texto">Cuentas del personal activas</span>
+      </div>
+      <div class="resumen__dato">
+        <span class="resumen__numero">{{ resumen.armazones_visibles }}</span>
+        <span class="resumen__texto">Armazones en el catálogo</span>
+      </div>
+      <div class="resumen__dato{% if resumen.armazones_sin_stock %} resumen__dato--aviso{% endif %}">
+        <span class="resumen__numero">{{ resumen.armazones_sin_stock }}</span>
+        <span class="resumen__texto">Armazones sin stock</span>
+      </div>
+    </div>
+  {% endif %}
+
+  {# ===================================================================== #}
+  {# Módulos de la gerencia                                                 #}
+  {# Los "Próximamente" no son enlaces hasta que exista su vista.           #}
   {# ===================================================================== #}
   <h2 class="panel-inicio__subtitulo">Administración</h2>
-  <nav class="menu-tarjetas" aria-label="Accesos de la gerencia">
-    <a href="{% url 'personal:listado' %}" class="tarjeta">               {# HU20-HU23 · Ciclo 1 #}
-      <span class="tarjeta__icono">{% include "iconos/usuario.svg" %}</span>
-      <span class="tarjeta__titulo">Cuentas del personal</span>
-      <span class="tarjeta__detalle">Crear, editar y desactivar</span>
+  <nav class="modulos" aria-label="Módulos de la gerencia">
+    <a href="{% url 'personal:listado' %}" class="modulo">                {# HU20-HU23 · Ciclo 1 #}
+      <span class="modulo__icono">{% include "iconos/usuario.svg" %}</span>
+      <span class="modulo__titulo">Cuentas del personal</span>
+      <span class="modulo__detalle">Crea, edita y desactiva las cuentas de quienes trabajan en la óptica.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
-    <a href="{% url 'catalogo:administrar' %}" class="tarjeta">           {# HU35 · Ciclo 1 #}
-      <span class="tarjeta__icono">{% include "iconos/gafas.svg" %}</span>
-      <span class="tarjeta__titulo">Catálogo</span>
-      <span class="tarjeta__detalle">Armazones, precios y stock</span>
+    <a href="{% url 'catalogo:administrar' %}" class="modulo">            {# HU35 · Ciclo 1 #}
+      <span class="modulo__icono">{% include "iconos/gafas.svg" %}</span>
+      <span class="modulo__titulo">Catálogo</span>
+      <span class="modulo__detalle">Agrega armazones con sus fotos, colores, tallas, precios y stock.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
-    <div class="tarjeta tarjeta--proximamente" aria-disabled="true">      {# HU28 · Ciclo 2 #}
-      <span class="tarjeta__icono">{% include "iconos/paquete.svg" %}</span>
-      <span class="tarjeta__titulo">Lotes por revisar</span>
-      <span class="tarjeta__detalle">Autorizaciones de convenio</span>
+    <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU28 · Ciclo 2 #}
+      <span class="modulo__icono">{% include "iconos/paquete.svg" %}</span>
+      <span class="modulo__titulo">Lotes por revisar</span>
+      <span class="modulo__detalle">Revisa y envía a cada empresa los pedidos con convenio.</span>
       <span class="etiqueta-proximamente">Próximamente</span>
     </div>
 
-    <div class="tarjeta tarjeta--proximamente" aria-disabled="true">      {# HU29 · Ciclo 3 #}
-      <span class="tarjeta__icono">{% include "iconos/reloj.svg" %}</span>
-      <span class="tarjeta__titulo">Historial e informe</span>
-      <span class="tarjeta__detalle">Pedidos del último año</span>
+    <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU29 · Ciclo 3 #}
+      <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>
+      <span class="modulo__titulo">Historial e informe</span>
+      <span class="modulo__detalle">Todos los pedidos con filtros e informe anual en PDF.</span>
       <span class="etiqueta-proximamente">Próximamente</span>
     </div>
   </nav>
