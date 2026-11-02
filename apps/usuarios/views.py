@@ -2,25 +2,27 @@
 Vistas del módulo usuarios: ingreso, registro, correo, contraseña,
 Ley N° 21.719 e inicio según el rol.
 
-Estado actual: las vistas muestran las páginas del frontend. Los formularios
-tienen una parte TEMPORAL que solo lleva a la página siguiente, para poder
-recorrer el diseño. El backend reemplaza lo TEMPORAL por la lógica real
-(formularios de Django, login, guardar datos) donde dice PENDIENTE.
+Implementados: registro, ingreso de clientes y personal, cierre de sesión,
+toma de conocimiento del aviso de datos personales y acceso por rol.
+
+Pendientes: verificación del correo y recuperación de contraseña.
 """
 
-from django.contrib import messages
+
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
-from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
+from django.conf import settings
 
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 from apps.catalogo.models import Armazon
-
-from .forms import IngresoClienteForm, IngresoPersonalForm, RegistroForm
+from .forms import IngresoClienteForm, IngresoPersonalForm, RegistroForm, TomaConocimientoForm
 
 def enmascarar_correo(correo):
     """Oculta parte del correo: 'carlos.rojas@correo.cl' -> 'ca**********@correo.cl'."""
@@ -33,15 +35,23 @@ def enmascarar_correo(correo):
 # =============================================================================
 # INGRESO Y REGISTRO (HU01, HU02, HU04)
 # =============================================================================
+
+def destino_cliente(usuario):
+    """Determina el siguiente paso del cliente autenticado."""
+    if usuario.necesita_aviso_datos():
+        return "usuarios:datos_personales"
+
+    return "usuarios:inicio_cliente"
+
 @never_cache
 @sensitive_post_parameters("password")
 @require_http_methods(["GET", "POST"])
 def ingresar(request):
     """Inicia sesión con una cuenta activa de cliente."""
 
-    # Si el cliente ya ingresó, muestra directamente su menú.
+    # Si ya tiene sesión, dirige al aviso pendiente o al menú.
     if request.user.is_authenticated and request.user.rol == "cliente":
-        return redirect("usuarios:inicio_cliente")
+        return redirect(destino_cliente(request.user))
 
     formulario = IngresoClienteForm(
         request=request,
@@ -49,13 +59,10 @@ def ingresar(request):
     )
 
     if request.method == "POST" and formulario.is_valid():
-        # El formulario ya comprobó las credenciales y las condiciones.
         usuario = formulario.get_user()
-
-        # Django establece la sesión del usuario autenticado.
         login(request, usuario)
 
-        return redirect("usuarios:inicio_cliente")
+        return redirect(destino_cliente(usuario))
 
     return render(
         request,
@@ -205,27 +212,62 @@ def nueva_contrasena(request):
 # =============================================================================
 # LEY N° 21.719 (HU27)
 # =============================================================================
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
 def datos_personales(request):
-    """Toma de conocimiento de la Ley N° 21.719 (primer ingreso del cliente)."""
-    if request.method == "POST":
-        # TEMPORAL (frontend): no guarda nada.
-        # PENDIENTE (backend): guardar la fecha y hora de la toma de conocimiento.
+    """Registra la toma de conocimiento del aviso vigente."""
+
+    if request.user.rol != "cliente":
+        raise PermissionDenied
+
+    # Si ya confirmó esta versión, puede continuar.
+    if not request.user.necesita_aviso_datos():
         return redirect("usuarios:inicio_cliente")
 
-    return render(request, "usuarios/datos_personales.html")
+    formulario = TomaConocimientoForm(
+        data=request.POST if request.method == "POST" else None,
+    )
+
+    if request.method == "POST" and formulario.is_valid():
+        usuario = request.user
+
+        usuario.datos_personales_leidos_en = timezone.now()
+        usuario.datos_personales_version = settings.VERSION_AVISO_DATOS
+
+        usuario.save(
+            update_fields=[
+                "datos_personales_leidos_en",
+                "datos_personales_version",
+            ]
+        )
+
+        return redirect("usuarios:inicio_cliente")
+
+    return render(
+        request,
+        "usuarios/datos_personales.html",
+        {
+            "formulario": formulario,
+            "version_aviso": settings.VERSION_AVISO_DATOS,
+        },
+    )
 
 
 # =============================================================================
 # INICIO SEGÚN EL ROL
-# PENDIENTE (backend): proteger con @login_required y revisar el rol.
+# Paneles protegidos mediante sesión y comprobación del rol.
 # =============================================================================
 @never_cache
 @login_required
 def inicio_cliente(request):
-    """Muestra el menú de la cuenta de cliente autenticada."""
+    """Muestra el menú del cliente que ya confirmó el aviso vigente."""
 
     if request.user.rol != "cliente":
         raise PermissionDenied
+
+    if request.user.necesita_aviso_datos():
+        return redirect("usuarios:datos_personales")
 
     tipo_cliente = request.user.tipo_cliente
 

@@ -14,6 +14,9 @@ from dotenv import load_dotenv
 # Carpeta principal del proyecto (donde está manage.py)
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Cambiar esta versión cuando cambie el contenido del aviso.
+VERSION_AVISO_DATOS = "1"
+
 # Lee el archivo .env
 load_dotenv(BASE_DIR / ".env")
 

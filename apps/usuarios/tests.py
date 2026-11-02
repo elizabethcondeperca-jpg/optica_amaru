@@ -6,6 +6,10 @@ from django.urls import reverse
 from urllib.parse import urlencode
 from django.contrib.auth import SESSION_KEY
 
+from django.conf import settings
+from django.test import override_settings
+from django.utils import timezone
+
 from .models import Usuario
 from .validadores import calcular_digito_verificador, formatear_rut, validar_rut
 
@@ -61,6 +65,8 @@ class PaginasPruebas(TestCase):
             rol="cliente",
             tipo_cliente="particular",
             is_active=True,
+            datos_personales_leidos_en=timezone.now(),
+            datos_personales_version=settings.VERSION_AVISO_DATOS,
         )
 
         cls.trabajador = Usuario.objects.create_user(
@@ -91,7 +97,6 @@ class PaginasPruebas(TestCase):
             "verificar_correo",
             "recuperar_contrasena",
             "nueva_contrasena",
-            "datos_personales",
         ]
 
         for nombre in nombres:
@@ -113,6 +118,7 @@ class PaginasPruebas(TestCase):
             "inicio_cliente": "ingresar",
             "inicio_trabajador": "ingresar_personal",
             "inicio_gerencia": "ingresar_personal",
+            "datos_personales": "ingresar",
         }
 
         for panel, ingreso in destinos.items():
@@ -352,3 +358,161 @@ class PaginasPruebas(TestCase):
             reverse("usuarios:ingresar"),
         )
         self.assertNotIn(SESSION_KEY, self.client.session)
+
+class AvisoDatosPruebas(TestCase):
+    """Pruebas del aviso obligatorio para clientes."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = Usuario.objects.create_user(
+            username="12.345.678-5",
+            email="aviso@ejemplo.cl",
+            password="ClaveSegura123",
+            first_name="Ana",
+            last_name="Rojas",
+            rol="cliente",
+            tipo_cliente="particular",
+            is_active=True,
+        )
+
+    def test_primer_ingreso_lleva_al_aviso(self):
+        respuesta = self.client.post(
+            reverse("usuarios:ingresar"),
+            {
+                "username": self.usuario.username,
+                "password": "ClaveSegura123",
+                "tipo_cliente": "particular",
+            },
+        )
+
+        self.assertRedirects(
+            respuesta,
+            reverse("usuarios:datos_personales"),
+        )
+
+    def test_no_puede_saltar_el_aviso(self):
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(
+            reverse("usuarios:inicio_cliente")
+        )
+
+        self.assertRedirects(
+            respuesta,
+            reverse("usuarios:datos_personales"),
+        )
+
+    def test_sin_casilla_no_guarda_confirmacion(self):
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse("usuarios:datos_personales"),
+            {"version_aviso": settings.VERSION_AVISO_DATOS},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn(
+            "toma_conocimiento",
+            respuesta.context["formulario"].errors,
+        )
+
+        self.usuario.refresh_from_db()
+        self.assertIsNone(self.usuario.datos_personales_leidos_en)
+        self.assertEqual(self.usuario.datos_personales_version, "")
+
+    def test_confirmar_guarda_fecha_version_y_permite_menu(self):
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse("usuarios:datos_personales"),
+            {
+                "toma_conocimiento": "on",
+                "version_aviso": settings.VERSION_AVISO_DATOS,
+            },
+        )
+
+        self.assertRedirects(
+            respuesta,
+            reverse("usuarios:inicio_cliente"),
+        )
+
+        self.usuario.refresh_from_db()
+        self.assertIsNotNone(self.usuario.datos_personales_leidos_en)
+        self.assertEqual(
+            self.usuario.datos_personales_version,
+            settings.VERSION_AVISO_DATOS,
+        )
+
+        # Volver al aviso no vuelve a exigirlo ni cambia la fecha.
+        fecha = self.usuario.datos_personales_leidos_en
+
+        respuesta = self.client.get(
+            reverse("usuarios:datos_personales")
+        )
+
+        self.assertRedirects(
+            respuesta,
+            reverse("usuarios:inicio_cliente"),
+        )
+
+        self.usuario.refresh_from_db()
+        self.assertEqual(self.usuario.datos_personales_leidos_en, fecha)
+
+    def test_version_nueva_vuelve_a_exigir_el_aviso(self):
+        self.usuario.datos_personales_leidos_en = timezone.now()
+        self.usuario.datos_personales_version = settings.VERSION_AVISO_DATOS
+        self.usuario.save()
+
+        self.client.force_login(self.usuario)
+
+        nueva_version = settings.VERSION_AVISO_DATOS + "-nueva"
+
+        with override_settings(VERSION_AVISO_DATOS=nueva_version):
+            respuesta = self.client.get(
+                reverse("usuarios:inicio_cliente")
+            )
+
+            self.assertRedirects(
+                respuesta,
+                reverse("usuarios:datos_personales"),
+            )
+
+            # Una pestaña con el formulario antiguo no puede confirmar.
+            respuesta = self.client.post(
+                reverse("usuarios:datos_personales"),
+                {
+                    "toma_conocimiento": "on",
+                    "version_aviso": self.usuario.datos_personales_version,
+                },
+            )
+
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertIn(
+                "version_aviso",
+                respuesta.context["formulario"].errors,
+            )
+
+            self.usuario.refresh_from_db()
+            self.assertNotEqual(
+                self.usuario.datos_personales_version,
+                nueva_version,
+            )
+
+    def test_personal_no_puede_confirmar_aviso_de_cliente(self):
+        self.usuario.rol = "trabajador"
+        self.usuario.save(update_fields=["rol"])
+        self.client.force_login(self.usuario)
+
+        ruta = reverse("usuarios:datos_personales")
+
+        self.assertEqual(self.client.get(ruta).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                ruta,
+                {
+                    "toma_conocimiento": "on",
+                    "version_aviso": settings.VERSION_AVISO_DATOS,
+                },
+            ).status_code,
+            403,
+        )
