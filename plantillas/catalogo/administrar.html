@@ -44,7 +44,7 @@
   </div>
 
   {% if armazones %}
-    <p class="admin__conteo">{{ armazones|length }} armazon{{ armazones|length|pluralize:"es" }}</p>
+    <p class="admin__conteo">{% if armazones|length == 1 %}1 armazón{% else %}{{ armazones|length }} armazones{% endif %}</p>
 
     <ul class="lista-admin lista-admin--fotos">
       {% for armazon in armazones %}
@@ -60,7 +60,7 @@
           <div class="fila-admin__datos">
             <p class="fila-admin__nombre">{{ armazon.modelo }}</p>
             <p class="fila-admin__detalle">
-              {{ armazon.precio_clp }} ·
+              <span class="fila-admin__precio">{{ armazon.precio_clp }}</span> ·
               {% with stock=armazon.stock_total|default:0 %}
                 {% if stock == 0 %}<span class="texto-aviso">Sin stock</span>{% else %}{{ stock }} unidad{{ stock|pluralize:"es" }}{% endif %}
               {% endwith %}

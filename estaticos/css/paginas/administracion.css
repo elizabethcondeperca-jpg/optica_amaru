@@ -138,6 +138,14 @@
   border-radius: var(--radio-borde);
   background: var(--color-pantalla);
   box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* Al pasar el mouse: la tarjeta se levanta y el borde se pone naranja */
+.fila-admin:hover {
+  border-color: var(--color-naranja-logo);
+  box-shadow: var(--sombra-suave);
+  transform: translateY(-3px);
 }
 
 /* Inactiva: se ve más apagada, pero los botones siguen claros */
@@ -420,7 +428,47 @@
   font-weight: 600;
 }
 
-/* ---------- Foto del armazón: vista previa y campo ---------- */
+/* ---------- Precio: "$" adelante y "CLP" atrás, sin flechitas ---------- */
+.campo-precio {
+  position: relative;
+}
+
+.campo-precio .formulario__control {
+  padding-left: 2rem;
+  padding-right: 3.5rem;
+  font-weight: 700;
+  -moz-appearance: textfield;         /* Firefox: sin flechitas */
+  appearance: textfield;
+}
+
+/* Chrome y Edge: sin flechitas para subir y bajar el número */
+.campo-precio .formulario__control::-webkit-outer-spin-button,
+.campo-precio .formulario__control::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.campo-precio__signo,
+.campo-precio__moneda {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 700;
+  pointer-events: none;               /* al tocarlos se escribe en el campo */
+}
+
+.campo-precio__signo {
+  left: 0.95rem;
+  color: var(--color-naranja-oscuro);
+}
+
+.campo-precio__moneda {
+  right: 0.95rem;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+/* ---------- Foto del armazón: vista previa y botón para subir ---------- */
 .campo-foto {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -428,33 +476,103 @@
   align-items: start;
 }
 
+/* Recuadro de la vista previa */
 .campo-foto__vista {
-  width: 88px;
-  height: 88px;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  overflow: hidden;
   border-radius: var(--radio-campo);
-  object-fit: cover;
   background: var(--color-superficie);
 }
 
+.campo-foto__vista img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .campo-foto__vista--vacia {
-  display: grid;
-  place-items: center;
-  border: 1.5px dashed var(--color-borde);
-  color: var(--color-naranja-oscuro);
+  border: 1.5px dashed var(--color-naranja-logo);
   background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+}
+
+.campo-foto__vista--vacia .icono {
+  width: 36px;
+  height: 36px;
 }
 
 .campo-foto__control {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
-/* Campo de archivo: texto más chico para que quepa en el celular */
-.campo-foto input[type="file"] {
-  padding: 0.6rem;
-  font-size: 0.85rem;
+/* El campo real queda invisible, pero sigue funcionando con teclado */
+.subir-foto__campo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Botón para elegir la foto (es el <label> del campo) */
+.subir-foto {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: var(--radio-campo);
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.subir-foto:hover {
+  border-style: solid;
+  background: var(--color-naranja-suave-hover);
+}
+
+/* Foco con teclado (Tab): se marca el botón */
+.subir-foto__campo:focus-visible + .subir-foto {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+.subir-foto .icono {
+  flex-shrink: 0;
+}
+
+.subir-foto__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.subir-foto__accion {
+  font-weight: 700;
+}
+
+/* Nombre del archivo elegido: se corta con "..." si es muy largo */
+.subir-foto__nombre {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Con error: el botón se pone rojo */
+.formulario__campo--error .subir-foto {
+  border-color: var(--color-error);
+  background: var(--color-error-fondo);
+  color: var(--color-error);
 }
 
 /* Casilla "Quitar la foto actual" */
@@ -498,6 +616,67 @@
 
 .variante__error {
   grid-column: 1 / -1;
+}
+
+/* Fila oculta (se muestra con el botón "+") */
+.variante[hidden] {
+  display: none;
+}
+
+/* Fila con el botón X para quitarla: una columna más a la derecha */
+.variante:has(.variante__quitar) {
+  grid-template-columns: 1.4fr 1fr 1fr auto;
+}
+
+.variante__quitar {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  width: 2.5rem;
+  height: 2.6rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-texto-suave);
+  cursor: pointer;
+}
+
+.variante__quitar:hover {
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+}
+
+.variante__quitar .icono {
+  width: 18px;
+  height: 18px;
+}
+
+/* Botón "+ Agregar otro color o talla" */
+.boton-agregar {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: var(--radio-campo);
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.boton-agregar:hover {
+  border-style: solid;
+  background: var(--color-naranja-suave);
+}
+
+.boton-agregar .icono {
+  width: 20px;
+  height: 20px;
 }
 
 /* =============================================================================
@@ -569,6 +748,24 @@
   color: #FFFFFF;
 }
 
+/* Iniciales dentro del avatar */
+.fila-admin__avatar {
+  font-family: var(--fuente-titulos);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* Gerencia en negro (como su tarjeta del panel); trabajadores en coral */
+.fila-admin__avatar--gerente {
+  background: #1A1A1A;
+  color: #FFFFFF;
+}
+
+html.modo-nocturno .fila-admin__avatar--gerente {
+  box-shadow: 0 0 0 2px var(--color-acento);   /* se separa del fondo oscuro */
+}
+
 .fila-admin--inactiva .fila-admin__avatar,
 .fila-admin--inactiva .fila-admin__foto--vacia {
   background: var(--color-borde);
@@ -584,6 +781,54 @@
 .vacio {
   border-color: var(--color-naranja-suave-hover);
   background: var(--color-pantalla);
+}
+
+/* ---------- Tarjetas con más color ---------- */
+/* Fondo que pasa de blanco a salmón muy claro, para que no se vean planas */
+.fila-admin {
+  background: linear-gradient(180deg, var(--color-pantalla) 35%, var(--color-acento-suave) 100%);
+}
+
+.fila-admin--inactiva {
+  background: var(--color-superficie);
+}
+
+/* Precio destacado en naranja */
+.fila-admin__precio {
+  font-family: var(--fuente-titulos);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+
+/* Catálogo: la foto sobre salmón claro (se nota en fotos con fondo transparente) */
+.lista-admin--fotos img.fila-admin__foto {
+  background-color: var(--color-naranja-suave);
+}
+
+/* Línea naranja que separa la foto de los datos */
+@media (min-width: 640px) {
+  .lista-admin--fotos .fila-admin__foto {
+    border-bottom: 3px solid var(--color-naranja-logo);
+  }
+
+  .lista-admin--fotos .fila-admin--inactiva .fila-admin__foto {
+    border-bottom-color: var(--color-borde);
+  }
+}
+
+/* ---------- Código de convenio (ej.: MINERA-2026) ---------- */
+.codigo-convenio {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: 8px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  font-family: ui-monospace, "Consolas", monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 /* ---------- Mensajes del sistema: mismo ancho que el panel ---------- */
@@ -622,6 +867,15 @@
     aspect-ratio: 4 / 3;
     margin: 0 calc(-1 * var(--espacio-medio));
     border-radius: 0;
+  }
+
+  /* Al pasar el mouse, la foto se acerca un poco */
+  .lista-admin--fotos .fila-admin__foto {
+    transition: transform 0.3s ease;
+  }
+
+  .lista-admin--fotos .fila-admin:hover .fila-admin__foto {
+    transform: scale(1.04);
   }
 
   /* Sin foto: fondo salmón con el ícono grande */
