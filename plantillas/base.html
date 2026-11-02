@@ -12,6 +12,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
 
+  {# ===== Bootstrap (solo en las páginas que lo usan) ===== #}
+  {# Va antes del CSS propio para que nuestros estilos manden sobre los de Bootstrap #}
+  {% block estilos_bootstrap %}{% endblock %}
+
   {# ===== Hojas de estilo (en orden: variables, base, componentes, utilidades) ===== #}
   <link rel="stylesheet" href="{% static 'css/variables.css' %}?v={{ version }}">
   <link rel="stylesheet" href="{% static 'css/base.css' %}?v={{ version }}">

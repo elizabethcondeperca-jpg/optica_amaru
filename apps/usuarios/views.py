@@ -18,6 +18,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.catalogo.models import Armazon
+
 from .forms import IngresoClienteForm, IngresoPersonalForm, RegistroForm
 
 def enmascarar_correo(correo):
@@ -225,10 +227,21 @@ def inicio_cliente(request):
     if request.user.rol != "cliente":
         raise PermissionDenied
 
+    tipo_cliente = request.user.tipo_cliente
+
+    # Sugerencias del catálogo según el tipo de cliente (HU36):
+    # particular -> lentes ópticos; empresa y convenio -> lentes de seguridad.
+    # Solo armazones activos y con stock. Si no hay de ese tipo, cualquiera.
+    tipo_uso = "optico" if tipo_cliente == "particular" else "seguridad"
+    activos = Armazon.objects.filter(activo=True).prefetch_related("variantes")
+    sugerencias = [a for a in activos.filter(tipo_uso=tipo_uso) if a.tiene_stock()][:6]
+    if not sugerencias:
+        sugerencias = [a for a in activos if a.tiene_stock()][:6]
+
     return render(
         request,
         "usuarios/inicio_cliente.html",
-        {"tipo_cliente": request.user.tipo_cliente},
+        {"tipo_cliente": tipo_cliente, "sugerencias": sugerencias, "tipo_uso": tipo_uso},
     )
 
 
