@@ -420,6 +420,46 @@
   font-weight: 600;
 }
 
+/* ---------- Precio: "$" adelante y "CLP" atrás, sin flechitas ---------- */
+.campo-precio {
+  position: relative;
+}
+
+.campo-precio .formulario__control {
+  padding-left: 2rem;
+  padding-right: 3.5rem;
+  font-weight: 700;
+  -moz-appearance: textfield;         /* Firefox: sin flechitas */
+  appearance: textfield;
+}
+
+/* Chrome y Edge: sin flechitas para subir y bajar el número */
+.campo-precio .formulario__control::-webkit-outer-spin-button,
+.campo-precio .formulario__control::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.campo-precio__signo,
+.campo-precio__moneda {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 700;
+  pointer-events: none;               /* al tocarlos se escribe en el campo */
+}
+
+.campo-precio__signo {
+  left: 0.95rem;
+  color: var(--color-naranja-oscuro);
+}
+
+.campo-precio__moneda {
+  right: 0.95rem;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
 /* ---------- Foto del armazón: vista previa y campo ---------- */
 .campo-foto {
   display: grid;

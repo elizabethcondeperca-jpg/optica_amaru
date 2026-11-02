@@ -53,7 +53,22 @@
       {% include "parciales/_campo_formulario.html" with campo=form.modelo %}
       <div class="formulario__dos-columnas">
         {% include "parciales/_campo_formulario.html" with campo=form.tipo_uso %}
-        {% include "parciales/_campo_formulario.html" with campo=form.precio %}
+        {# Precio: se escribe a mano para mostrar el "$" adelante y "CLP" atrás.   #}
+        {# Se guarda como número entero, por eso va sin puntos (25000).            #}
+        <div class="formulario__campo{% if form.precio.errors %} formulario__campo--error{% endif %}">
+          <label for="{{ form.precio.id_for_label }}" class="formulario__etiqueta">Precio</label>
+          <div class="campo-precio">
+            <span class="campo-precio__signo" aria-hidden="true">$</span>
+            <input type="number" name="{{ form.precio.html_name }}" id="{{ form.precio.id_for_label }}"
+                   value="{{ form.precio.value|default_if_none:'' }}"
+                   class="formulario__control"{% if form.precio.errors %} aria-invalid="true"{% endif %}
+                   min="0" step="1" inputmode="numeric" placeholder="25000"
+                   aria-describedby="ayuda-precio">
+            <span class="campo-precio__moneda" aria-hidden="true">CLP</span>
+          </div>
+          <p id="ayuda-precio" class="formulario__ayuda">Solo números, sin puntos. Ej.: 25000 = $25.000</p>
+          {% include "parciales/_error_campo.html" with campo=form.precio %}
+        </div>
       </div>
       {% include "parciales/_campo_formulario.html" with campo=form.certificacion %}
 
