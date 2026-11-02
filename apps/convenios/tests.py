@@ -1,3 +1,170 @@
-from django.test import TestCase
+"""Pruebas del módulo convenios."""
 
-# Create your tests here.
+from datetime import timedelta
+
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.usuarios.models import Usuario
+
+from .models import Convenio
+
+
+def crear_usuario(rol, rut, **campos):
+    return Usuario.objects.create_user(username=rut, email=f"{rut}@ejemplo.cl", rol=rol, **campos)
+
+
+class PermisosPruebas(TestCase):
+    """Solo la gerente administra los convenios."""
+
+    def setUp(self):
+        convenio = Convenio.objects.create(empresa="Minera Sur", codigo="MINERA-2026", vigente_hasta=timezone.localdate())
+        self.rutas = [
+            reverse("convenios:listado"),
+            reverse("convenios:nuevo"),
+            reverse("convenios:editar", args=[convenio.pk]),
+        ]
+
+    def test_sin_sesion_no_entra(self):
+        for url in self.rutas:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 302)
+
+    def test_solo_la_gerente_entra(self):
+        for rol, rut, esperado in [("trabajador", "22.222.222-2", 302), ("cliente", "33.333.333-3", 302), ("gerente", "11.111.111-1", 200)]:
+            self.client.force_login(crear_usuario(rol, rut))
+            for url in self.rutas:
+                with self.subTest(rol=rol, url=url):
+                    self.assertEqual(self.client.get(url).status_code, esperado)
+
+    def test_trabajador_no_crea_convenios(self):
+        self.client.force_login(crear_usuario("trabajador", "22.222.222-2"))
+        datos = {"empresa": "Otra", "codigo": "OTRA", "vigente_hasta": "2030-01-01"}
+        self.client.post(reverse("convenios:nuevo"), datos)
+        self.assertEqual(Convenio.objects.count(), 1)
+
+
+class GerenteTestCase(TestCase):
+    """Sesión iniciada como gerente."""
+
+    def setUp(self):
+        self.gerente = crear_usuario("gerente", "11.111.111-1")
+        self.client.force_login(self.gerente)
+        self.hoy = timezone.localdate()
+
+
+class ListadoPruebas(GerenteTestCase):
+    """Listado y filtros."""
+
+    def setUp(self):
+        super().setUp()
+        self.minera = Convenio.objects.create(empresa="Minera Sur", codigo="MINERA-2026", vigente_hasta=self.hoy)
+        self.sindicato = Convenio.objects.create(empresa="Sindicato Norte", codigo="NORTE-1", vigente_hasta=self.hoy - timedelta(days=1))
+
+    def empresas(self, **filtros):
+        """Empresas que quedan en el listado con esos filtros GET."""
+        respuesta = self.client.get(reverse("convenios:listado"), filtros)
+        return [convenio.empresa for convenio in respuesta.context["convenios"]]
+
+    def test_filtros(self):
+        casos = [
+            ({}, ["Minera Sur", "Sindicato Norte"]),
+            ({"estado": "vigente"}, ["Minera Sur"]),    # vence hoy: sigue vigente
+            ({"estado": "vencido"}, ["Sindicato Norte"]),
+            ({"estado": "otro"}, ["Minera Sur", "Sindicato Norte"]),
+            ({"q": "sindicato"}, ["Sindicato Norte"]),  # por empresa
+            ({"q": "minera-20"}, ["Minera Sur"]),       # por código
+            ({"q": "  NORTE "}, ["Sindicato Norte"]),
+            ({"q": "no existe"}, []),
+            ({"q": "sur", "estado": "vencido"}, []),
+        ]
+        for filtros, esperado in casos:
+            with self.subTest(filtros=filtros):
+                self.assertEqual(self.empresas(**filtros), esperado)
+
+    def test_num_clientes(self):
+        crear_usuario("cliente", "33.333.333-3", convenio=self.minera)
+        crear_usuario("cliente", "44.444.444-4", convenio=self.minera)
+        convenios = self.client.get(reverse("convenios:listado")).context["convenios"]
+        self.assertEqual(convenios.get(pk=self.minera.pk).num_clientes, 2)
+        self.assertEqual(convenios.get(pk=self.sindicato.pk).num_clientes, 0)
+
+    def test_la_pagina_muestra_estado_y_filtros_elegidos(self):
+        respuesta = self.client.get(reverse("convenios:listado"), {"q": "minera", "estado": "vigente"})
+        self.assertContains(respuesta, 'value="minera"')
+        self.assertContains(respuesta, '<option value="vigente" selected>')
+        self.assertContains(respuesta, "MINERA-2026")
+        self.assertContains(respuesta, "Quitar filtros")
+
+    def test_mensaje_sin_resultados_y_sin_convenios(self):
+        respuesta = self.client.get(reverse("convenios:listado"), {"q": "no existe"})
+        self.assertContains(respuesta, "No hay convenios con esos filtros")
+        Convenio.objects.all().delete()
+        self.assertContains(self.client.get(reverse("convenios:listado")), "Aún no hay convenios")
+
+
+class FormularioPruebas(GerenteTestCase):
+    """Crear y editar."""
+
+    def setUp(self):
+        super().setUp()
+        self.fecha = self.hoy + timedelta(days=30)
+
+    def datos(self, **cambios):
+        return {"empresa": "Minera Sur", "codigo": "MINERA-2026", "vigente_hasta": self.fecha.isoformat(), **cambios}
+
+    def test_crear_deja_el_codigo_en_mayusculas(self):
+        respuesta = self.client.post(reverse("convenios:nuevo"), self.datos(codigo="  minera-2026 "))
+        self.assertRedirects(respuesta, reverse("convenios:listado"))
+        convenio = Convenio.objects.get()
+        self.assertEqual(convenio.codigo, "MINERA-2026")
+        self.assertEqual(convenio.vigente_hasta, self.fecha)
+
+    def test_codigo_repetido_sin_importar_mayusculas(self):
+        Convenio.objects.create(empresa="Otra", codigo="MINERA-2026", vigente_hasta=self.fecha)
+        respuesta = self.client.post(reverse("convenios:nuevo"), self.datos(codigo="minera-2026"))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Ya existe un convenio con este código.")
+        self.assertEqual(Convenio.objects.count(), 1)
+
+    def test_campos_obligatorios_y_fecha_invalida(self):
+        for campo, valor in [("empresa", ""), ("codigo", "   "), ("vigente_hasta", ""), ("vigente_hasta", "no-es-fecha")]:
+            with self.subTest(campo=campo, valor=valor):
+                respuesta = self.client.post(reverse("convenios:nuevo"), self.datos(**{campo: valor}))
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertIn(campo, respuesta.context["form"].errors)
+        self.assertFalse(Convenio.objects.exists())
+
+    def test_editar_muestra_la_fecha_en_el_formato_de_type_date(self):
+        convenio = Convenio.objects.create(empresa="Minera Sur", codigo="MINERA-2026", vigente_hasta=self.fecha)
+        respuesta = self.client.get(reverse("convenios:editar", args=[convenio.pk]))
+        self.assertContains(respuesta, f'value="{self.fecha.isoformat()}"')
+        self.assertContains(respuesta, "Editar convenio")
+
+    def test_editar_conserva_el_codigo_propio_y_sus_clientes(self):
+        convenio = Convenio.objects.create(empresa="Minera Sur", codigo="MINERA-2026", vigente_hasta=self.fecha)
+        cliente = crear_usuario("cliente", "33.333.333-3", convenio=convenio)
+        url = reverse("convenios:editar", args=[convenio.pk])
+        self.assertRedirects(self.client.post(url, self.datos(empresa="Minera Sur SpA")), reverse("convenios:listado"))
+        convenio.refresh_from_db()
+        cliente.refresh_from_db()
+        self.assertEqual(convenio.empresa, "Minera Sur SpA")
+        self.assertEqual(cliente.convenio, convenio)
+
+    def test_editar_uno_que_no_existe(self):
+        self.assertEqual(self.client.get(reverse("convenios:editar", args=[999])).status_code, 404)
+
+
+class PanelPruebas(GerenteTestCase):
+    """Los accesos del panel de gerencia quedan activos."""
+
+    def test_panel_y_menu_llevan_a_convenios(self):
+        respuesta = self.client.get(reverse("usuarios:inicio_gerencia"))
+        # Una vez en la tarjeta del panel y otra en el menú lateral.
+        self.assertContains(respuesta, f'href="{reverse("convenios:listado")}"', count=2)
+
+    def test_el_menu_del_trabajador_no_lleva_a_convenios(self):
+        self.client.force_login(crear_usuario("trabajador", "22.222.222-2"))
+        respuesta = self.client.get(reverse("usuarios:inicio_trabajador"))
+        self.assertNotContains(respuesta, reverse("convenios:listado"))

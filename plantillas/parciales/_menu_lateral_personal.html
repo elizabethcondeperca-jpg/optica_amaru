@@ -51,10 +51,12 @@
             {% include "iconos/gafas.svg" %} Catálogo
           </a>
         </li>
-        {# PENDIENTE (backend): agregar "Convenios" cuando exista convenios:listado:  #}
-        {# <li><a href="{% url 'convenios:listado' %}" class="menu-lateral__enlace"  #}
-        {#   {% if activa == "convenios" %}aria-current="page"{% endif %}>           #}
-        {#   {% include "iconos/sobre.svg" %} Convenios</a></li>                     #}
+        <li>
+          <a href="{% url 'convenios:listado' %}" class="menu-lateral__enlace"
+             {% if activa == "convenios" %}aria-current="page"{% endif %}>           {# HU04 #}
+            {% include "iconos/sobre.svg" %} Convenios
+          </a>
+        </li>
       {% else %}
         <li>
           <a href="{% url 'usuarios:inicio_trabajador' %}" class="menu-lateral__enlace"
