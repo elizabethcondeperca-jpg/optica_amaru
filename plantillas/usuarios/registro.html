@@ -23,43 +23,88 @@
 
 {% block contenido %}
 {# ========================================================================= #}
-{# REGISTRO DEL CLIENTE (RF01 · HU01, V2.6)                                  #}
-{# Campos según RF01 y los formularios de la clienta (autorizaciones de      #}
-{# descuento de los sindicatos piden nombre, RUT, fono, domicilio y correo). #}
-{# PENDIENTE (backend): formulario de Django con estos mismos "name",        #}
-{# validar el RUT (apps/usuarios/validadores.py) y enviar el código de       #}
-{# verificación al correo. El modelo Usuario aún no tiene domicilio ni       #}
-{# tipo_cliente.                                                             #}
+{# Registro de clientes de Óptica Amaru (RF01 · HU01, V2.6). #}
+{# Los atributos name coinciden con los campos de RegistroForm. #}
+{# La plantilla utiliza la variable formulario para mostrar valores y errores. #}
+{# PENDIENTE: conectar la vista registro con RegistroForm y guardar la cuenta. #}
+{# PENDIENTE: implementar el envío y la verificación del código por correo. #}
+{# El registro con convenio está bloqueado temporalmente en RegistroForm. #}
 {# ========================================================================= #}
 <section class="registro">
   <p class="registro__intro">Te registras una sola vez. La próxima vez solo ingresas con tu RUT y contraseña.</p>
 
   <form method="post" class="registro__tarjeta formulario" novalidate>
     {% csrf_token %}
+    {% if formulario.errors %}
+      <div class="formulario__errores" role="alert">
+        <p>Revisa los siguientes datos:</p>
+
+        <ul>
+          {% for campo in formulario %}
+            {% for error in campo.errors %}
+              <li>
+                <strong>{{ campo.label }}:</strong> {{ error }}
+              </li>
+            {% endfor %}
+          {% endfor %}
+
+          {% for error in formulario.non_field_errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
 
     {# ===================================================================== #}
-    {# 1. Tipo de cliente (y código si tiene convenio)                       #}
-    {# Va primero: define qué campos se piden después.                       #}
+    {# 1. Tipo de cliente y código de convenio cuando corresponda.           #}
     {# ===================================================================== #}
     <fieldset class="registro__grupo">
       <legend class="registro__subtitulo"><span class="registro__paso">1</span> Tipo de cliente</legend>
 
       <div class="formulario__campo">
         <label for="campo-tipo-cliente" class="formulario__etiqueta">¿Cómo compras tus lentes?</label>
-        <select id="campo-tipo-cliente" name="tipo_cliente" class="formulario__control"
-                required>
-          <option value="convenio" selected>Empresa en convenio</option>
-          <option value="empresa">Empresa (sin convenio)</option>
-          <option value="particular">Particular</option>
+        <select
+          id="campo-tipo-cliente"
+          name="tipo_cliente"
+          class="formulario__control"
+          required
+        >
+          <option value="" {% if not formulario.tipo_cliente.value %}selected{% endif %}>
+            Selecciona una opción
+          </option>
+
+          <option
+            value="convenio"
+            {% if formulario.tipo_cliente.value == "convenio" %}selected{% endif %}
+          >
+            Empresa en convenio
+          </option>
+
+          <option
+            value="empresa"
+            {% if formulario.tipo_cliente.value == "empresa" %}selected{% endif %}
+          >
+            Empresa (sin convenio)
+          </option>
+
+          <option
+            value="particular"
+            {% if formulario.tipo_cliente.value == "particular" %}selected{% endif %}
+          >
+            Particular
+          </option>
         </select>
       </div>
 
       {# Solo se muestra con "Empresa en convenio" (lo hace registro.css) — RF04 #}
       <div class="formulario__campo" data-solo-convenio>
         <label for="campo-codigo-convenio" class="formulario__etiqueta">Código de convenio</label>
-        <input id="campo-codigo-convenio" type="text" name="codigo_convenio" class="formulario__control"
-               placeholder="Ej.: MINERA-2026" autocapitalize="characters"
-               aria-describedby="ayuda-convenio" required>
+        <input 
+        id="campo-codigo-convenio" type="text" name="codigo_convenio" class="formulario__control"
+        placeholder="Ej.: MINERA-2026" autocapitalize="characters"
+        aria-describedby="ayuda-convenio" required
+        value="{{ formulario.codigo_convenio.value|default_if_none:'' }}"
+        >
         <p id="ayuda-convenio" class="formulario__ayuda">Te lo entrega tu empresa o sindicato. La empresa confirma cada pedido antes de aplicar el descuento.</p>
       </div>
     </fieldset>
@@ -67,42 +112,76 @@
     <hr class="registro__separador">
 
     {# ===================================================================== #}
-    {# 2. Datos personales                                                   #}
+    {# 2. Datos personales: nombres, apellidos, RUT, teléfono y domicilio.   #}
     {# ===================================================================== #}
     <fieldset class="registro__grupo">
       <legend class="registro__subtitulo"><span class="registro__paso">2</span> Tus datos</legend>
 
-      {# Nombres y apellidos por separado: el modelo Usuario los guarda en  #}
-      {# first_name y last_name (mismos "name" que usa RegistroForm).        #}
       <div class="formulario__campo">
-        <label for="campo-nombres" class="formulario__etiqueta">Nombres</label>
-        <input id="campo-nombres" type="text" name="first_name" class="formulario__control"
-               autocomplete="given-name" placeholder="Ej.: Carlos Andrés" maxlength="100" required>
+        <label for="campo-nombre" class="formulario__etiqueta">
+          Nombres
+        </label>
+
+        <input
+          id="campo-nombre"
+          type="text"
+          name="first_name"
+          class="formulario__control"
+          autocomplete="given-name"
+          placeholder="Ej.: Juan Pedro"
+          maxlength="100"
+          value="{{ formulario.first_name.value|default_if_none:'' }}"
+          required
+        >
       </div>
 
       <div class="formulario__campo">
-        <label for="campo-apellidos" class="formulario__etiqueta">Apellidos</label>
-        <input id="campo-apellidos" type="text" name="last_name" class="formulario__control"
-               autocomplete="family-name" placeholder="Ej.: Rojas Muñoz" maxlength="100" required>
+        <label for="campo-apellidos" class="formulario__etiqueta">
+          Apellidos
+        </label>
+
+        <input
+          id="campo-apellidos"
+          type="text"
+          name="last_name"
+          class="formulario__control"
+          autocomplete="family-name"
+          placeholder="Ej.: Hidalgo Torres"
+          maxlength="100"
+          value="{{ formulario.last_name.value|default_if_none:'' }}"
+          required
+        >
       </div>
 
       <div class="formulario__campo">
         <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-        <input id="campo-rut" type="text" name="username" class="formulario__control"
-               autocomplete="username" placeholder="15.234.678-9" maxlength="12" required>
+        <input
+          id="campo-rut"
+          type="text"
+          name="username"
+          class="formulario__control"
+          autocomplete="username"
+          placeholder="12.345.678-5"
+          maxlength="12"
+          value="{{ formulario.username.value|default_if_none:'' }}"
+          required
+        >
       </div>
 
       <div class="formulario__campo">
         <label for="campo-telefono" class="formulario__etiqueta">Teléfono</label>
         <input id="campo-telefono" type="tel" name="telefono" class="formulario__control"
-               autocomplete="tel" inputmode="tel" placeholder="+56 9 1234 5678" required>
+               autocomplete="tel" inputmode="tel" placeholder="+56 9 1234 5678" required
+               value="{{ formulario.telefono.value|default_if_none:'' }}">
+               
       </div>
 
       <div class="formulario__campo">
         <label for="campo-domicilio" class="formulario__etiqueta">Domicilio</label>
         <input id="campo-domicilio" type="text" name="domicilio" class="formulario__control"
                autocomplete="street-address" placeholder="Ej.: Av. Granaderos 2450, Calama"
-               aria-describedby="ayuda-domicilio" required>
+               aria-describedby="ayuda-domicilio" required
+               value="{{ formulario.domicilio.value|default_if_none:'' }}">
         {# Ayuda solo para convenio (lo hace registro.css) #}
         <p id="ayuda-domicilio" class="formulario__ayuda" data-solo-convenio>Lo piden algunos sindicatos en la autorización de descuento.</p>
       </div>
@@ -111,7 +190,7 @@
     <hr class="registro__separador">
 
     {# ===================================================================== #}
-    {# 3. Datos de la cuenta                                                 #}
+    {# 3. Datos de acceso: correo, contraseña y confirmación.                #}
     {# ===================================================================== #}
     <fieldset class="registro__grupo">
       <legend class="registro__subtitulo"><span class="registro__paso">3</span> Tu cuenta</legend>
@@ -120,7 +199,8 @@
         <label for="campo-correo" class="formulario__etiqueta">Correo</label>
         <input id="campo-correo" type="email" name="email" class="formulario__control"
                autocomplete="email" placeholder="nombre@correo.cl"
-               aria-describedby="ayuda-correo" required>
+               aria-describedby="ayuda-correo" required
+               value="{{ formulario.email.value|default_if_none:'' }}">
         <p id="ayuda-correo" class="formulario__ayuda">Te enviaremos un código para verificarlo. También sirve para firmar con código.</p>
       </div>
 

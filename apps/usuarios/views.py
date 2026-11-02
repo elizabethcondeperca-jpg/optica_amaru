@@ -9,9 +9,16 @@ recorrer el diseño. El backend reemplaza lo TEMPORAL por la lógica real
 """
 
 from django.contrib import messages
-from django.contrib.auth import logout
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods, require_POST
 
+from .forms import IngresoClienteForm, IngresoPersonalForm, RegistroForm
 
 def enmascarar_correo(correo):
     """Oculta parte del correo: 'carlos.rojas@correo.cl' -> 'ca**********@correo.cl'."""
@@ -24,50 +31,130 @@ def enmascarar_correo(correo):
 # =============================================================================
 # INGRESO Y REGISTRO (HU01, HU02, HU04)
 # =============================================================================
+@never_cache
+@sensitive_post_parameters("password")
+@require_http_methods(["GET", "POST"])
 def ingresar(request):
-    """Ingreso del cliente: tipo de cliente, RUT y contraseña."""
-    if request.method == "POST":
-        # TEMPORAL (frontend): entra sin validar para poder navegar el diseño.
-        # Guarda el tipo de cliente para que el menú muestre la foto que corresponde.
-        # PENDIENTE (backend): validar con AuthenticationForm y hacer login(request, usuario).
-        request.session["tipo_cliente"] = request.POST.get("tipo_cliente", "particular")
+    """Inicia sesión con una cuenta activa de cliente."""
+
+    # Si el cliente ya ingresó, muestra directamente su menú.
+    if request.user.is_authenticated and request.user.rol == "cliente":
         return redirect("usuarios:inicio_cliente")
 
-    # La pantalla de bienvenida con el logo se muestra cada vez que se entra (se salta con un toque)
-    return render(request, "usuarios/ingresar.html")
+    formulario = IngresoClienteForm(
+        request=request,
+        data=request.POST if request.method == "POST" else None,
+    )
+
+    if request.method == "POST" and formulario.is_valid():
+        # El formulario ya comprobó las credenciales y las condiciones.
+        usuario = formulario.get_user()
+
+        # Django establece la sesión del usuario autenticado.
+        login(request, usuario)
+
+        return redirect("usuarios:inicio_cliente")
+
+    return render(
+        request,
+        "usuarios/ingresar.html",
+        {"formulario": formulario},
+    )
 
 
+
+@never_cache
+@sensitive_post_parameters("password")
+@require_http_methods(["GET", "POST"])
 def ingresar_personal(request):
-    """Ingreso del personal de la óptica (trabajador y gerente) con RUT y contraseña."""
-    if request.method == "POST":
-        # TEMPORAL (frontend): con el RUT 11.111.111-1 entra a gerencia;
-        # con cualquier otro, al panel del trabajador.
-        # PENDIENTE (backend): validar el RUT y la contraseña y revisar el rol de la cuenta.
-        rut = request.POST.get("rut", "").replace(".", "").replace("-", "")
-        if rut == "111111111":
-            return redirect("usuarios:inicio_gerencia")
-        return redirect("usuarios:inicio_trabajador")
+    """Autentica al personal y muestra el panel correspondiente a su rol."""
 
-    return render(request, "usuarios/ingresar_personal.html")
+    destinos = {
+        "trabajador": "usuarios:inicio_trabajador",
+        "gerente": "usuarios:inicio_gerencia",
+    }
+
+    # Si el personal ya tiene una sesión, vuelve a su panel.
+    if request.user.is_authenticated:
+        destino = destinos.get(request.user.rol)
+
+        if destino:
+            return redirect(destino)
+
+    formulario = IngresoPersonalForm(
+        request=request,
+        data=request.POST if request.method == "POST" else None,
+    )
+
+    if request.method == "POST" and formulario.is_valid():
+        usuario = formulario.get_user()
+
+        login(request, usuario)
+
+        return redirect(destinos[usuario.rol])
+
+    return render(
+        request,
+        "usuarios/ingresar_personal.html",
+        {"formulario": formulario},
+    )
 
 
+@require_http_methods(["GET", "POST"])
 def registro(request):
-    """Crear cuenta del cliente (RF01, RF04)."""
+    """Crea una cuenta activa de cliente; la verificación del correo queda pendiente."""
+
     if request.method == "POST":
-        # TEMPORAL (frontend): no guarda la cuenta; solo pasa a verificar el correo.
-        # PENDIENTE (backend): formulario (ModelForm de Usuario) que valide el RUT,
-        # guarde nombre, teléfono, domicilio, correo, tipo de cliente y código de convenio.
-        request.session["tipo_cliente"] = request.POST.get("tipo_cliente", "particular")
-        request.session["correo_por_verificar"] = request.POST.get("email", "")
-        return redirect("usuarios:verificar_correo")
+        # Recibe los datos enviados desde registro.html.
+        formulario = RegistroForm(request.POST)
 
-    return render(request, "usuarios/registro.html")
+        if formulario.is_valid():
+            # Prepara el usuario y su contraseña con hash.
+            # Todavía no escribe en la base de datos.
+            usuario = formulario.save(commit=False)
+
+            # El registro público siempre crea clientes.
+            usuario.rol = "cliente"
+
+            # La verificación del correo se implementará en una etapa posterior.
+            usuario.is_active = True
+
+            try:
+                with transaction.atomic():
+                    usuario.save()
+
+            except IntegrityError:
+                # Puede ocurrir, por ejemplo, si dos solicitudes intentan
+                # registrar el mismo RUT o correo al mismo tiempo.
+                formulario.add_error(
+                    None,
+                    "No se pudo crear la cuenta. "
+                    "Revisa los datos e inténtalo nuevamente.",
+                )
+
+            else:
+                messages.success(
+                    request,
+                    "Cuenta creada correctamente. Ya puedes ingresar."
+                )
+                return redirect("usuarios:ingresar")
+
+    else:
+        # GET: muestra el formulario vacío.
+        formulario = RegistroForm()
+
+    # Se utiliza tanto al abrir la página como cuando hay errores.
+    return render(
+        request,
+        "usuarios/registro.html",
+        {"formulario": formulario},
+    )
 
 
+@require_POST
 def salir(request):
-    """Cerrar sesión (el botón del menú envía un POST)."""
-    if request.method == "POST":
-        logout(request)
+    """Cierra la sesión mediante el formulario POST del menú."""
+    logout(request)
     return redirect("usuarios:ingresar")
 
 
@@ -130,22 +217,36 @@ def datos_personales(request):
 # INICIO SEGÚN EL ROL
 # PENDIENTE (backend): proteger con @login_required y revisar el rol.
 # =============================================================================
+@never_cache
+@login_required
 def inicio_cliente(request):
-    """Menú inicial del cliente."""
-    # TEMPORAL (frontend): el tipo de cliente viene del formulario de ingreso.
-    # PENDIENTE (backend): usar request.user.tipo_cliente.
-    tipo_cliente = request.session.get("tipo_cliente", "particular")
-    if tipo_cliente not in ["convenio", "empresa", "particular"]:
-        tipo_cliente = "particular"
+    """Muestra el menú de la cuenta de cliente autenticada."""
 
-    return render(request, "usuarios/inicio_cliente.html", {"tipo_cliente": tipo_cliente})
+    if request.user.rol != "cliente":
+        raise PermissionDenied
+
+    return render(
+        request,
+        "usuarios/inicio_cliente.html",
+        {"tipo_cliente": request.user.tipo_cliente},
+    )
 
 
+@never_cache
+@login_required(login_url="usuarios:ingresar_personal")
 def inicio_trabajador(request):
-    """Panel inicial del trabajador de la óptica."""
+    """Panel reservado para una cuenta de trabajador autenticada."""
+    if request.user.rol != "trabajador":
+        raise PermissionDenied
+
     return render(request, "usuarios/inicio_trabajador.html")
 
 
+@never_cache
+@login_required(login_url="usuarios:ingresar_personal")
 def inicio_gerencia(request):
-    """Panel inicial de la gerente/administradora."""
+    """Panel reservado para una cuenta de gerencia autenticada."""
+    if request.user.rol != "gerente":
+        raise PermissionDenied
+
     return render(request, "usuarios/inicio_gerencia.html")

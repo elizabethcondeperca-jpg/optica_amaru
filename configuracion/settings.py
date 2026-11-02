@@ -90,6 +90,7 @@ DATABASES = {
         "HOST": os.getenv("BD_SERVIDOR", "127.0.0.1"),
         "PORT": os.getenv("BD_PUERTO", "3306"),
         "OPTIONS": {"charset": "utf8mb4"},
+        "init_command": "SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_TRANS_TABLES')",
     }
 }
 
