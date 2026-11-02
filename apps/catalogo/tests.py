@@ -57,6 +57,33 @@ class PaginasPruebas(TestCase):
         self.assertTrue(self.armazon.activo)
 
 
+class AccesoGerenciaPruebas(TestCase):
+    """solo_gerente manda al login del personal; se usa en estos tres módulos."""
+
+    def setUp(self):
+        self.rutas = [reverse("catalogo:administrar"), reverse("personal:listado"), reverse("convenios:listado")]
+        self.login_personal = reverse("usuarios:ingresar_personal")
+
+    def test_sin_sesion_va_al_login_del_personal(self):
+        for url in self.rutas:
+            with self.subTest(url=url):
+                self.assertRedirects(self.client.get(url), f"{self.login_personal}?next={url}")
+
+    def test_trabajador_vuelve_a_su_panel(self):
+        self.client.force_login(Usuario.objects.create_user(username="22.222.222-2", email="t@ejemplo.cl", rol="trabajador"))
+        for url in self.rutas:
+            with self.subTest(url=url):
+                self.assertRedirects(self.client.get(url, follow=True), reverse("usuarios:inicio_trabajador"))
+
+    def test_cliente_ve_el_login_del_personal_sin_bucle(self):
+        self.client.force_login(Usuario.objects.create_user(username="33.333.333-3", email="c@ejemplo.cl", rol="cliente"))
+        for url in self.rutas:
+            with self.subTest(url=url):
+                respuesta = self.client.get(url, follow=True)
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertTemplateUsed(respuesta, "usuarios/ingresar_personal.html")
+
+
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class AdministrarPruebas(TestCase):
     """Agregar, editar y desactivar armazones (HU35)."""
