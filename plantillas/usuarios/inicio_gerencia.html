@@ -98,6 +98,17 @@
       <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
+    {# PENDIENTE (backend): cuando exista convenios:listado, cambiar este <div> por #}
+    {# <a href="{% url 'convenios:listado' %}" class="modulo"> y el "Próximamente"  #}
+    {# por <span class="modulo__entrar">Entrar ...</span> (como Catálogo).          #}
+    {# Diseño listo en plantillas/convenios/.                                        #}
+    <div class="modulo modulo--proximamente" aria-disabled="true">         {# RF04 · HU04 #}
+      <span class="modulo__icono">{% include "iconos/sobre.svg" %}</span>
+      <span class="modulo__titulo">Convenios</span>
+      <span class="modulo__detalle">Empresas y sindicatos con convenio, sus códigos y vigencia.</span>
+      <span class="etiqueta-proximamente">Próximamente</span>
+    </div>
+
     <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU28 · Ciclo 2 #}
       <span class="modulo__icono">{% include "iconos/paquete.svg" %}</span>
       <span class="modulo__titulo">Lotes por revisar</span>

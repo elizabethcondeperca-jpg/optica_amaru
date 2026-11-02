@@ -384,7 +384,13 @@ a.modulo:hover .modulo__entrar .icono {
     grid-template-columns: repeat(4, 1fr);
   }
 
+  /* 3 por fila: con 5 módulos quedan 3 arriba y 2 abajo */
   .modulos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* Panel del trabajador: 4 módulos en una sola fila */
+  .modulos--cuatro {
     grid-template-columns: repeat(4, 1fr);
   }
 

@@ -4,7 +4,7 @@
 {# Se abre con el botón ☰ del encabezado (js/menu_lateral.js).               #}
 {# Uso:  {% include "parciales/_menu_lateral_personal.html" with panel="gerencia" activa="inicio" %} #}
 {# Valores de "panel":  gerencia, trabajador                                 #}
-{# Valores de "activa": inicio, cuentas, catalogo                            #}
+{# Valores de "activa": inicio, cuentas, catalogo, convenios                 #}
 {# ========================================================================= #}
 
 {# Fondo oscuro: al tocarlo se cierra el menú #}
@@ -51,6 +51,10 @@
             {% include "iconos/gafas.svg" %} Catálogo
           </a>
         </li>
+        {# PENDIENTE (backend): agregar "Convenios" cuando exista convenios:listado:  #}
+        {# <li><a href="{% url 'convenios:listado' %}" class="menu-lateral__enlace"  #}
+        {#   {% if activa == "convenios" %}aria-current="page"{% endif %}>           #}
+        {#   {% include "iconos/sobre.svg" %} Convenios</a></li>                     #}
       {% else %}
         <li>
           <a href="{% url 'usuarios:inicio_trabajador' %}" class="menu-lateral__enlace"

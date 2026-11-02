@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}{% if convenio %}Editar convenio{% else %}Nuevo convenio{% endif %} · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-panel{% endblock %}
+
+{% block encabezado %}
+  {% include "parciales/_cabecera_panel.html" with panel="gerencia" activa="convenios" %}
+{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Crear o editar un convenio (RF04, HU04)                                 #}
+{# Diseño listo. PENDIENTE (backend): ConvenioForm (ModelForm) y la vista. #}
+{#                                                                         #}
+{# Lo que necesita esta plantilla:                                         #}
+{#   convenio: el convenio que se edita; viene vacío al crear.             #}
+{#   form: empresa, codigo y vigente_hasta.                                #}
+{#     - Clase "formulario__control" en todos los campos (como en          #}
+{#       apps/personal/forms.py).                                          #}
+{#     - vigente_hasta con forms.DateInput(attrs={"type": "date"},         #}
+{#       format="%Y-%m-%d") para que salga el calendario.                  #}
+{#     - codigo en mayúsculas y sin espacios (ya lo hace Convenio.clean).  #}
+{# ======================================================================= #}
+<section class="admin admin--formulario" aria-labelledby="titulo-convenio">
+
+  <div class="admin__cabecera">
+    <a href="{% url 'convenios:listado' %}" class="admin__volver">
+      {% include "iconos/flecha_izquierda.svg" %} Convenios
+    </a>
+    <h1 id="titulo-convenio" class="admin__titulo">{% if convenio %}Editar convenio{% else %}Nuevo convenio{% endif %}</h1>
+    <p class="admin__intro">El código se lo entregas a la empresa o sindicato, y sus trabajadores lo usan al crear su cuenta.</p>
+  </div>
+
+  <form method="post" class="tarjeta-formulario formulario" novalidate>
+    {% csrf_token %}
+
+    {# Aviso arriba del formulario (parciales/_alerta_formulario.html) #}
+    {% include "parciales/_alerta_formulario.html" with formulario=form %}
+
+    <fieldset class="tarjeta-formulario__grupo">
+      <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">1</span> Datos del convenio</legend>
+
+      {% include "parciales/_campo_formulario.html" with campo=form.empresa %}
+
+      <div class="formulario__dos-columnas">
+        {% include "parciales/_campo_formulario.html" with campo=form.codigo %}
+        {% include "parciales/_campo_formulario.html" with campo=form.vigente_hasta %}
+      </div>
+
+      <p class="formulario__ayuda">Ej.: código <strong>MINERA-2026</strong>. Pasada la fecha "vigente hasta", el código deja de servir para registrarse.</p>
+    </fieldset>
+
+    <div class="tarjeta-formulario__botones">
+      <a href="{% url 'convenios:listado' %}" class="boton boton--secundario">Cancelar</a>
+      <button type="submit" class="boton boton--principal">{% if convenio %}Guardar cambios{% else %}Crear convenio{% endif %}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+{% endblock %}

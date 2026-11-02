@@ -817,6 +817,20 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   }
 }
 
+/* ---------- Código de convenio (ej.: MINERA-2026) ---------- */
+.codigo-convenio {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: 8px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  font-family: ui-monospace, "Consolas", monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 /* ---------- Mensajes del sistema: mismo ancho que el panel ---------- */
 .pagina-panel .mensajes {
   display: grid;
