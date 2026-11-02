@@ -21,7 +21,9 @@
 {#                                                                         #}
 {# armazones: todos, incluidos los inactivos. Cada uno trae:               #}
 {#   pk, modelo, foto, get_tipo_uso_display, precio_clp, activo y          #}
-{#   stock_total (viene vacío sin variantes: se usa |default:0).           #}
+{#   stock_total (0 si no tiene variantes).                                #}
+{# tipos: opciones del filtro de tipo.                                     #}
+{# tipo, estado, stock, q: lo elegido en los filtros.                      #}
 {# Desactivar o activar va por POST: el armazón no se borra para no        #}
 {# afectar los pedidos antiguos.                                           #}
 {# ======================================================================= #}
@@ -42,6 +44,52 @@
       </a>
     </div>
   </div>
+
+  {# ===================================================================== #}
+  {# Filtros: buscar, tipo, estado y stock · method="get"                  #}
+  {# ===================================================================== #}
+  <form method="get" class="filtros filtros--cuatro" aria-label="Filtrar armazones">
+    <div class="formulario__campo">
+      <label for="filtro-buscar" class="formulario__etiqueta">Buscar</label>
+      <input id="filtro-buscar" type="search" name="q" value="{{ q }}" class="formulario__control"
+             placeholder="Modelo">
+    </div>
+
+    <div class="formulario__campo">
+      <label for="filtro-tipo" class="formulario__etiqueta">Tipo</label>
+      <select id="filtro-tipo" name="tipo" class="formulario__control">
+        <option value="">Todos</option>
+        {% for valor, texto in tipos %}
+          <option value="{{ valor }}" {% if tipo == valor %}selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="formulario__campo">
+      <label for="filtro-estado" class="formulario__etiqueta">Estado</label>
+      <select id="filtro-estado" name="estado" class="formulario__control">
+        <option value="">Todos</option>
+        <option value="activo" {% if estado == "activo" %}selected{% endif %}>Activos</option>
+        <option value="inactivo" {% if estado == "inactivo" %}selected{% endif %}>Inactivos</option>
+      </select>
+    </div>
+
+    <div class="formulario__campo">
+      <label for="filtro-stock" class="formulario__etiqueta">Stock</label>
+      <select id="filtro-stock" name="stock" class="formulario__control">
+        <option value="">Todos</option>
+        <option value="con" {% if stock == "con" %}selected{% endif %}>Con stock</option>
+        <option value="sin" {% if stock == "sin" %}selected{% endif %}>Sin stock</option>
+      </select>
+    </div>
+
+    <div class="filtros__botones">
+      <button type="submit" class="boton boton--secundario">Filtrar</button>
+      {% if q or tipo or estado or stock %}
+        <a href="{% url 'catalogo:administrar' %}" class="boton boton--neutro">Quitar filtros</a>
+      {% endif %}
+    </div>
+  </form>
 
   {% if armazones %}
     <p class="admin__conteo">{% if armazones|length == 1 %}1 armazón{% else %}{{ armazones|length }} armazones{% endif %}</p>
@@ -92,8 +140,13 @@
   {% else %}
     <div class="vacio">
       <span class="vacio__icono">{% include "iconos/gafas.svg" %}</span>
-      <p class="vacio__titulo">El catálogo está vacío</p>
-      <p class="vacio__detalle">Agrega el primer armazón con el botón "Nuevo armazón".</p>
+      {% if q or tipo or estado or stock %}
+        <p class="vacio__titulo">No hay armazones con esos filtros</p>
+        <p class="vacio__detalle">Prueba con otro modelo, tipo, estado o stock.</p>
+      {% else %}
+        <p class="vacio__titulo">El catálogo está vacío</p>
+        <p class="vacio__detalle">Agrega el primer armazón con el botón "Nuevo armazón".</p>
+      {% endif %}
     </div>
   {% endif %}
 </section>

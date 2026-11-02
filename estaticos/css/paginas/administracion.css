@@ -898,6 +898,15 @@ html.modo-nocturno .fila-admin__avatar--gerente {
     grid-column: auto;
   }
 
+  /* Cuatro filtros (administrar catálogo): de a dos y los botones debajo */
+  .filtros--cuatro {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filtros--cuatro .filtros__botones {
+    grid-column: 1 / -1;
+  }
+
   .admin__accion {
     width: auto;
   }
@@ -906,6 +915,11 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 @media (min-width: 900px) {
   .pagina-panel .mensajes {
     max-width: 880px;
+  }
+
+  /* Con más ancho, los cuatro filtros caben en una fila */
+  .filtros--cuatro {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   /* Los formularios no necesitan todo el ancho: se centran */

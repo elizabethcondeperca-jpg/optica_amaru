@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Sum
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -47,9 +48,35 @@ def listado(request):
 
 @solo_gerente
 def administrar(request):
-    """Todos los armazones con su stock total, incluidos los desactivados (HU35)."""
-    armazones = Armazon.objects.annotate(stock_total=Sum("variantes__stock"))
-    return render(request, "catalogo/administrar.html", {"armazones": armazones})
+    """Todos los armazones con su stock total, incluidos los desactivados, con filtros (HU35)."""
+    # Coalesce deja en 0 a los armazones sin variantes, que para Sum valen NULL.
+    armazones = Armazon.objects.annotate(stock_total=Coalesce(Sum("variantes__stock"), 0))
+
+    tipo = request.GET.get("tipo", "")
+    estado = request.GET.get("estado", "")
+    stock = request.GET.get("stock", "")
+    q = request.GET.get("q", "").strip()
+
+    if tipo:
+        armazones = armazones.filter(tipo_uso=tipo)
+    if estado in ("activo", "inactivo"):
+        armazones = armazones.filter(activo=estado == "activo")
+    if stock == "con":
+        armazones = armazones.filter(stock_total__gt=0)
+    elif stock == "sin":
+        armazones = armazones.filter(stock_total=0)
+    if q:
+        armazones = armazones.filter(modelo__icontains=q)
+
+    contexto = {
+        "armazones": armazones,
+        "tipos": Armazon.TIPOS_USO,
+        "tipo": tipo,
+        "estado": estado,
+        "stock": stock,
+        "q": q,
+    }
+    return render(request, "catalogo/administrar.html", contexto)
 
 
 @solo_gerente
