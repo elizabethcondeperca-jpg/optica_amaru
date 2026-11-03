@@ -2,10 +2,13 @@
 
 from django import forms
 from django.contrib.auth.forms import BaseUserCreationForm
+from django.conf import settings
+from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
+
 from apps.convenios.models import Convenio
 from .models import Usuario
 from .validadores import normalizar_rut
-from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
+
 
 class RegistroForm(BaseUserCreationForm):
     """
@@ -201,3 +204,28 @@ class IngresoPersonalForm(AuthenticationForm):
 
         if usuario.rol not in ("trabajador", "gerente"):
             raise self.get_invalid_login_error()
+
+class TomaConocimientoForm(forms.Form):
+    """Valida la confirmación del aviso que se mostró al cliente."""
+
+    toma_conocimiento = forms.BooleanField(
+        required=True,
+        error_messages={
+            "required": "Debes marcar la casilla para continuar.",
+        },
+    )
+
+    version_aviso = forms.CharField(
+        max_length=30,
+        widget=forms.HiddenInput,
+    )
+
+    def clean_version_aviso(self):
+        version = self.cleaned_data["version_aviso"]
+
+        if version != settings.VERSION_AVISO_DATOS:
+            raise forms.ValidationError(
+                "El aviso cambió. Lee el texto actualizado y vuelve a confirmarlo."
+            )
+
+        return version
