@@ -928,3 +928,193 @@ html.modo-nocturno .fila-admin__avatar--gerente {
     margin: 0 auto;
   }
 }
+
+/* =============================================================================
+   DATOS DE CONTACTO (plantillas/contacto/editar.html · HU33)
+   Tres tarjetas con el color de lo que editan: verde WhatsApp, degradado
+   de Instagram y coral de la óptica (los mismos colores de Contáctanos).
+   ============================================================================= */
+
+/* ---------- Así lo ven los clientes: tres chips de color ---------- */
+.vista-canales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vista-canales__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  color: #FFFFFF;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.vista-canales__item .icono {
+  width: 15px;
+  height: 15px;
+}
+
+.vista-canales__item--whatsapp  { background: #1C8C4E; }
+.vista-canales__item--instagram { background: linear-gradient(135deg, #833AB4 0%, #C13584 55%, #E1306C 100%); }
+.vista-canales__item--facebook  { background: #1F5FBF; }
+
+/* ---------- "Ver Contáctanos" y fecha del último cambio ---------- */
+.datos-contacto__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.datos-contacto__barra .boton {
+  width: auto;                         /* no ocupa todo el ancho */
+  padding: 0.55rem 1rem;
+}
+
+.datos-contacto__barra .boton .icono {
+  width: 18px;
+  height: 18px;
+}
+
+.datos-contacto__fecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--color-texto-suave);
+}
+
+.datos-contacto__fecha .icono {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Formulario: tarjetas una debajo de otra ---------- */
+.datos-contacto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-medio);
+}
+
+/* Cada tarjeta guarda su color en --color-grupo */
+.grupo-contacto {
+  --color-grupo: var(--color-coral);
+  --fondo-grupo: linear-gradient(135deg, var(--color-coral) 0%, var(--color-naranja-logo) 100%);
+  overflow: hidden;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+}
+
+.grupo-contacto--whatsapp {
+  --color-grupo: #1C8C4E;
+  --fondo-grupo: linear-gradient(135deg, #1C8C4E 0%, #25A35A 100%);
+}
+
+.grupo-contacto--redes {
+  --color-grupo: #C13584;
+  --fondo-grupo: linear-gradient(135deg, #833AB4 0%, #C13584 55%, #E1306C 100%);
+}
+
+/* Cabecera de color con ícono, título, texto y número del paso */
+.grupo-contacto__cabecera {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem;
+  background: var(--fondo-grupo);
+  color: #FFFFFF;
+}
+
+/* Círculo decorativo (como en Contáctanos y el carrusel) */
+.grupo-contacto__cabecera::after {
+  content: "";
+  position: absolute;
+  top: -50px;
+  right: -35px;
+  width: 130px;
+  height: 130px;
+  border: 20px solid rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.grupo-contacto__icono {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.grupo-contacto__titulo {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+
+.grupo-contacto__texto {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Número del paso en un círculo blanco a la derecha */
+.grupo-contacto__paso {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex-shrink: 0;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--color-grupo);
+  font-weight: 700;
+}
+
+.grupo-contacto__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-medio);
+  padding: 1.1rem 1rem 1.25rem;
+  background: linear-gradient(180deg, var(--color-pantalla) 60%, var(--color-acento-suave) 100%);
+}
+
+/* El campo activo se marca con el color de su tarjeta */
+.grupo-contacto .formulario__control:focus {
+  border-color: var(--color-grupo);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-grupo) 20%, transparent);
+  outline: none;
+}
+
+/* La ayuda en negrita toma el color de la tarjeta */
+.grupo-contacto .formulario__ayuda strong {
+  color: var(--color-grupo);
+}
+
+/* Horario: un campo debajo del otro en celular y 3 en fila en pantallas anchas */
+.formulario__tres-columnas {
+  display: grid;
+  gap: var(--espacio-medio);
+}
+
+@media (min-width: 640px) {
+  .formulario__tres-columnas {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
