@@ -26,8 +26,8 @@
 {# TOMA DE CONOCIMIENTO · LEY N° 21.719 (RF27 · HU27, V2.6)                  #}
 {# Se muestra al primer ingreso de cada usuario y cuando cambie el texto.    #}
 {# Informa el plazo de conservación (RNF9).                                  #}
-{# PENDIENTE (backend): guardar fecha y hora de la toma de conocimiento y la #}
-{# versión del texto; no dejar avanzar sin la casilla marcada.               #}
+{# Se muestra a los clientes sin confirmación de la versión vigente.         #}
+{# El backend valida la casilla y guarda la fecha y la versión del aviso.    #}
 {# ========================================================================= #}
 <section class="datos" aria-labelledby="titulo-datos">
   <h1 id="titulo-datos" class="datos__titulo">Tus datos personales</h1>
@@ -75,13 +75,44 @@
   {# ----- Casilla y botón (el botón se activa al marcar la casilla) ----- #}
   {# El botón se ve desactivado hasta marcar la casilla (datos_personales.css) #}
   <form method="post" class="datos__formulario">
-    {% csrf_token %}
+  {% csrf_token %}
+
+
+    <input type="hidden"
+          name="version_aviso"
+          value="{{ version_aviso }}">
+
+    {% if formulario.errors %}
+      <div class="formulario__errores" role="alert">
+        <ul>
+          {% for campo in formulario %}
+            {% for error in campo.errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          {% endfor %}
+
+          {% for error in formulario.non_field_errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
     <label class="casilla">
-      <input type="checkbox" name="toma_conocimiento" class="casilla__control" required>
+      <input type="checkbox"
+            name="toma_conocimiento"
+            class="casilla__control"
+            required>
       <span class="casilla__caja" aria-hidden="true"></span>
-      <span class="casilla__texto">Leí y tomo conocimiento de cómo se usan mis datos.</span>
+      <span class="casilla__texto">
+        Leí y tomo conocimiento de cómo se usan mis datos.
+      </span>
     </label>
-    <button type="submit" class="boton boton--principal datos__continuar">Continuar</button>
+
+    <button type="submit"
+            class="boton boton--principal datos__continuar">
+      Continuar
+    </button>
   </form>
 </section>
 {% endblock %}

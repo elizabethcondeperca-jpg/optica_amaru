@@ -13,6 +13,7 @@ python manage.py migrate """
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.conf import settings
 
 from .validadores import formatear_rut, validar_rut
 
@@ -46,6 +47,15 @@ class Usuario(AbstractUser):
     rol = models.CharField(max_length=12, choices=ROLES, default="cliente")
     tipo_cliente = models.CharField("tipo de cliente", max_length=12, choices=TIPOS_CLIENTE, blank=True)
     convenio = models.ForeignKey("convenios.Convenio", on_delete=models.PROTECT, null=True, blank=True, related_name="clientes")
+    datos_personales_leidos_en = models.DateTimeField("fecha de toma de conocimiento",null=True,blank=True,editable=False)
+    datos_personales_version = models.CharField("versión del aviso leído",max_length=30,blank=True,default="",editable=False)
+
+    def necesita_aviso_datos(self):
+        """Indica si el cliente debe confirmar el aviso vigente."""
+        return (
+            self.datos_personales_leidos_en is None
+            or self.datos_personales_version != settings.VERSION_AVISO_DATOS
+        )
 
     def save(self, *args, **kwargs):
         # El RUT siempre se guarda con el mismo formato: 15.234.678-9
@@ -57,3 +67,4 @@ class Usuario(AbstractUser):
 
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.get_rol_display()})"
+        
