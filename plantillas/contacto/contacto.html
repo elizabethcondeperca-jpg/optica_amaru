@@ -38,7 +38,8 @@
 {% block contenido %}
 {# ======================================================================= #}
 {# Contáctanos (HU33)                                                      #}
-{# datos: lo envía la vista (apps/contacto/views.py, DATOS_CONTACTO).      #}
+{# datos: DatosContacto (apps/contacto/models.py); los edita la gerente   #}
+{# en contacto:editar.                                                     #}
 {# Los enlaces a WhatsApp y redes se abren en otra pestaña.               #}
 {# ======================================================================= #}
 <section class="contacto" aria-labelledby="titulo-contacto">
@@ -109,7 +110,7 @@
         {% for dias, horas in datos.horario %}
           <div class="horario__fila">
             <dt>{{ dias }}</dt>
-            <dd{% if horas == "Cerrado" %} class="horario__cerrado"{% endif %}>{{ horas }}</dd>
+            <dd{% if horas|lower == "cerrado" %} class="horario__cerrado"{% endif %}>{{ horas }}</dd>
           </div>
         {% endfor %}
       </dl>
