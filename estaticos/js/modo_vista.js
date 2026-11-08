@@ -1,6 +1,7 @@
 /* =============================================================================
    PROTECCIÓN DE LA VISTA · Óptica Amaru
-   Modo nocturno y filtro de luz azul (interruptores del menú lateral).
+   Modo nocturno y filtro de luz azul (interruptores del menú lateral)
+   y el tamaño de letra elegido con el botón Aa+.
 
    Cómo funciona:
    - Se pone una clase en la etiqueta <html> ("modo-nocturno" o
@@ -34,6 +35,17 @@ if (modoNocturnoGuardado === "1") {
 // Filtro de luz azul: solo se activa si la persona lo eligió
 if (localStorage.getItem("vista-filtro-luz-azul") === "1") {
   raiz.classList.add("filtro-luz-azul");
+}
+
+// Tamaño de letra (botón Aa+): se aplica aquí, en el <head>, para que la
+// página no "salte" al cargar. La barra para cambiarlo está en principal.js.
+// "letraGrande" es la opción antigua (solo normal o grande = 115 %).
+let tamanoLetraGuardado = localStorage.getItem("vista-tamano-letra");
+if (tamanoLetraGuardado === null && localStorage.getItem("letraGrande") === "1") {
+  tamanoLetraGuardado = "115";
+}
+if (tamanoLetraGuardado !== null) {
+  raiz.style.setProperty("--escala-letra", tamanoLetraGuardado + "%");
 }
 
 /* ---------- 2. Funciones de los interruptores ---------- */
