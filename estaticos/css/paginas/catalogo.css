@@ -308,6 +308,12 @@
   color: var(--color-naranja-oscuro);
 }
 
+/* "Pedir este modelo" (HU09): solo lo ven los clientes con sesión */
+.producto__pedir {
+  padding: 0.65rem 1rem;
+  font-size: 0.92rem;
+}
+
 /* ---------- Chips de colores y tallas ---------- */
 .chips {
   display: flex;
