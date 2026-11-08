@@ -19,9 +19,11 @@ body {
   line-height: 1.45;
 }
 
-/* ---------- Letra grande (botón Aa+) ---------- */
-html.letra-grande {
-  font-size: 115%;
+/* ---------- Tamaño de letra (botón Aa+) ---------- */
+/* --escala-letra la pone js/modo_vista.js (al cargar) y js/principal.js
+   (al mover la barra). Va de 100 % a 150 %; sin elegir, queda en 100 %. */
+html {
+  font-size: var(--escala-letra, 100%);
 }
 
 /* ---------- Títulos ---------- */

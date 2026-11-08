@@ -160,4 +160,4 @@ MEDIA_ROOT = BASE_DIR / "multimedia"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "20"
+VERSION_ESTATICOS = "21"

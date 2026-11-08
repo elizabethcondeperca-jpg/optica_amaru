@@ -37,10 +37,115 @@
   color: var(--color-pantalla);
 }
 
-/* Activo: letra grande encendida */
-.boton-letra[aria-pressed="true"] {
+/* Activo: panel abierto o letra más grande de lo normal */
+.boton-letra[aria-expanded="true"],
+.boton-letra--activo {
   background: var(--color-naranja-logo);
   color: var(--color-pantalla);
+}
+
+/* ---------- Panel del tamaño de letra (se abre con Aa+, js/principal.js) ---------- */
+/* Tarjeta flotante debajo del botón, con la barra para arrastrar. */
+.panel-letra {
+  position: fixed;
+  z-index: 30;                        /* sobre el menú lateral (20 y 21) */
+  width: min(280px, calc(100vw - 16px));
+  padding: 0.9em 1em 0.8em;
+  border: 1px solid var(--color-borde);
+  border-top: 4px solid var(--color-naranja-logo);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+  /* El panel no crece con la letra: así no se sale de la pantalla.
+     Por eso adentro se usa "em" (relativo a estos 16 px) y no "rem". */
+  font-size: 16px;
+}
+
+.panel-letra[hidden] {
+  display: none;
+}
+
+.panel-letra__cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.6em;
+}
+
+.panel-letra__titulo {
+  font-weight: 700;
+}
+
+/* Porcentaje actual en una píldora naranja */
+.panel-letra__valor {
+  min-width: 3.6em;
+  padding: 0.1em 0.6em;
+  border-radius: 999px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  font-size: 0.9em;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* A chica · barra · A grande */
+.panel-letra__control {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.panel-letra__barra {
+  flex: 1;
+  min-width: 0;
+  height: 1.5em;
+  accent-color: var(--color-naranja-logo);   /* color de la barra y el círculo */
+  cursor: pointer;
+}
+
+.panel-letra__paso {
+  display: grid;
+  place-items: center;
+  width: 36px;                        /* en px: los dos círculos del mismo tamaño */
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1.5px solid var(--color-naranja-logo);
+  border-radius: 50%;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel-letra__paso--menos {
+  font-size: 0.8em;
+}
+
+.panel-letra__paso--mas {
+  font-size: 1.2em;
+}
+
+.panel-letra__paso:hover {
+  background: var(--color-naranja-logo);
+  color: #FFFFFF;
+}
+
+/* "Volver al tamaño normal": enlace simple debajo de la barra */
+.panel-letra__normal {
+  display: block;
+  margin: 0.6em auto 0;
+  padding: 0.2em;
+  border: 0;
+  background: none;
+  color: var(--color-naranja-oscuro);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ---------- Botones ---------- */
