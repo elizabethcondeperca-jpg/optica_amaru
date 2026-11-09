@@ -22,7 +22,27 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from apps.catalogo.models import Armazon
-from .forms import IngresoClienteForm, IngresoPersonalForm, RegistroForm, TomaConocimientoForm
+import math
+from .models import CodigoVerificacion, Usuario
+from .servicios import (
+    MENSAJE_SOLICITUD_RECUPERACION, 
+    ESPERA_REENVIO_SEGUNDOS, MAX_INTENTOS, 
+    PROPOSITO_VERIFICAR, 
+    comprobar_codigo_verificacion, 
+    enviar_codigo_verificacion, 
+    enviar_codigo_recuperacion, 
+    restablecer_contrasena
+    )
+
+from .forms import (
+    IngresoClienteForm, 
+    IngresoPersonalForm, 
+    RegistroForm, 
+    TomaConocimientoForm, 
+    VerificarCorreoForm, 
+    RecuperarContrasenaForm, 
+    NuevaContrasenaForm
+    )
 
 def enmascarar_correo(correo):
     """Oculta parte del correo: 'carlos.rojas@correo.cl' -> 'ca**********@correo.cl'."""
@@ -38,6 +58,10 @@ def enmascarar_correo(correo):
 
 def destino_cliente(usuario):
     """Determina el siguiente paso del cliente autenticado."""
+
+    if usuario.correo_verificado_en is None:
+        return "usuarios:verificar_correo"
+
     if usuario.necesita_aviso_datos():
         return "usuarios:datos_personales"
 
@@ -47,9 +71,8 @@ def destino_cliente(usuario):
 @sensitive_post_parameters("password")
 @require_http_methods(["GET", "POST"])
 def ingresar(request):
-    """Inicia sesión con una cuenta activa de cliente."""
+    """Comprueba las credenciales y el estado de verificación."""
 
-    # Si ya tiene sesión, dirige al aviso pendiente o al menú.
     if request.user.is_authenticated and request.user.rol == "cliente":
         return redirect(destino_cliente(request.user))
 
@@ -60,7 +83,24 @@ def ingresar(request):
 
     if request.method == "POST" and formulario.is_valid():
         usuario = formulario.get_user()
+
+        if usuario.correo_verificado_en is None:
+            # Limpia cualquier sesión anterior y conserva únicamente
+            # la referencia a la cuenta pendiente de verificar.
+            logout(request)
+            request.session["usuario_por_verificar_id"] = usuario.pk
+
+            messages.info(
+                request,
+                "Debes verificar tu correo antes de ingresar. "
+                "Usa el último código recibido o solicita uno nuevo.",
+            )
+
+            return redirect("usuarios:verificar_correo")
+
+        # Solo inicia sesión si el correo ya está verificado.
         login(request, usuario)
+        request.session.pop("usuario_por_verificar_id", None)
 
         return redirect(destino_cliente(usuario))
 
@@ -109,50 +149,58 @@ def ingresar_personal(request):
     )
 
 
+@never_cache
+@sensitive_post_parameters("password1", "password2")
 @require_http_methods(["GET", "POST"])
 def registro(request):
-    """Crea una cuenta activa de cliente; la verificación del correo queda pendiente."""
+    """Crea una cuenta de cliente y solicita verificar su correo."""
 
-    if request.method == "POST":
-        # Recibe los datos enviados desde registro.html.
-        formulario = RegistroForm(request.POST)
+    # Una cuenta con sesión abierta vuelve a su flujo correspondiente.
+    if request.user.is_authenticated:
+        if request.user.rol == "cliente":
+            return redirect(destino_cliente(request.user))
 
-        if formulario.is_valid():
-            # Prepara el usuario y su contraseña con hash.
-            # Todavía no escribe en la base de datos.
-            usuario = formulario.save(commit=False)
+        return redirect("usuarios:ingresar_personal")
 
-            # El registro público siempre crea clientes.
-            usuario.rol = "cliente"
+    formulario = RegistroForm(
+        request.POST if request.method == "POST" else None
+    )
 
-            # La verificación del correo se implementará en una etapa posterior.
-            usuario.is_active = True
+    if request.method == "POST" and formulario.is_valid():
+        usuario = formulario.save(commit=False)
+        usuario.rol = "cliente"
 
-            try:
-                with transaction.atomic():
-                    usuario.save()
+        # Activa y verificada son condiciones distintas.
+        usuario.is_active = True
+        usuario.correo_verificado_en = None
 
-            except IntegrityError:
-                # Puede ocurrir, por ejemplo, si dos solicitudes intentan
-                # registrar el mismo RUT o correo al mismo tiempo.
-                formulario.add_error(
-                    None,
-                    "No se pudo crear la cuenta. "
-                    "Revisa los datos e inténtalo nuevamente.",
-                )
+        try:
+            with transaction.atomic():
+                usuario.save()
 
+        except IntegrityError:
+            formulario.add_error(
+                None,
+                "No se pudo crear la cuenta. "
+                "Revisa los datos e inténtalo nuevamente.",
+            )
+
+        else:
+            # Renueva el identificador de sesión.
+            # No inicia sesión como usuario autenticado.
+            request.session.cycle_key()
+            request.session["usuario_por_verificar_id"] = usuario.pk
+
+            # Se ejecuta después de confirmar el guardado de la cuenta.
+            enviado, mensaje = enviar_codigo_verificacion(usuario.pk)
+
+            if enviado:
+                messages.success(request, mensaje)
             else:
-                messages.success(
-                    request,
-                    "Cuenta creada correctamente. Ya puedes ingresar."
-                )
-                return redirect("usuarios:ingresar")
+                messages.warning(request, mensaje)
 
-    else:
-        # GET: muestra el formulario vacío.
-        formulario = RegistroForm()
+            return redirect("usuarios:verificar_correo")
 
-    # Se utiliza tanto al abrir la página como cuando hay errores.
     return render(
         request,
         "usuarios/registro.html",
@@ -170,43 +218,297 @@ def salir(request):
 # =============================================================================
 # VERIFICAR CORREO (RF01) Y RECUPERAR CONTRASEÑA
 # =============================================================================
+@never_cache
+@sensitive_post_parameters("codigo")
+@require_http_methods(["GET", "POST"])
 def verificar_correo(request):
-    """El cliente escribe el código de 6 dígitos que llegó a su correo."""
-    if request.method == "POST":
-        # TEMPORAL (frontend): no valida el código.
-        # PENDIENTE (backend): enviar el código, validarlo (5 minutos, máximo 3 intentos).
-        if request.POST.get("accion") == "reenviar":
-            messages.info(request, "Te enviamos un código nuevo.")
-            return redirect("usuarios:verificar_correo")
-        return redirect("usuarios:datos_personales")
+    """Verifica el correo o permite solicitar un código nuevo."""
 
-    correo = request.session.get("correo_por_verificar", "")
-    return render(request, "usuarios/verificar_correo.html", {"correo_enmascarado": enmascarar_correo(correo)})
+    if request.user.is_authenticated:
+        # También contempla sesiones de clientes abiertas
+        # antes de incorporar la verificación.
+        if request.user.rol != "cliente":
+            raise PermissionDenied
 
+        usuario_id = request.user.pk
 
-def recuperar_contrasena(request):
-    """Paso 1: el cliente escribe su RUT para recibir un código."""
-    if request.method == "POST":
-        # TEMPORAL (frontend): pasa directo al paso 2.
-        # PENDIENTE (backend): buscar la cuenta por RUT y enviar el código al correo.
-        return redirect("usuarios:nueva_contrasena")
+    else:
+        usuario_id = request.session.get("usuario_por_verificar_id")
 
-    return render(request, "usuarios/recuperar_contrasena.html")
-
-
-def nueva_contrasena(request):
-    """Paso 2: código recibido + nueva contraseña."""
-    if request.method == "POST":
-        # TEMPORAL (frontend): no cambia la contraseña.
-        # PENDIENTE (backend): validar el código y guardar la contraseña con set_password().
-        if request.POST.get("accion") == "reenviar":
-            messages.info(request, "Te enviamos un código nuevo.")
-            return redirect("usuarios:nueva_contrasena")
-        messages.success(request, "Listo, tu contraseña se cambió. Ya puedes ingresar.")
+    if not usuario_id:
+        messages.info(
+            request,
+            "Ingresa con tu RUT y contraseña para verificar tu correo.",
+        )
         return redirect("usuarios:ingresar")
 
-    # PENDIENTE (backend): mostrar el correo real de la cuenta
-    return render(request, "usuarios/nueva_contrasena.html", {"correo_enmascarado": enmascarar_correo("")})
+    usuario = Usuario.objects.filter(
+        pk=usuario_id,
+        rol="cliente",
+        is_active=True,
+    ).first()
+
+    if usuario is None:
+        request.session.pop("usuario_por_verificar_id", None)
+
+        if request.user.is_authenticated:
+            logout(request)
+
+        return redirect("usuarios:ingresar")
+
+    if usuario.correo_verificado_en is not None:
+        request.session.pop("usuario_por_verificar_id", None)
+
+        if request.user.is_authenticated:
+            return redirect(destino_cliente(usuario))
+
+        return redirect("usuarios:ingresar")
+
+    formulario = VerificarCorreoForm()
+    aviso = ""
+
+    if request.method == "POST":
+        accion = request.POST.get("accion", "verificar")
+
+        if accion == "reenviar":
+            enviado, mensaje = enviar_codigo_verificacion(usuario.pk)
+
+            if enviado:
+                messages.success(request, mensaje)
+                return redirect("usuarios:verificar_correo")
+
+            # Lo mostramos aunque el formulario no esté enviado.
+            aviso = mensaje
+
+        elif accion == "verificar":
+            formulario = VerificarCorreoForm(request.POST)
+
+            if formulario.is_valid():
+                verificado, mensaje = comprobar_codigo_verificacion(
+                    usuario.pk,
+                    formulario.cleaned_data["codigo"],
+                )
+
+                if verificado:
+                    request.session.pop("usuario_por_verificar_id", None)
+                    messages.success(request, mensaje)
+
+                    if request.user.is_authenticated:
+                        usuario.refresh_from_db()
+                        return redirect(destino_cliente(usuario))
+
+                    messages.info(
+                        request,
+                        "Ya puedes ingresar con tu RUT y contraseña.",
+                    )
+                    return redirect("usuarios:ingresar")
+
+                formulario.add_error("codigo", mensaje)
+
+        else:
+            aviso = "La acción solicitada no es válida."
+
+    # Consulta el último código para mostrar tiempos reales.
+    ultimo = (
+        CodigoVerificacion.objects.filter(
+            usuario=usuario,
+            proposito=PROPOSITO_VERIFICAR,
+        )
+        .order_by("-creado_en", "-pk")
+        .first()
+    )
+
+    segundos_restantes = 0
+    segundos_reenvio = 0
+
+    if ultimo is not None:
+        ahora = timezone.now()
+
+        segundos_reenvio = max(
+            0,
+            math.ceil(
+                ESPERA_REENVIO_SEGUNDOS
+                - (ahora - ultimo.creado_en).total_seconds()
+            ),
+        )
+
+        if (
+            ultimo.usado_en is None
+            and ultimo.invalidado_en is None
+            and ultimo.intentos_fallidos < MAX_INTENTOS
+            and ultimo.correo_destino == usuario.email
+        ):
+            segundos_restantes = max(
+                0,
+                math.ceil((ultimo.expira_en - ahora).total_seconds()),
+            )
+
+    return render(
+        request,
+        "usuarios/verificar_correo.html",
+        {
+            "formulario": formulario,
+            "correo_enmascarado": enmascarar_correo(usuario.email),
+            "segundos_restantes": segundos_restantes,
+            "segundos_reenvio": segundos_reenvio,
+            "aviso": aviso,
+        },
+    )
+
+
+def _espera_reenvio_recuperacion(request):
+    """Segundos restantes antes de permitir otra solicitud en esta sesión."""
+    permitido_desde = request.session.get(
+        "recuperacion_reenviar_desde",
+        0,
+    )
+
+    return max(
+        0,
+        math.ceil(permitido_desde - timezone.now().timestamp()),
+    )
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def recuperar_contrasena(request):
+    """Recibe el RUT y solicita un código de recuperación."""
+
+    formulario = RecuperarContrasenaForm(
+        request.POST if request.method == "POST" else None,
+    )
+
+    if request.method == "POST" and formulario.is_valid():
+        # Además del límite por cuenta del servicio, aplicamos una espera
+        # en esta sesión, incluso si el RUT no corresponde a una cuenta.
+        espera = _espera_reenvio_recuperacion(request)
+
+        if espera > 0:
+            formulario.add_error(
+                None,
+                f"Espera {espera} segundos antes de solicitar otro código.",
+            )
+
+        else:
+            rut = formulario.cleaned_data["rut"]
+
+            usuario = Usuario.objects.filter(
+                username=rut,
+                rol="cliente",
+                is_active=True,
+                correo_verificado_en__isnull=False,
+            ).first()
+
+            # Guardamos el identificador en la sesión.
+            # No lo recibiremos desde un input de la segunda pantalla.
+            request.session.cycle_key()
+            request.session["recuperacion_iniciada"] = True
+            request.session["usuario_por_recuperar_id"] = (
+                usuario.pk if usuario is not None else None
+            )
+            request.session["recuperacion_reenviar_desde"] = (
+                timezone.now().timestamp()
+                + ESPERA_REENVIO_SEGUNDOS
+            )
+
+            enviar_codigo_recuperacion(
+                request.session["usuario_por_recuperar_id"],
+            )
+
+            # La respuesta pública es igual exista o no una cuenta apta.
+            messages.info(
+                request,
+                MENSAJE_SOLICITUD_RECUPERACION,
+            )
+
+            return redirect("usuarios:nueva_contrasena")
+
+    return render(
+        request,
+        "usuarios/recuperar_contrasena.html",
+        {"formulario": formulario},
+    )
+
+
+@never_cache
+@sensitive_post_parameters(
+    "codigo",
+    "contrasena",
+    "contrasena_confirmacion",
+)
+@require_http_methods(["GET", "POST"])
+def nueva_contrasena(request):
+    """Comprueba el código y solicita al servicio cambiar la contraseña."""
+
+    if not request.session.get("recuperacion_iniciada"):
+        return redirect("usuarios:recuperar_contrasena")
+
+    usuario_id = request.session.get("usuario_por_recuperar_id")
+    formulario = NuevaContrasenaForm()
+
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+
+        if accion == "reenviar":
+            espera = _espera_reenvio_recuperacion(request)
+
+            if espera > 0:
+                messages.info(
+                    request,
+                    f"Espera {espera} segundos antes de solicitar otro código.",
+                )
+
+            else:
+                request.session["recuperacion_reenviar_desde"] = (
+                    timezone.now().timestamp()
+                    + ESPERA_REENVIO_SEGUNDOS
+                )
+
+                enviar_codigo_recuperacion(usuario_id)
+
+                messages.info(
+                    request,
+                    MENSAJE_SOLICITUD_RECUPERACION,
+                )
+
+            # Evita repetir el POST al recargar la página.
+            return redirect("usuarios:nueva_contrasena")
+
+        elif accion == "cambiar":
+            formulario = NuevaContrasenaForm(request.POST)
+
+            if formulario.is_valid():
+                correcto, mensaje = restablecer_contrasena(
+                    usuario_id=usuario_id,
+                    codigo=formulario.cleaned_data["codigo"],
+                    nueva_contrasena=formulario.cleaned_data["contrasena"],
+                )
+
+                if correcto:
+                    # Limpia la sesión y cualquier recuperación pendiente.
+                    # El usuario deberá ingresar con su nueva contraseña.
+                    logout(request)
+
+                    messages.success(request, mensaje)
+
+                    return redirect("usuarios:ingresar")
+
+                formulario.add_error(None, mensaje)
+
+        else:
+            formulario.add_error(
+                None,
+                "La acción solicitada no es válida.",
+            )
+
+    return render(
+        request,
+        "usuarios/nueva_contrasena.html",
+        {
+            "formulario": formulario,
+            "segundos_reenvio": _espera_reenvio_recuperacion(request),
+        },
+    )
 
 
 # =============================================================================
@@ -220,6 +522,9 @@ def datos_personales(request):
 
     if request.user.rol != "cliente":
         raise PermissionDenied
+
+    if request.user.correo_verificado_en is None:
+        return redirect("usuarios:verificar_correo")
 
     # Si ya confirmó esta versión, puede continuar.
     if not request.user.necesita_aviso_datos():
@@ -265,6 +570,9 @@ def inicio_cliente(request):
 
     if request.user.rol != "cliente":
         raise PermissionDenied
+    
+    if request.user.correo_verificado_en is None:
+        return redirect("usuarios:verificar_correo")
 
     if request.user.necesita_aviso_datos():
         return redirect("usuarios:datos_personales")
@@ -305,3 +613,4 @@ def inicio_gerencia(request):
         raise PermissionDenied
 
     return render(request, "usuarios/inicio_gerencia.html")
+
