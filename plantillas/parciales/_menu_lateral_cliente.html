@@ -34,7 +34,13 @@
         </a>
       </li>
       <li>
-        <a href="#" class="menu-lateral__enlace"
+        <a href="{% url 'pedidos:mis_pedidos' %}" class="menu-lateral__enlace"
+           {% if activa == "pedidos" %}aria-current="page"{% endif %}>                {# HU13 · Ciclo 2 #}
+          {% include "iconos/paquete.svg" %} Mis pedidos
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'recetas:mi_receta' %}" class="menu-lateral__enlace"
            {% if activa == "receta" %}aria-current="page"{% endif %}>                 {# HU05 · Ciclo 2 #}
           {% include "iconos/receta.svg" %} Mi receta
         </a>

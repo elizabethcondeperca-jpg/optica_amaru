@@ -8,8 +8,8 @@ from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.convenios.models import Convenio
 
 
-class SolicitarLentesPruebas(TestCase):
-    """El cliente recorre los pasos y llega a la confirmación."""
+class ClienteConConvenio(TestCase):
+    """Datos comunes: un cliente con convenio y un armazón con stock."""
 
     def setUp(self):
         Usuario = get_user_model()
@@ -22,6 +22,10 @@ class SolicitarLentesPruebas(TestCase):
         self.cliente.save()
         self.armazon = Armazon.objects.create(modelo="Steelpro Spy", tipo_uso="seguridad", precio=25000)
         ArmazonVariante.objects.create(armazon=self.armazon, color="Negro", talla="M", stock=3)
+
+
+class SolicitarLentesPruebas(ClienteConConvenio):
+    """El cliente recorre los pasos y llega a la confirmación."""
 
     def test_personal_no_entra(self):
         trabajador = get_user_model().objects.create_user(
@@ -62,3 +66,41 @@ class SolicitarLentesPruebas(TestCase):
     def test_sin_armazon_invita_al_catalogo(self):
         self.client.force_login(self.cliente)
         self.assertContains(self.client.get(reverse("pedidos:solicitar_lente")), "Ir al catálogo")
+
+
+class MisPedidosPruebas(ClienteConConvenio):
+    """Después de firmar, el pedido aparece en "Mis pedidos" con su estado."""
+
+    def enviar_pedido(self):
+        self.client.force_login(self.cliente)
+        self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
+        self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        self.client.post(reverse("pedidos:solicitar_resumen"), {"cuotas": "2", "mes_inicio": "Enero 2027"})
+        self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
+
+    def test_sin_pedidos(self):
+        self.client.force_login(self.cliente)
+        self.assertContains(self.client.get(reverse("pedidos:mis_pedidos")), "Aún no tienes pedidos")
+
+    def test_pedido_en_la_lista_y_detalle(self):
+        self.enviar_pedido()
+        self.assertContains(self.client.get(reverse("pedidos:mis_pedidos")), "OA-0001")
+        detalle = self.client.get(reverse("pedidos:detalle", args=["OA-0001"]))
+        self.assertContains(detalle, "Esperando la autorización de Minera Norte")
+        self.assertContains(detalle, "Autorizado por tu empresa")
+
+    def test_rechazado_pagar_total(self):
+        self.enviar_pedido()
+        pedidos = self.client.session["pedidos"]
+        pedidos[0]["estado"] = "rechazado"
+        sesion = self.client.session
+        sesion["pedidos"] = pedidos
+        sesion.save()
+        self.assertContains(self.client.get(reverse("pedidos:detalle", args=["OA-0001"])), "Pagar el 100 %")
+        self.client.post(reverse("pedidos:decidir", args=["OA-0001"]), {"decision": "pagar_total"})
+        self.assertEqual(self.client.session["pedidos"][0]["estado"], "en_laboratorio")
+
+    def test_pedido_que_no_existe(self):
+        self.client.force_login(self.cliente)
+        self.assertEqual(self.client.get(reverse("pedidos:detalle", args=["OA-9999"])).status_code, 404)

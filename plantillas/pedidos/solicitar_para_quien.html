@@ -93,7 +93,8 @@
     <fieldset class="grupo-pedido">
       <legend class="grupo-pedido__titulo">Receta</legend>
 
-      {% if receta %}
+      {# Una receta vencida (más de un año) no se puede usar #}
+      {% if receta and receta.estado != "vencida" %}
         <label class="opcion-pedido">
           <input type="radio" name="receta" value="guardada" class="opcion-pedido__control" checked>
           <span class="opcion-pedido__marca" aria-hidden="true"></span>
@@ -108,7 +109,7 @@
       {% endif %}
 
       <label class="opcion-pedido">
-        <input type="radio" name="receta" value="subir" class="opcion-pedido__control" id="receta-subir" {% if not receta %}checked{% endif %}>
+        <input type="radio" name="receta" value="subir" class="opcion-pedido__control" id="receta-subir" {% if not receta or receta.estado == "vencida" %}checked{% endif %}>
         <span class="opcion-pedido__marca" aria-hidden="true"></span>
         <span class="opcion-pedido__texto">
           <span class="opcion-pedido__nombre">Subir una receta de otro profesional</span>
@@ -166,3 +167,7 @@
 {% endblock %}
 
 {% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/archivo_elegido.js' %}?v={{ version }}"></script>
+{% endblock %}

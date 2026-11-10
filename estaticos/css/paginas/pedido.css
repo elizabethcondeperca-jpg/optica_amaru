@@ -1,7 +1,8 @@
 /* =============================================================================
    PÁGINAS DEL PEDIDO DEL CLIENTE (Ciclo 2)
    plantillas/pedidos/: solicitar_para_quien, solicitar_lente,
-   solicitar_resumen, firmar_presupuesto y pedido_enviado.
+   solicitar_resumen, firmar_presupuesto, pedido_enviado, mis_pedidos y
+   detalle_pedido. También plantillas/recetas/mi_receta.html.
    La cabecera (volver, título y Aa+) usa los estilos de cuenta.css.
    ============================================================================= */
 
@@ -339,6 +340,15 @@
 .aviso-pedido a {
   color: var(--color-naranja-oscuro);
   font-weight: 700;
+}
+
+/* Aviso rojo (receta vencida) */
+.aviso-pedido--error {
+  background: var(--color-error-fondo);
+}
+
+.aviso-pedido--error .icono {
+  color: var(--color-error);
 }
 
 .aviso-pedido .icono {
@@ -945,3 +955,408 @@
 .estado-pedido--retirado       { background: var(--color-exito-fondo); color: var(--color-exito); }
 .estado-pedido--rechazado,
 .estado-pedido--cancelado      { background: var(--color-error-fondo); color: var(--color-error); }
+
+/* =============================================================================
+   MIS PEDIDOS: lista de tarjetas y estado vacío
+   ============================================================================= */
+.mis-pedidos,
+.detalle-pedido,
+.receta {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: var(--espacio-grande);
+}
+
+.lista-pedidos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tarjeta de cada pedido, con un borde de color según el estado */
+.tarjeta-pedido {
+  --color-estado: var(--color-naranja-logo);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--color-borde);
+  border-left: 5px solid var(--color-estado);
+  border-radius: var(--radio-borde);
+  background: linear-gradient(180deg, var(--color-pantalla) 50%, var(--color-acento-suave) 100%);
+  color: var(--color-texto);
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tarjeta-pedido:hover {
+  box-shadow: var(--sombra-suave);
+  transform: translateY(-2px);
+}
+
+.tarjeta-pedido--por_autorizar { --color-estado: var(--color-aviso); }
+.tarjeta-pedido--listo,
+.tarjeta-pedido--retirado      { --color-estado: var(--color-exito); }
+.tarjeta-pedido--rechazado,
+.tarjeta-pedido--cancelado     { --color-estado: var(--color-error); }
+
+.tarjeta-pedido__fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tarjeta-pedido__numero {
+  font-family: var(--fuente-titulos);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.tarjeta-pedido__detalle {
+  font-size: 0.9rem;
+  color: var(--color-texto-suave);
+}
+
+.tarjeta-pedido__fila--pie {
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+}
+
+.tarjeta-pedido__fecha,
+.tarjeta-pedido__ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.tarjeta-pedido__fecha {
+  color: var(--color-texto-suave);
+}
+
+.tarjeta-pedido__ver {
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+
+.tarjeta-pedido .icono {
+  width: 16px;
+  height: 16px;
+}
+
+.tarjeta-pedido:hover .tarjeta-pedido__ver .icono {
+  transform: translateX(3px);
+}
+
+/* Sin pedidos (o sin receta): ícono, texto y botón */
+.sin-pedidos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1.75rem 1.25rem;
+  border-radius: 20px;
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+  text-align: center;
+}
+
+.sin-pedidos__icono {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin-bottom: 0.25rem;
+  border-radius: 50%;
+  background: var(--color-naranja-suave);
+  color: var(--color-coral);
+}
+
+.sin-pedidos__titulo {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.sin-pedidos__texto {
+  margin: 0 0 0.5rem;
+  color: var(--color-texto-suave);
+}
+
+/* =============================================================================
+   DETALLE DEL PEDIDO: estado actual, línea de tiempo y decisión
+   ============================================================================= */
+.estado-actual {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 1.1rem 1rem;
+  border-radius: var(--radio-borde);
+  background: linear-gradient(135deg, var(--color-acento-suave) 0%, var(--color-pantalla) 100%);
+  box-shadow: var(--sombra-suave);
+}
+
+/* Círculo decorativo (::before para que quede detrás del texto) */
+.estado-actual::before {
+  content: "";
+  position: absolute;
+  top: -45px;
+  right: -35px;
+  width: 120px;
+  height: 120px;
+  border: 18px solid var(--color-naranja-suave-hover);
+  border-radius: 50%;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.estado-actual--rechazado,
+.estado-actual--cancelado {
+  background: linear-gradient(135deg, var(--color-error-fondo) 0%, var(--color-pantalla) 100%);
+}
+
+.estado-actual--listo,
+.estado-actual--retirado {
+  background: linear-gradient(135deg, var(--color-exito-fondo) 0%, var(--color-pantalla) 100%);
+}
+
+.estado-actual__titulo {
+  position: relative;
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.estado-actual__texto {
+  position: relative;
+  margin: 0;
+  color: var(--color-texto-suave);
+}
+
+/* Línea de tiempo: puntos unidos por una línea vertical */
+.linea-tiempo {
+  margin: 0;
+  padding: 0.25rem 0 0;
+  list-style: none;
+}
+
+.linea-tiempo__etapa {
+  position: relative;
+  display: flex;
+  gap: 0.85rem;
+  padding-bottom: 1.1rem;
+}
+
+/* Línea que une cada punto con el siguiente */
+.linea-tiempo__etapa:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 1.8rem;
+  bottom: 0;
+  left: calc(0.9rem - 1.5px);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-borde);
+}
+
+.linea-tiempo__etapa--hecha:not(:last-child)::before {
+  background: var(--color-coral);
+}
+
+.linea-tiempo__punto {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  flex-shrink: 0;
+  border: 2px solid var(--color-borde);
+  border-radius: 50%;
+  background: var(--color-pantalla);
+  color: #FFFFFF;
+}
+
+.linea-tiempo__punto .icono {
+  width: 15px;
+  height: 15px;
+}
+
+.linea-tiempo__etapa--hecha .linea-tiempo__punto {
+  border-color: var(--color-coral);
+  background: var(--color-coral);
+}
+
+/* Etapa actual: punto salmón que "late" */
+.linea-tiempo__etapa--actual .linea-tiempo__punto {
+  border-color: var(--color-coral);
+  background: var(--color-acento);
+  box-shadow: 0 0 0 0 rgba(212, 74, 40, 0.4);
+  animation: punto-actual 1.8s ease-out infinite;
+}
+
+@keyframes punto-actual {
+  to { box-shadow: 0 0 0 10px rgba(212, 74, 40, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linea-tiempo__etapa--actual .linea-tiempo__punto {
+    animation: none;
+  }
+}
+
+.linea-tiempo__texto {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.15rem;
+}
+
+.linea-tiempo__nombre {
+  font-weight: 700;
+}
+
+.linea-tiempo__etapa--pendiente .linea-tiempo__nombre {
+  color: var(--color-texto-suave);
+  font-weight: 600;
+}
+
+.linea-tiempo__fecha {
+  font-size: 0.82rem;
+  color: var(--color-texto-suave);
+}
+
+.linea-tiempo__etapa--actual .linea-tiempo__fecha {
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+
+/* Rechazado: pagar el 100 % o cancelar */
+.decidir {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* Detalle desplegable con los montos */
+.resumen-pedido {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+}
+
+.resumen-pedido__titulo {
+  padding: 0.9rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.resumen-pedido[open] .resumen-pedido__titulo {
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.resumen-pedido .ficha-pedido {
+  box-shadow: none;
+}
+
+/* =============================================================================
+   MI RECETA
+   ============================================================================= */
+.tarjeta-receta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-borde);
+  border-top: 5px solid var(--color-aviso);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+}
+
+.tarjeta-receta--vigente { border-top-color: var(--color-exito); }
+.tarjeta-receta--vencida { border-top-color: var(--color-error); }
+
+.tarjeta-receta__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tarjeta-receta__cabecera > div {
+  flex: 1;
+}
+
+.tarjeta-receta__icono {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--color-coral);
+  color: #FFFFFF;
+}
+
+.tarjeta-receta__titulo {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.tarjeta-receta__fechas,
+.tarjeta-receta__nota {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+}
+
+/* Nombre del archivo en un recuadro punteado */
+.tarjeta-receta__archivo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px dashed var(--color-borde);
+  border-radius: var(--radio-campo);
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tarjeta-receta__archivo .icono {
+  width: 18px;
+  height: 18px;
+  color: var(--color-naranja-oscuro);
+}
+
+/* Formulario para subir otra receta */
+.subir-receta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1.5px dashed var(--color-acento);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+}
+
+.subir-receta__titulo {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.subir-receta__texto {
+  margin: -0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+}
