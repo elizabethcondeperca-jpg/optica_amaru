@@ -16,6 +16,7 @@ urlpatterns = [
     path("catalogo/", include("apps.catalogo.urls")),
     path("convenios/", include("apps.convenios.urls")),
     path("contacto/", include("apps.contacto.urls")),
+    path("pedidos/", include("apps.pedidos.urls")),
 ]
 
 # En desarrollo, Django sirve los archivos subidos (recetas, fotos, etc.)

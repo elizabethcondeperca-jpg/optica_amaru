@@ -157,12 +157,16 @@
             </div>
 
             <p class="producto__precio">{{ armazon.precio_clp }}</p>
+
+            {# Pedir este modelo (HU09): solo clientes con sesión y si hay stock #}
+            {% if user.is_authenticated and user.rol == "cliente" and armazon.tiene_stock %}
+              <a href="{% url 'pedidos:solicitar' %}?armazon={{ armazon.pk }}" class="boton boton--naranja producto__pedir">Pedir este modelo</a>
+            {% endif %}
           </div>
         </li>
       {% endfor %}
     </ul>
 
-    {# PENDIENTE (HU09 · Ciclo 2): botón "Pedir este modelo" en cada producto #}
     <p class="catalogo__nota">
       {% include "iconos/mensaje.svg" %}
       <span>¿Dudas sobre un modelo? <a href="{% url 'contacto:contacto' %}">Escríbenos</a> y te ayudamos a elegir.</span>

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Pedido enviado · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/cuenta.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/pedido.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-pedido{% endblock %}
+
+{% block encabezado %}
+  {% url 'usuarios:inicio_cliente' as url_inicio %}
+  {% include "parciales/_cabecera_cuenta.html" with titulo="Pedido enviado" volver_url=url_inicio %}
+{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# PEDIDO ENVIADO (HU24 y HU13)                                            #}
+{# Se muestra después de firmar el presupuesto.                            #}
+{#                                                                         #}
+{# Lo que necesita esta plantilla (PENDIENTE backend · Jorge):             #}
+{#   pedido: numero, con_convenio, empresa y plazo (tiempo de entrega).    #}
+{#   url_estado: dirección del detalle del pedido (HU13, módulo 2).        #}
+{# Con convenio el pedido queda "por autorizar"; sin convenio, "recibido". #}
+{# ======================================================================= #}
+<section class="enviado" aria-labelledby="titulo-enviado">
+  <div class="enviado__tarjeta">
+    <span class="enviado__icono">{% include "iconos/check.svg" %}</span>
+    <h2 id="titulo-enviado" class="enviado__titulo">¡Listo, recibimos tu pedido!</h2>
+    {% if pedido.numero %}<p class="enviado__numero">N° {{ pedido.numero }}</p>{% endif %}
+
+    {% if pedido.con_convenio %}
+      <span class="estado-pedido estado-pedido--por_autorizar">Por autorizar</span>
+      <p class="enviado__texto">Enviaremos tu presupuesto firmado a {{ pedido.empresa }}. Cuando lo autorice, empezamos a fabricar tus lentes.</p>
+    {% else %}
+      <span class="estado-pedido estado-pedido--recibido">Recibido</span>
+      <p class="enviado__texto">Ya estamos preparando tu pedido.</p>
+    {% endif %}
+
+    <p class="enviado__plazo">{% include "iconos/reloj.svg" %} Listo en {{ pedido.plazo }} desde que se aprueba</p>
+  </div>
+
+  {# Próximos pasos #}
+  <ol class="proximos-pasos">
+    {% if pedido.con_convenio %}
+      <li>Tu empresa revisa el pedido y responde a la óptica.</li>
+      <li>Si lo autoriza, fabricamos tus lentes.</li>
+    {% else %}
+      <li>Fabricamos tus lentes.</li>
+    {% endif %}
+    <li>Te avisamos por correo cuando estén listos para retirar.</li>
+  </ol>
+
+
+  <div class="enviado__botones">
+    <a href="{{ url_estado|default:'#' }}" class="boton boton--principal">Ver estado del pedido</a>
+    <a href="{% url 'usuarios:inicio_cliente' %}" class="boton boton--secundario">Volver al inicio</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
