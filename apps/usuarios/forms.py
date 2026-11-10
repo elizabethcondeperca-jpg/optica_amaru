@@ -1,7 +1,6 @@
 """Formulario de registro de clientes de Óptica Amaru."""
 
 from django import forms
-from django.contrib.auth.forms import BaseUserCreationForm
 from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 
@@ -229,3 +228,88 @@ class TomaConocimientoForm(forms.Form):
             )
 
         return version
+
+class VerificarCorreoForm(forms.Form):
+    """Comprueba que el código recibido tenga seis dígitos."""
+
+    codigo = forms.RegexField(
+        regex=r"\A[0-9]{6}\Z",
+        min_length=6,
+        max_length=6,
+        strip=False,
+        error_messages={
+            "required": "Ingresa el código que enviamos a tu correo.",
+            "invalid": "El código debe contener exactamente seis números.",
+            "min_length": "El código debe contener seis números.",
+            "max_length": "El código debe contener seis números.",
+        },
+    )
+
+class RecuperarContrasenaForm(forms.Form):
+    """Valida el formato del RUT utilizado para solicitar recuperación."""
+
+    rut = forms.CharField(
+        label="RUT",
+        max_length=12,
+        error_messages={
+            "required": "Ingresa tu RUT.",
+            "max_length": "Ingresa un RUT válido.",
+        },
+    )
+
+    def clean_rut(self):
+        rut = self.cleaned_data["rut"]
+
+        if not rut.isascii():
+            raise forms.ValidationError("Ingresa un RUT válido.")
+
+        return normalizar_rut(rut)
+
+
+class NuevaContrasenaForm(forms.Form):
+    """Valida el formato del código y la confirmación de contraseña."""
+
+    codigo = forms.RegexField(
+        regex=r"\A[0-9]{6}\Z",
+        min_length=6,
+        max_length=6,
+        strip=False,
+        error_messages={
+            "required": "Ingresa el código recibido.",
+            "invalid": "El código debe contener exactamente seis números.",
+            "min_length": "El código debe contener seis números.",
+            "max_length": "El código debe contener seis números.",
+        },
+    )
+
+    contrasena = forms.CharField(
+        label="Nueva contraseña",
+        strip=False,
+        widget=forms.PasswordInput,
+        error_messages={
+            "required": "Ingresa tu nueva contraseña.",
+        },
+    )
+
+    contrasena_confirmacion = forms.CharField(
+        label="Repetir nueva contraseña",
+        strip=False,
+        widget=forms.PasswordInput,
+        error_messages={
+            "required": "Repite tu nueva contraseña.",
+        },
+    )
+
+    def clean(self):
+        datos = super().clean()
+
+        contrasena = datos.get("contrasena")
+        confirmacion = datos.get("contrasena_confirmacion")
+
+        if contrasena and confirmacion and contrasena != confirmacion:
+            self.add_error(
+                "contrasena_confirmacion",
+                "Las contraseñas no coinciden.",
+            )
+
+        return datos

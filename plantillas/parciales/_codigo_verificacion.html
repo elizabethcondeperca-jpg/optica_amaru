@@ -16,7 +16,11 @@
   </div>
 </fieldset>
 
-{# Tiempo restante del código: vence en 5 minutos (RF31) #}
-<p class="codigo__tiempo" data-cuenta-regresiva="300" aria-live="polite">
-  El código vence en <strong data-tiempo>05:00</strong>
-</p>
+{# Tiempo restante calculado por el backend. #}
+{% if not ocultar_tiempo %}
+  <p class="codigo__tiempo"
+     data-cuenta-regresiva="{{ segundos_restantes|default_if_none:'300' }}"
+     aria-live="polite">
+    El código vence en <strong data-tiempo>--:--</strong>
+  </p>
+{% endif %}
