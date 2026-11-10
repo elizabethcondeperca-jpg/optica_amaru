@@ -11,10 +11,13 @@ PENDIENTE (backend · Jorge y Guido): guardar el pedido, la receta, el
 beneficiario y la firma; asignar el número del pedido.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
@@ -156,7 +159,9 @@ def solicitar_para_quien(request):
 
     return render(request, "pedidos/solicitar_para_quien.html", {
         "titular": {"nombre": usuario.get_full_name(), "rut": usuario.username},
-        "receta": None,                   # PENDIENTE (backend · Guido): última receta del cliente
+        # TEMPORAL: la receta subida en "Mi receta" (sesión).
+        # PENDIENTE (backend · Guido): última receta del cliente.
+        "receta": request.session.get("receta"),
         "parentescos": opciones.PARENTESCOS,
         "seleccion": leer_solicitud(request),
     })
@@ -231,15 +236,40 @@ def firmar_presupuesto(request):
             messages.error(request, "Marca la casilla para aceptar el presupuesto.")
             return redirect("pedidos:firmar")
 
-        # TEMPORAL (frontend): no se guarda el pedido ni la firma.
+        # TEMPORAL (frontend): el pedido se guarda en la sesión para poder
+        # verlo en "Mis pedidos". No se guarda la firma.
         # PENDIENTE (backend · Jorge): crear el pedido "recibido" o "por
-        # autorizar" (con convenio) y registrar método, fecha, hora y usuario.
-        request.session["pedido_enviado"] = {
-            "numero": None,
+        # autorizar" (con convenio), asignar su número y registrar método,
+        # fecha, hora y usuario de la firma.
+        solicitud = leer_solicitud(request)
+        cuotas = int(solicitud.get("cuotas", 1)) if pedido["con_convenio"] else 0
+        pedidos = request.session.get("pedidos", [])
+        nuevo = {
+            "numero": f"OA-{len(pedidos) + 1:04d}",
+            "fecha": timezone.localtime().strftime("%d/%m/%Y"),
+            "estado": "por_autorizar" if pedido["con_convenio"] else "recibido",
+            "descripcion": pedido["lineas"][0][0].replace("Armazón ", "") + " · " + pedido["lineas"][1][0],
             "con_convenio": pedido["con_convenio"],
             "empresa": pedido["empresa"],
             "plazo": pedido["plazo"],
+            "lineas": pedido["lineas"],
+            "total_clp": pedido["total_clp"],
+            "porcentaje": pedido["porcentaje"],
+            "cubre_clp": pedido["cubre_clp"],
+            "paga_clp": pedido["paga_clp"],
+            "cuotas": cuotas,
+            "valor_cuota_clp": opciones.pesos(-(-pedido["paga"] // cuotas)) if cuotas else "",
+            "mes_inicio": solicitud.get("mes_inicio", ""),
+            "beneficiario": pedido["beneficiario"],
+            "metodo_firma": "Firma dibujada" if request.POST.get("metodo") == "dibujo" else "Código por correo",
+            "historial": [
+                {"estado": "recibido", "fecha": timezone.localtime().strftime("%d/%m · %H:%M")},
+                {"estado": "firmado", "fecha": timezone.localtime().strftime("%d/%m · %H:%M")},
+            ],
         }
+        pedidos.insert(0, nuevo)
+        request.session["pedidos"] = pedidos
+        request.session["pedido_enviado"] = nuevo
         request.session.pop("solicitud", None)
         return redirect("pedidos:enviado")
 
@@ -258,4 +288,133 @@ def pedido_enviado(request):
     pedido = request.session.get("pedido_enviado")
     if not pedido:
         return redirect("usuarios:inicio_cliente")
-    return render(request, "pedidos/pedido_enviado.html", {"pedido": pedido})
+    return render(request, "pedidos/pedido_enviado.html", {
+        "pedido": pedido,
+        "url_estado": reverse("pedidos:detalle", args=[pedido["numero"]]) if pedido.get("numero") else "",
+    })
+
+
+# =============================================================================
+# MIS PEDIDOS Y ESTADO DEL PEDIDO (HU13, HU11, HU14)
+# =============================================================================
+# Etapas del pedido en orden. "autorizado" solo existe con convenio.
+ETAPAS = [
+    ("recibido", "Pedido recibido"),
+    ("firmado", "Presupuesto aceptado"),
+    ("autorizado", "Autorizado por tu empresa"),
+    ("en_laboratorio", "En laboratorio"),
+    ("listo", "Listo para retiro"),
+    ("retirado", "Retirado"),
+]
+
+# Etapa a la que llega cada estado del pedido (RF11)
+ETAPA_DEL_ESTADO = {
+    "recibido": "firmado",
+    "por_autorizar": "firmado",
+    "en_laboratorio": "en_laboratorio",
+    "listo": "listo",
+    "retirado": "retirado",
+}
+
+ESTADOS = {
+    "recibido": "Recibido",
+    "por_autorizar": "Por autorizar",
+    "en_laboratorio": "En laboratorio",
+    "listo": "Listo para retiro",
+    "retirado": "Retirado",
+    "rechazado": "Rechazado",
+    "cancelado": "Cancelado",
+}
+
+
+def mis_pedidos_guardados(request):
+    """TEMPORAL: los pedidos de esta sesión. PENDIENTE (backend · Jorge): Pedido."""
+    pedidos = request.session.get("pedidos", [])
+    for pedido in pedidos:
+        pedido["estado_texto"] = ESTADOS.get(pedido["estado"], pedido["estado"])
+    return pedidos
+
+
+def buscar_pedido(request, numero):
+    pedido = next((p for p in mis_pedidos_guardados(request) if p["numero"] == numero), None)
+    if pedido is None:
+        raise Http404("No encontramos ese pedido.")
+    return pedido
+
+
+def linea_de_tiempo(pedido):
+    """Etapas del pedido marcadas como hecha, actual o pendiente.
+
+    - Las etapas hasta la que alcanzó el estado quedan "hecha".
+    - En laboratorio y listo: esa etapa es la "actual" (está pasando ahora).
+    - Recibido y por autorizar: la "actual" es la etapa que sigue.
+    """
+    etapas = [e for e in ETAPAS if pedido["con_convenio"] or e[0] != "autorizado"]
+    claves = [clave for clave, _ in etapas]
+    fechas = {h["estado"]: h["fecha"] for h in pedido.get("historial", [])}
+
+    alcanzada = claves.index(ETAPA_DEL_ESTADO.get(pedido["estado"], "firmado"))
+    if pedido["estado"] in ("en_laboratorio", "listo"):
+        actual = alcanzada
+        alcanzada -= 1
+    elif pedido["estado"] in ("recibido", "por_autorizar"):
+        actual = alcanzada + 1
+    else:                                   # retirado, rechazado o cancelado
+        actual = None
+
+    resultado = []
+    for indice, (clave, texto) in enumerate(etapas):
+        if indice <= alcanzada:
+            estado = "hecha"
+        elif indice == actual:
+            estado = "actual"
+        else:
+            estado = "pendiente"
+        resultado.append({"clave": clave, "texto": texto, "estado": estado, "fecha": fechas.get(clave, "")})
+    return resultado
+
+
+@solo_clientes
+def mis_pedidos(request):
+    return render(request, "pedidos/mis_pedidos.html", {"pedidos": mis_pedidos_guardados(request)})
+
+
+@solo_clientes
+def detalle_pedido(request, numero):
+    pedido = buscar_pedido(request, numero)
+
+    # TEMPORAL (frontend, solo en desarrollo): ?estado=rechazado (u otro)
+    # permite ver cómo se ve cada estado mientras el personal no puede
+    # cambiarlo. Se borra cuando exista el backend de pedidos.
+    if settings.DEBUG and request.GET.get("estado") in ESTADOS:
+        pedido = dict(pedido, estado=request.GET["estado"], estado_texto=ESTADOS[request.GET["estado"]])
+
+    return render(request, "pedidos/detalle_pedido.html", {
+        "pedido": pedido,
+        "etapas": linea_de_tiempo(pedido),
+        "volver_url": reverse("pedidos:mis_pedidos"),
+    })
+
+
+@solo_clientes
+def decidir_rechazado(request, numero):
+    """Si la empresa rechaza, el cliente paga el 100 % o cancela (HU11, RF11)."""
+    if request.method != "POST":
+        return redirect("pedidos:detalle", numero=numero)
+    pedidos = request.session.get("pedidos", [])
+    pedido = next((p for p in pedidos if p["numero"] == numero), None)
+    if pedido is None:
+        raise Http404("No encontramos ese pedido.")
+
+    # TEMPORAL (frontend): cambia el estado en la sesión.
+    # PENDIENTE (backend · Jorge): registrar la decisión con fecha, hora y usuario.
+    ahora = timezone.localtime().strftime("%d/%m · %H:%M")
+    if request.POST.get("decision") == "pagar_total":
+        pedido.update(estado="en_laboratorio", con_convenio=False, cubre_clp="$0", paga_clp=pedido["total_clp"], cuotas=0)
+        pedido["historial"].append({"estado": "en_laboratorio", "fecha": ahora})
+        messages.success(request, "Listo: pagarás el valor completo y seguimos con tu pedido.")
+    elif request.POST.get("decision") == "cancelar":
+        pedido["estado"] = "cancelado"
+        messages.info(request, "Cancelamos tu pedido.")
+    request.session["pedidos"] = pedidos
+    return redirect("pedidos:detalle", numero=numero)
