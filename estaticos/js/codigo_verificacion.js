@@ -92,59 +92,99 @@
   actualizar();
 })();
 
-/* ---------- Cuenta regresiva del código (5 minutos) ---------- */
+/* ---------- Cuenta regresiva: tiempo recibido del backend ---------- */
 (function iniciarCuentaRegresiva() {
   const aviso = document.querySelector("[data-cuenta-regresiva]");
   if (!aviso) return;
 
   const bloque = document.querySelector("[data-codigo]");
   const tiempo = aviso.querySelector("[data-tiempo]");
-  let segundos = parseInt(aviso.dataset.cuentaRegresiva, 10);
+  const boton = document.querySelector("[data-boton-codigo]");
 
-  function mostrar() {
+  const recibido = Number.parseInt(aviso.dataset.cuentaRegresiva, 10);
+  const segundosIniciales = Number.isFinite(recibido)
+    ? Math.max(0, recibido)
+    : 0;
+
+  // Calcula una hora de término para que el contador no se atrase
+  // si el navegador pausa los intervalos en una pestaña inactiva.
+  const terminaEn = Date.now() + segundosIniciales * 1000;
+
+  function actualizarTiempo() {
+    const segundos = Math.max(
+      0,
+      Math.ceil((terminaEn - Date.now()) / 1000)
+    );
+
+    if (segundos === 0) {
+      aviso.classList.add("codigo__tiempo--vencido");
+      aviso.textContent =
+        "No hay un código disponible para verificar. Solicita uno nuevo.";
+
+      if (bloque) bloque.dataset.vencido = "1";
+      if (boton) boton.disabled = true;
+
+      return false;
+    }
+
     const minutos = String(Math.floor(segundos / 60)).padStart(2, "0");
     const resto = String(segundos % 60).padStart(2, "0");
-    tiempo.textContent = minutos + ":" + resto;
+
+    if (tiempo) tiempo.textContent = minutos + ":" + resto;
+
+    return true;
   }
 
-  const temporizador = setInterval(function () {
-    segundos -= 1;
-    if (segundos <= 0) {
-      clearInterval(temporizador);
-      aviso.classList.add("codigo__tiempo--vencido");
-      aviso.textContent = "El código venció. Pide uno nuevo.";
-      if (bloque) {
-        bloque.dataset.vencido = "1";
-        const boton = document.querySelector("[data-boton-codigo]");
-        if (boton) boton.disabled = true;
-      }
-      return;
-    }
-    mostrar();
-  }, 1000);
+  // Actualiza inmediatamente, incluso cuando el tiempo inicial es cero.
+  if (!actualizarTiempo()) return;
 
-  mostrar();
+  const temporizador = setInterval(function () {
+    if (!actualizarTiempo()) {
+      clearInterval(temporizador);
+    }
+  }, 1000);
 })();
 
-/* ---------- Botón "Reenviar código": espera 60 segundos ---------- */
+
+/* ---------- Reenvío: espera recibida del backend ---------- */
 (function iniciarReenvio() {
   const boton = document.querySelector("[data-reenviar]");
   if (!boton) return;
 
   const textoOriginal = boton.textContent.trim();
-  let segundos = 60;
-  boton.disabled = true;
+
+  // Respaldo para otras pantallas que aún no envían este atributo.
+  const recibido = Number.parseInt(
+    boton.dataset.esperaReenvio ?? "60",
+    10
+  );
+
+  const segundosIniciales = Number.isFinite(recibido)
+    ? Math.max(0, recibido)
+    : 60;
+
+  const terminaEn = Date.now() + segundosIniciales * 1000;
+
+  function actualizarEspera() {
+    const segundos = Math.max(
+      0,
+      Math.ceil((terminaEn - Date.now()) / 1000)
+    );
+
+    boton.disabled = segundos > 0;
+
+    boton.textContent = segundos > 0
+      ? textoOriginal + " (" + segundos + " s)"
+      : textoOriginal;
+
+    return segundos > 0;
+  }
+
+  if (!actualizarEspera()) return;
 
   const temporizador = setInterval(function () {
-    segundos -= 1;
-    if (segundos <= 0) {
+    if (!actualizarEspera()) {
       clearInterval(temporizador);
-      boton.disabled = false;
-      boton.textContent = textoOriginal;
-      return;
     }
-    boton.textContent = textoOriginal + " (" + segundos + " s)";
   }, 1000);
-
-  boton.textContent = textoOriginal + " (" + segundos + " s)";
 })();

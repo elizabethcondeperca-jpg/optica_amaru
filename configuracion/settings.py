@@ -162,4 +162,29 @@ MEDIA_ROOT = BASE_DIR / "multimedia"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "23"
+VERSION_ESTATICOS = "26"
+
+# =============================================================================
+# ENVÍO DE CORREOS (códigos de verificación y de recuperación de contraseña)
+# La cuenta de Gmail y su contraseña de aplicación van en el .env:
+#   EMAIL_HOST_USER=correo@gmail.com
+#   EMAIL_HOST_PASSWORD=contraseña-de-aplicación (16 letras, sin espacios)
+# Si un computador no las tiene, los correos NO se envían: se muestran en la
+# terminal donde corre el servidor (ahí se puede leer el código).
+# =============================================================================
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+EMAIL_HOST = "smtp.gmail.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_USE_SSL = False
+EMAIL_TIMEOUT = 20
+
+# Remitente: la cuenta de Gmail, o una dirección de ejemplo si no hay cuenta
+DEFAULT_FROM_EMAIL = f"Óptica Amaru <{EMAIL_HOST_USER or 'no-responder@opticaamaru.cl'}>"

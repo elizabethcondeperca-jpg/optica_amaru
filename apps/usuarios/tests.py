@@ -10,7 +10,22 @@ from django.conf import settings
 from django.test import override_settings
 from django.utils import timezone
 
-from .models import Usuario
+from datetime import timedelta
+from smtplib import SMTPException
+from unittest.mock import patch
+
+from django.contrib.auth.hashers import check_password, make_password
+from django.core import mail
+
+from .models import CodigoVerificacion, Usuario
+from .servicios import (
+    ESPERA_REENVIO_SEGUNDOS,
+    MAX_ENVIOS_POR_HORA,
+    MAX_INTENTOS,
+    PROPOSITO_VERIFICAR,
+    comprobar_codigo_verificacion,
+    enviar_codigo_verificacion,
+)
 from .validadores import calcular_digito_verificador, formatear_rut, validar_rut
 
 
@@ -65,6 +80,7 @@ class PaginasPruebas(TestCase):
             rol="cliente",
             tipo_cliente="particular",
             is_active=True,
+            correo_verificado_en=timezone.now(),
             datos_personales_leidos_en=timezone.now(),
             datos_personales_version=settings.VERSION_AVISO_DATOS,
         )
@@ -94,9 +110,7 @@ class PaginasPruebas(TestCase):
             "ingresar",
             "ingresar_personal",
             "registro",
-            "verificar_correo",
             "recuperar_contrasena",
-            "nueva_contrasena",
         ]
 
         for nombre in nombres:
@@ -105,6 +119,28 @@ class PaginasPruebas(TestCase):
                     reverse("usuarios:" + nombre)
                 )
                 self.assertEqual(respuesta.status_code, 200)
+
+    def test_nueva_contrasena_sin_solicitud_redirige(self):
+        """No permite acceder al segundo paso sin iniciar la recuperación."""
+        respuesta = self.client.get(reverse("usuarios:nueva_contrasena"))
+        self.assertRedirects(
+            respuesta,
+            reverse("usuarios:recuperar_contrasena"),
+        )
+
+    def test_nueva_contrasena_con_solicitud_muestra_formulario(self):
+        """Muestra el segundo paso sin revelar si existe una cuenta apta."""
+        sesion = self.client.session
+        sesion["recuperacion_iniciada"] = True
+        sesion["usuario_por_recuperar_id"] = None
+        sesion.save()
+
+        respuesta = self.client.get(reverse("usuarios:nueva_contrasena"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(respuesta, "usuarios/nueva_contrasena.html")
+        self.assertContains(respuesta, 'name="codigo"')
+        self.assertContains(respuesta, 'name="contrasena"')
 
     def test_bienvenida_cada_vez(self):
         primera = self.client.get(reverse("usuarios:ingresar"))
@@ -373,6 +409,7 @@ class AvisoDatosPruebas(TestCase):
             rol="cliente",
             tipo_cliente="particular",
             is_active=True,
+            correo_verificado_en=timezone.now(),
         )
 
     def test_primer_ingreso_lleva_al_aviso(self):
@@ -516,3 +553,330 @@ class AvisoDatosPruebas(TestCase):
             ).status_code,
             403,
         )
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+)
+class VerificacionCorreoPruebas(TestCase):
+    """Pruebas de integración sin conectarse a Gmail ni enviar correos reales.
+
+    TestCase aísla los datos de cada prueba. Su transacción especial permite
+    utilizar el atomic(durable=True) del servicio. Estas pruebas secuenciales
+    no sustituyen una prueba de concurrencia con MariaDB.
+    """
+
+    CLAVE = "ClaveSegura123"
+    CODIGO = "042817"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = Usuario.objects.create_user(
+            username="12.345.678-5",
+            email="verificacion@example.com",
+            password=cls.CLAVE,
+            first_name="Ana",
+            last_name="Rojas",
+            rol="cliente",
+            tipo_cliente="particular",
+            is_active=True,
+        )
+
+    def crear_codigo(self, **cambios):
+        """Prepara un código sin depender del envío ni del azar."""
+        datos = {
+            "usuario": self.usuario,
+            "proposito": PROPOSITO_VERIFICAR,
+            "correo_destino": self.usuario.email,
+            "codigo_hash": make_password(self.CODIGO),
+            "expira_en": timezone.now() + timedelta(minutes=5),
+        }
+        datos.update(cambios)
+        return CodigoVerificacion.objects.create(**datos)
+
+    def preparar_sesion_pendiente(self):
+        sesion = self.client.session
+        sesion["usuario_por_verificar_id"] = self.usuario.pk
+        sesion.save()
+
+    def test_verificacion_sin_cuenta_pendiente_redirige(self):
+        respuesta = self.client.get(reverse("usuarios:verificar_correo"))
+        self.assertRedirects(respuesta, reverse("usuarios:ingresar"))
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
+    def test_login_pendiente_no_abre_sesion_normal(self):
+        respuesta = self.client.post(
+            reverse("usuarios:ingresar"),
+            {
+                "username": self.usuario.username,
+                "password": self.CLAVE,
+                "tipo_cliente": "particular",
+            },
+        )
+        self.assertRedirects(respuesta, reverse("usuarios:verificar_correo"))
+        self.assertNotIn(SESSION_KEY, self.client.session)
+        self.assertEqual(
+            self.client.session["usuario_por_verificar_id"], self.usuario.pk
+        )
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_sesion_antigua_no_salta_verificacion(self):
+        # force_login simula una sesión abierta antes de agregar este requisito.
+        self.client.force_login(self.usuario)
+        for nombre in ("inicio_cliente", "datos_personales"):
+            with self.subTest(pagina=nombre):
+                respuesta = self.client.get(reverse("usuarios:" + nombre))
+                self.assertRedirects(
+                    respuesta, reverse("usuarios:verificar_correo")
+                )
+
+    def test_registro_envia_codigo_y_deja_cuenta_pendiente(self):
+        with patch("apps.usuarios.servicios.secrets.randbelow", return_value=42817):
+            respuesta = self.client.post(
+                reverse("usuarios:registro"),
+                {
+                    "first_name": "Carlos",
+                    "last_name": "Soto",
+                    "username": "33.333.333-3",
+                    "email": "registro@example.com",
+                    "telefono": "+56912345678",
+                    "domicilio": "Calle de prueba 123",
+                    "tipo_cliente": "particular",
+                    "codigo_convenio": "",
+                    "password1": "RegistroSeguro2026!",
+                    "password2": "RegistroSeguro2026!",
+                },
+            )
+        self.assertRedirects(respuesta, reverse("usuarios:verificar_correo"))
+        usuario = Usuario.objects.get(email="registro@example.com")
+        self.assertIsNone(usuario.correo_verificado_en)
+        self.assertTrue(usuario.check_password("RegistroSeguro2026!"))
+        self.assertNotIn(SESSION_KEY, self.client.session)
+        self.assertEqual(
+            self.client.session["usuario_por_verificar_id"], usuario.pk
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [usuario.email])
+        self.assertIn(self.CODIGO, mail.outbox[0].body)
+        registro = CodigoVerificacion.objects.get(usuario=usuario)
+        self.assertNotEqual(registro.codigo_hash, self.CODIGO)
+        self.assertTrue(check_password(self.CODIGO, registro.codigo_hash))
+
+    def test_codigo_correcto_verifica_sin_iniciar_sesion(self):
+        registro = self.crear_codigo()
+        self.preparar_sesion_pendiente()
+        respuesta = self.client.post(
+            reverse("usuarios:verificar_correo"),
+            {"accion": "verificar", "codigo": self.CODIGO},
+        )
+        self.assertRedirects(respuesta, reverse("usuarios:ingresar"))
+        self.usuario.refresh_from_db()
+        registro.refresh_from_db()
+        self.assertIsNotNone(self.usuario.correo_verificado_en)
+        self.assertIsNotNone(registro.usado_en)
+        self.assertEqual(registro.intentos_fallidos, 0)
+        self.assertNotIn(SESSION_KEY, self.client.session)
+        self.assertNotIn("usuario_por_verificar_id", self.client.session)
+
+        # El siguiente ingreso ya puede continuar al aviso de datos.
+        respuesta = self.client.post(
+            reverse("usuarios:ingresar"),
+            {
+                "username": self.usuario.username,
+                "password": self.CLAVE,
+                "tipo_cliente": "particular",
+            },
+        )
+        self.assertRedirects(respuesta, reverse("usuarios:datos_personales"))
+        self.assertEqual(self.client.session[SESSION_KEY], str(self.usuario.pk))
+
+    def test_codigo_usado_no_puede_reutilizarse(self):
+        registro = self.crear_codigo(usado_en=timezone.now())
+        # El usuario permanece pendiente para probar la condición del código,
+        # sin que el rechazo dependa de que ya tenga el correo verificado.
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, self.CODIGO)
+        self.assertFalse(correcto)
+        self.usuario.refresh_from_db()
+        self.assertIsNone(self.usuario.correo_verificado_en)
+        registro.refresh_from_db()
+        self.assertEqual(registro.intentos_fallidos, 0)
+
+    def test_codigo_vencido_no_verifica(self):
+        registro = self.crear_codigo(
+            expira_en=timezone.now() - timedelta(seconds=1)
+        )
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, self.CODIGO)
+        self.assertFalse(correcto)
+        self.usuario.refresh_from_db()
+        registro.refresh_from_db()
+        self.assertIsNone(self.usuario.correo_verificado_en)
+        self.assertIsNone(registro.usado_en)
+
+    def test_tres_fallos_invalidan_incluso_el_codigo_correcto(self):
+        registro = self.crear_codigo()
+        for intento in range(1, MAX_INTENTOS + 1):
+            correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, "999999")
+            self.assertFalse(correcto)
+            registro.refresh_from_db()
+            self.assertEqual(registro.intentos_fallidos, intento)
+        self.assertIsNotNone(registro.invalidado_en)
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, self.CODIGO)
+        self.assertFalse(correcto)
+        self.usuario.refresh_from_db()
+        self.assertIsNone(self.usuario.correo_verificado_en)
+
+    def test_formato_invalido_muestra_error(self):
+        self.crear_codigo()
+        self.preparar_sesion_pendiente()
+        for codigo in ("", "123", "1234567", "12AB56", "１２３４５６"):
+            with self.subTest(codigo=codigo):
+                respuesta = self.client.post(
+                    reverse("usuarios:verificar_correo"),
+                    {"accion": "verificar", "codigo": codigo},
+                )
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertIn("codigo", respuesta.context["formulario"].errors)
+        self.usuario.refresh_from_db()
+        self.assertIsNone(self.usuario.correo_verificado_en)
+
+    def test_post_directo_no_salta_espera_reenvio(self):
+        registro = self.crear_codigo()
+        self.preparar_sesion_pendiente()
+        respuesta = self.client.post(
+            reverse("usuarios:verificar_correo"), {"accion": "reenviar"}
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["aviso"])
+        self.assertEqual(CodigoVerificacion.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 0)
+        registro.refresh_from_db()
+        self.assertIsNone(registro.invalidado_en)
+
+    def test_reenvio_invalida_anterior_y_acepta_solo_nuevo(self):
+        anterior = self.crear_codigo()
+        CodigoVerificacion.objects.filter(pk=anterior.pk).update(
+            creado_en=timezone.now() - timedelta(
+                seconds=ESPERA_REENVIO_SEGUNDOS + 1
+            )
+        )
+        self.preparar_sesion_pendiente()
+        with patch("apps.usuarios.servicios.secrets.randbelow", return_value=654321):
+            respuesta = self.client.post(
+                reverse("usuarios:verificar_correo"), {"accion": "reenviar"}
+            )
+        self.assertRedirects(respuesta, reverse("usuarios:verificar_correo"))
+        anterior.refresh_from_db()
+        self.assertIsNotNone(anterior.invalidado_en)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("654321", mail.outbox[0].body)
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, self.CODIGO)
+        self.assertFalse(correcto)
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, "654321")
+        self.assertTrue(correcto)
+
+    def test_limite_horario_bloquea_solicitud_adicional(self):
+        ahora = timezone.now()
+        for numero in range(MAX_ENVIOS_POR_HORA):
+            registro = self.crear_codigo(invalidado_en=ahora)
+            CodigoVerificacion.objects.filter(pk=registro.pk).update(
+                creado_en=ahora - timedelta(minutes=numero + 2)
+            )
+        enviado, _ = enviar_codigo_verificacion(self.usuario.pk)
+        self.assertFalse(enviado)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(CodigoVerificacion.objects.count(), MAX_ENVIOS_POR_HORA)
+
+    def test_fallo_smtp_invalida_codigo_y_conserva_cuenta(self):
+        with patch(
+            "apps.usuarios.servicios.send_mail",
+            side_effect=SMTPException("Fallo simulado"),
+        ):
+            enviado, _ = enviar_codigo_verificacion(self.usuario.pk)
+        self.assertFalse(enviado)
+        registro = CodigoVerificacion.objects.get(usuario=self.usuario)
+        self.assertIsNotNone(registro.invalidado_en)
+        self.usuario.refresh_from_db()
+        self.assertIsNone(self.usuario.correo_verificado_en)
+        self.assertTrue(self.usuario.is_active)
+        # Un fallo de envío también cuenta para limitar los reintentos.
+        enviado, _ = enviar_codigo_verificacion(self.usuario.pk)
+        self.assertFalse(enviado)
+        self.assertEqual(CodigoVerificacion.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_cuenta_inactiva_no_se_verifica_ni_reactiva(self):
+        registro = self.crear_codigo()
+        self.usuario.is_active = False
+        self.usuario.save(update_fields=["is_active"])
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, self.CODIGO)
+        enviado, _ = enviar_codigo_verificacion(self.usuario.pk)
+        self.assertFalse(correcto)
+        self.assertFalse(enviado)
+        self.usuario.refresh_from_db()
+        registro.refresh_from_db()
+        self.assertFalse(self.usuario.is_active)
+        self.assertIsNone(self.usuario.correo_verificado_en)
+        self.assertIsNone(registro.usado_en)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_codigo_para_correo_anterior_no_verifica_el_nuevo(self):
+        registro = self.crear_codigo()
+        self.usuario.email = "nuevo@example.com"
+        self.usuario.save(update_fields=["email"])
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, self.CODIGO)
+        self.assertFalse(correcto)
+        registro.refresh_from_db()
+        self.usuario.refresh_from_db()
+        self.assertIsNotNone(registro.invalidado_en)
+        self.assertIsNone(self.usuario.correo_verificado_en)
+
+    def test_codigo_de_recuperacion_no_verifica_correo(self):
+        registro = self.crear_codigo(proposito="recuperar_contrasena")
+        correcto, _ = comprobar_codigo_verificacion(self.usuario.pk, self.CODIGO)
+        self.assertFalse(correcto)
+        self.usuario.refresh_from_db()
+        registro.refresh_from_db()
+        self.assertIsNone(self.usuario.correo_verificado_en)
+        self.assertIsNone(registro.usado_en)
+
+    def test_id_en_post_no_cambia_la_cuenta_de_la_sesion(self):
+        otro = Usuario.objects.create_user(
+            username="44.444.444-4",
+            email="otra-cuenta@example.com",
+            password=self.CLAVE,
+            rol="cliente",
+            tipo_cliente="particular",
+        )
+        self.crear_codigo(usuario=otro, correo_destino=otro.email)
+        self.preparar_sesion_pendiente()
+        respuesta = self.client.post(
+            reverse("usuarios:verificar_correo"),
+            {
+                "accion": "verificar",
+                "codigo": self.CODIGO,
+                "usuario_id": otro.pk,
+            },
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["formulario"].errors)
+        self.usuario.refresh_from_db()
+        otro.refresh_from_db()
+        self.assertIsNone(self.usuario.correo_verificado_en)
+        self.assertIsNone(otro.correo_verificado_en)
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
+    def test_recargar_no_reinicia_tiempos(self):
+        ahora = timezone.now()
+        registro = self.crear_codigo(expira_en=ahora + timedelta(seconds=120))
+        CodigoVerificacion.objects.filter(pk=registro.pk).update(
+            creado_en=ahora - timedelta(seconds=30)
+        )
+        self.preparar_sesion_pendiente()
+        for _ in range(2):
+            respuesta = self.client.get(reverse("usuarios:verificar_correo"))
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertGreater(respuesta.context["segundos_restantes"], 0)
+            self.assertLessEqual(respuesta.context["segundos_restantes"], 120)
+            self.assertGreaterEqual(respuesta.context["segundos_reenvio"], 0)
+            self.assertLessEqual(respuesta.context["segundos_reenvio"], 30)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(CodigoVerificacion.objects.count(), 1)
