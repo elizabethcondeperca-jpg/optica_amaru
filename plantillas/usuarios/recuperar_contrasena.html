@@ -36,10 +36,25 @@
 
     <form method="post" class="cuenta__formulario formulario" novalidate>
       {% csrf_token %}
+      {% if formulario.errors %}
+        <div class="formulario__errores" role="alert">
+          {% for error in formulario.non_field_errors %}
+            <p>{{ error }}</p>
+          {% endfor %}
+
+          {% for campo in formulario %}
+            {% for error in campo.errors %}
+              <p>{{ campo.label }}: {{ error }}</p>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      {% endif %}
       <div class="formulario__campo">
         <label for="campo-rut" class="formulario__etiqueta">RUT</label>
-        <input id="campo-rut" type="text" name="rut" class="formulario__control"
-               autocomplete="username" placeholder="15.234.678-9" maxlength="12" required autofocus>
+        <input id="campo-rut" type="text" name="rut" class="formulario__control" 
+        value="{{ formulario.rut.value|default_if_none:'' }}" autocomplete="username" 
+        placeholder="15.234.678-9" maxlength="12" required autofocus
+       >
       </div>
       <button type="submit" class="boton boton--principal">Enviar código</button>
     </form>

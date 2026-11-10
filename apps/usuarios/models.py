@@ -49,6 +49,7 @@ class Usuario(AbstractUser):
     convenio = models.ForeignKey("convenios.Convenio", on_delete=models.PROTECT, null=True, blank=True, related_name="clientes")
     datos_personales_leidos_en = models.DateTimeField("fecha de toma de conocimiento",null=True,blank=True,editable=False)
     datos_personales_version = models.CharField("versión del aviso leído",max_length=30,blank=True,default="",editable=False)
+    correo_verificado_en = models.DateTimeField("fecha de verificación del correo",null=True,blank=True,editable=False,)
 
     def necesita_aviso_datos(self):
         """Indica si el cliente debe confirmar el aviso vigente."""
@@ -67,4 +68,28 @@ class Usuario(AbstractUser):
 
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.get_rol_display()})"
+
+class CodigoVerificacion(models.Model):
+    """Código temporal para verificar correo o recuperar contraseña."""
+
+    PROPOSITOS = [
+        ("verificar_correo", "Verificar correo"),
+        ("recuperar_contrasena", "Recuperar contraseña"),
+    ]
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="codigos_verificacion",)
+    proposito = models.CharField(max_length=30,choices=PROPOSITOS,)
+    correo_destino = models.EmailField()
+    codigo_hash = models.CharField(max_length=128,editable=False,)
+    creado_en = models.DateTimeField(auto_now_add=True,)
+    expira_en = models.DateTimeField()
+    intentos_fallidos = models.PositiveSmallIntegerField(default=0,)
+    usado_en = models.DateTimeField(null=True,blank=True,editable=False,)
+    invalidado_en = models.DateTimeField(null=True,blank=True,editable=False,)
+
+    def __str__(self):
+        return (
+            f"{self.get_proposito_display()} "
+            f"— usuario {self.usuario_id}"
+        )
         
