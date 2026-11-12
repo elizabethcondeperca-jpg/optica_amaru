@@ -21,7 +21,8 @@
 {#                                                                         #}
 {# Lo que necesita esta plantilla:                                         #}
 {#   convenios: todos los convenios. Cada uno trae:                        #}
-{#     pk, empresa, codigo, vigente_hasta, esta_vigente y num_clientes     #}
+{#     pk, empresa, codigo, vigente_hasta, esta_vigente, num_clientes,     #}
+{#     porcentaje_cobertura y cuotas_maximo                                #}
 {#     (num_clientes: annotate(num_clientes=Count("clientes"))).           #}
 {#   estado: "vigente", "vencido" o "" (lo elegido en el filtro).          #}
 {#   q: texto buscado en empresa o código.                                 #}
@@ -91,6 +92,9 @@
               {% if convenio.esta_vigente %}Vigente hasta{% else %}Venció el{% endif %}
               {{ convenio.vigente_hasta|date:"d-m-Y" }}
               · {{ convenio.num_clientes }} cliente{{ convenio.num_clientes|pluralize }}
+            </p>
+            <p class="fila-admin__detalle">
+              Cubre {{ convenio.porcentaje_cobertura }} % · hasta {{ convenio.cuotas_maximo }} cuota{{ convenio.cuotas_maximo|pluralize }}
             </p>
             <div class="fila-admin__etiquetas">
               {% if convenio.esta_vigente %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static panel_temporal %}
 
 {% block titulo %}Panel de gerencia · Óptica Amaru{% endblock %}
 
@@ -15,6 +15,7 @@
 {% endblock %}
 
 {% block contenido %}
+{% pendientes_personal as pendientes %}
 <section class="panel-inicio" aria-labelledby="saludo-panel">
 
   {# ===================================================================== #}
@@ -39,7 +40,7 @@
     <div class="tarjeta-rol__texto">
       <span class="tarjeta-rol__etiqueta">Gerencia</span>
       <p class="tarjeta-rol__titulo">Panel de administración</p>
-      <p class="tarjeta-rol__detalle">Administra las cuentas del personal y el catálogo de la óptica.</p>
+      <p class="tarjeta-rol__detalle">Administra el personal y el catálogo, y revisa los lotes de los convenios.</p>
     </div>
 
     <div class="tarjeta-rol__acciones">
@@ -48,6 +49,9 @@
       </a>
       <a href="{% url 'catalogo:nuevo' %}" class="accion-rapida">
         {% include "iconos/mas.svg" %} Nuevo armazón
+      </a>
+      <a href="{% url 'pedidos:personal_lista' %}" class="accion-rapida accion-rapida--borde">
+        {% include "iconos/paquete.svg" %} Ver pedidos
       </a>
       <a href="{% url 'catalogo:listado' %}" class="accion-rapida accion-rapida--borde">
         {% include "iconos/ojo.svg" %} Ver catálogo
@@ -81,6 +85,7 @@
   {# ===================================================================== #}
   {# Módulos de la gerencia                                                 #}
   {# Los "Próximamente" no son enlaces hasta que exista su vista.           #}
+{# Contadores: etiqueta pendientes_personal (TEMPORAL).                    #}
   {# ===================================================================== #}
   <h2 class="panel-inicio__subtitulo">Administración</h2>
   <nav class="modulos" aria-label="Módulos de la gerencia">
@@ -112,12 +117,13 @@
       <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
-    <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU28 · Ciclo 2 #}
+    <a href="{% url 'lotes:lista' %}" class="modulo">                       {# HU28 · Ciclo 2 #}
       <span class="modulo__icono">{% include "iconos/paquete.svg" %}</span>
+      {% if pendientes.lotes_por_revisar %}<span class="modulo__contador">{{ pendientes.lotes_por_revisar }} por revisar</span>{% endif %}
       <span class="modulo__titulo">Lotes por revisar</span>
       <span class="modulo__detalle">Revisa y envía a cada empresa los pedidos con convenio.</span>
-      <span class="etiqueta-proximamente">Próximamente</span>
-    </div>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
 
     <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU29 · Ciclo 3 #}
       <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>

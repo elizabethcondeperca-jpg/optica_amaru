@@ -1,4 +1,4 @@
-"""Rutas de la receta del cliente (HU05, HU06)."""
+"""Rutas de las recetas: la del cliente (HU05) y la revisión de la óptica (HU06)."""
 
 from django.urls import path
 
@@ -8,4 +8,8 @@ app_name = "recetas"
 
 urlpatterns = [
     path("", views.mi_receta, name="mi_receta"),
+
+    # Panel del personal
+    path("por-revisar/", views.por_revisar, name="por_revisar"),
+    path("por-revisar/<str:rut>/", views.marcar_receta, name="marcar"),
 ]

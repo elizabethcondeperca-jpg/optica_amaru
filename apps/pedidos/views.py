@@ -5,13 +5,13 @@ HU14 y HU15 (cobertura, cuotas y montos) y HU24 (firmar el presupuesto).
 
 TEMPORAL (frontend): mientras no existan los modelos Pedido, Receta y
 Beneficiario, lo que elige el cliente se guarda en la sesión
-(request.session["solicitud"]) para pasarlo de un paso a otro. Al firmar
-NO se crea el pedido: solo se muestra la confirmación.
+(request.session["solicitud"]) para pasarlo de un paso a otro. Al firmar,
+el pedido se guarda en el archivo de datos temporales (temporal.py) para
+que el personal lo vea en su panel.
 PENDIENTE (backend · Jorge y Guido): guardar el pedido, la receta, el
 beneficiario y la firma; asignar el número del pedido.
 """
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -24,7 +24,7 @@ from django.views.decorators.cache import never_cache
 from apps.catalogo.models import Armazon
 from apps.usuarios.views import enmascarar_correo
 
-from . import opciones
+from . import opciones, temporal
 
 
 # =============================================================================
@@ -99,7 +99,9 @@ def armar_resumen(request):
     total = sum(monto for _, monto in lineas)
     usuario = request.user
     con_convenio = usuario.tipo_cliente == "convenio" and usuario.convenio is not None
-    porcentaje = opciones.PORCENTAJE_COBERTURA if con_convenio else 0
+    # Cobertura y cuotas del convenio de la empresa (los define la gerente)
+    porcentaje = usuario.convenio.porcentaje_cobertura if con_convenio else 0
+    cuotas_maximo = usuario.convenio.cuotas_maximo if con_convenio else 1
     cubre = total * porcentaje // 100
     paga = total - cubre
 
@@ -110,12 +112,13 @@ def armar_resumen(request):
         "lineas": [(texto, opciones.pesos(monto)) for texto, monto in lineas],
         "total_clp": opciones.pesos(total),
         "porcentaje": porcentaje,
+        "cubre": cubre,
         "cubre_clp": opciones.pesos(cubre),
         "paga": paga,
         "paga_clp": opciones.pesos(paga),
-        "cuotas_maximo": opciones.CUOTAS_MAXIMO,
-        "cuotas_opciones": list(range(1, opciones.CUOTAS_MAXIMO + 1)),
-        "cuotas": int(solicitud.get("cuotas", 3)),
+        "cuotas_maximo": cuotas_maximo,
+        "cuotas_opciones": list(range(1, cuotas_maximo + 1)),
+        "cuotas": min(int(solicitud.get("cuotas", 3)), cuotas_maximo),
         "meses_inicio": opciones.meses_inicio(),
         "plazo": cristal["plazo"],
         "beneficiario": solicitud.get("beneficiario_texto", usuario.get_full_name()),
@@ -159,9 +162,9 @@ def solicitar_para_quien(request):
 
     return render(request, "pedidos/solicitar_para_quien.html", {
         "titular": {"nombre": usuario.get_full_name(), "rut": usuario.username},
-        # TEMPORAL: la receta subida en "Mi receta" (sesión).
+        # TEMPORAL: la receta subida en "Mi receta" (temporal.py).
         # PENDIENTE (backend · Guido): última receta del cliente.
-        "receta": request.session.get("receta"),
+        "receta": temporal.receta_del_cliente(usuario.username),
         "parentescos": opciones.PARENTESCOS,
         "seleccion": leer_solicitud(request),
     })
@@ -236,39 +239,50 @@ def firmar_presupuesto(request):
             messages.error(request, "Marca la casilla para aceptar el presupuesto.")
             return redirect("pedidos:firmar")
 
-        # TEMPORAL (frontend): el pedido se guarda en la sesión para poder
-        # verlo en "Mis pedidos". No se guarda la firma.
+        # TEMPORAL (frontend): el pedido se guarda en temporal.py para verlo
+        # en "Mis pedidos" y en el panel del trabajador. No se guarda la firma.
         # PENDIENTE (backend · Jorge): crear el pedido "recibido" o "por
         # autorizar" (con convenio), asignar su número y registrar método,
         # fecha, hora y usuario de la firma.
         solicitud = leer_solicitud(request)
-        cuotas = int(solicitud.get("cuotas", 1)) if pedido["con_convenio"] else 0
-        pedidos = request.session.get("pedidos", [])
-        nuevo = {
-            "numero": f"OA-{len(pedidos) + 1:04d}",
-            "fecha": timezone.localtime().strftime("%d/%m/%Y"),
+        usuario = request.user
+        # Sin monto por pagar (cobertura de 100 %) no hay cuotas
+        cuotas = min(int(solicitud.get("cuotas", 1)), pedido["cuotas_maximo"]) if pedido["con_convenio"] and pedido["paga"] else 0
+        metodo = "firma dibujada" if request.POST.get("metodo") == "dibujo" else "código por correo"
+        receta = temporal.receta_del_cliente(usuario.username)
+        nombre = usuario.get_full_name() or usuario.username
+        nuevo = temporal.agregar_pedido({
+            "fecha": temporal.hoy(),
+            "cliente": {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
+                        "domicilio": usuario.domicilio, "telefono": usuario.telefono},
+            "beneficiario": pedido["beneficiario"],
             "estado": "por_autorizar" if pedido["con_convenio"] else "recibido",
             "descripcion": pedido["lineas"][0][0].replace("Armazón ", "") + " · " + pedido["lineas"][1][0],
             "con_convenio": pedido["con_convenio"],
             "empresa": pedido["empresa"],
+            "sindicato": f"Sindicato de Trabajadores {pedido['empresa']}" if pedido["con_convenio"] else "",
             "plazo": pedido["plazo"],
             "lineas": pedido["lineas"],
             "total_clp": pedido["total_clp"],
             "porcentaje": pedido["porcentaje"],
+            "cubre": pedido["cubre"],
             "cubre_clp": pedido["cubre_clp"],
             "paga_clp": pedido["paga_clp"],
             "cuotas": cuotas,
             "valor_cuota_clp": opciones.pesos(-(-pedido["paga"] // cuotas)) if cuotas else "",
-            "mes_inicio": solicitud.get("mes_inicio", ""),
-            "beneficiario": pedido["beneficiario"],
-            "metodo_firma": "Firma dibujada" if request.POST.get("metodo") == "dibujo" else "Código por correo",
+            "mes_inicio": solicitud.get("mes_inicio", "") if cuotas else "",
+            "metodo_firma": metodo.capitalize(),
+            "receta": receta["archivo"] if receta and solicitud.get("receta") == "guardada" else "Subida al pedir",
             "historial": [
-                {"estado": "recibido", "fecha": timezone.localtime().strftime("%d/%m · %H:%M")},
-                {"estado": "firmado", "fecha": timezone.localtime().strftime("%d/%m · %H:%M")},
+                {"estado": "recibido", "texto": "Pedido recibido desde la app", "fecha": temporal.ahora(), "responsable": nombre},
+                {"estado": "firmado", "texto": f"Presupuesto aceptado con {metodo}", "fecha": temporal.ahora(), "responsable": nombre},
             ],
-        }
-        pedidos.insert(0, nuevo)
-        request.session["pedidos"] = pedidos
+            "orden": None,
+            "lote": "",
+            "respuesta_empresa": "",
+            "boleta": "",
+            "notas": "",
+        })
         request.session["pedido_enviado"] = nuevo
         request.session.pop("solicitud", None)
         return redirect("pedidos:enviado")
@@ -316,23 +330,12 @@ ETAPA_DEL_ESTADO = {
     "retirado": "retirado",
 }
 
-ESTADOS = {
-    "recibido": "Recibido",
-    "por_autorizar": "Por autorizar",
-    "en_laboratorio": "En laboratorio",
-    "listo": "Listo para retiro",
-    "retirado": "Retirado",
-    "rechazado": "Rechazado",
-    "cancelado": "Cancelado",
-}
+ESTADOS = temporal.ESTADOS
 
 
 def mis_pedidos_guardados(request):
-    """TEMPORAL: los pedidos de esta sesión. PENDIENTE (backend · Jorge): Pedido."""
-    pedidos = request.session.get("pedidos", [])
-    for pedido in pedidos:
-        pedido["estado_texto"] = ESTADOS.get(pedido["estado"], pedido["estado"])
-    return pedidos
+    """TEMPORAL: pedidos de este cliente en temporal.py. PENDIENTE (backend · Jorge): Pedido."""
+    return temporal.pedidos_del_cliente(request.user.username)
 
 
 def buscar_pedido(request, numero):
@@ -354,6 +357,9 @@ def linea_de_tiempo(pedido):
     fechas = {h["estado"]: h["fecha"] for h in pedido.get("historial", [])}
 
     alcanzada = claves.index(ETAPA_DEL_ESTADO.get(pedido["estado"], "firmado"))
+    # Autorizado por la empresa, pero aún sin enviar a laboratorio
+    if pedido["estado"] == "recibido" and pedido.get("respuesta_empresa") == "autorizado" and "autorizado" in claves:
+        alcanzada = claves.index("autorizado")
     if pedido["estado"] in ("en_laboratorio", "listo"):
         actual = alcanzada
         alcanzada -= 1
@@ -383,12 +389,6 @@ def mis_pedidos(request):
 def detalle_pedido(request, numero):
     pedido = buscar_pedido(request, numero)
 
-    # TEMPORAL (frontend, solo en desarrollo): ?estado=rechazado (u otro)
-    # permite ver cómo se ve cada estado mientras el personal no puede
-    # cambiarlo. Se borra cuando exista el backend de pedidos.
-    if settings.DEBUG and request.GET.get("estado") in ESTADOS:
-        pedido = dict(pedido, estado=request.GET["estado"], estado_texto=ESTADOS[request.GET["estado"]])
-
     return render(request, "pedidos/detalle_pedido.html", {
         "pedido": pedido,
         "etapas": linea_de_tiempo(pedido),
@@ -401,20 +401,24 @@ def decidir_rechazado(request, numero):
     """Si la empresa rechaza, el cliente paga el 100 % o cancela (HU11, RF11)."""
     if request.method != "POST":
         return redirect("pedidos:detalle", numero=numero)
-    pedidos = request.session.get("pedidos", [])
-    pedido = next((p for p in pedidos if p["numero"] == numero), None)
-    if pedido is None:
+    datos = temporal.leer()
+    pedido = temporal.buscar_pedido(datos, numero)
+    if pedido is None or pedido["cliente"]["rut"] != request.user.username:
         raise Http404("No encontramos ese pedido.")
+    if pedido["estado"] != "rechazado":
+        return redirect("pedidos:detalle", numero=numero)
 
-    # TEMPORAL (frontend): cambia el estado en la sesión.
+    # TEMPORAL (frontend): cambia el estado en temporal.py.
     # PENDIENTE (backend · Jorge): registrar la decisión con fecha, hora y usuario.
-    ahora = timezone.localtime().strftime("%d/%m · %H:%M")
+    nombre = temporal.nombre_de(request.user)
     if request.POST.get("decision") == "pagar_total":
-        pedido.update(estado="en_laboratorio", con_convenio=False, cubre_clp="$0", paga_clp=pedido["total_clp"], cuotas=0)
-        pedido["historial"].append({"estado": "en_laboratorio", "fecha": ahora})
-        messages.success(request, "Listo: pagarás el valor completo y seguimos con tu pedido.")
+        pedido.update(estado="recibido", con_convenio=False, cubre=0, cubre_clp="$0",
+                      paga_clp=pedido["total_clp"], cuotas=0, porcentaje=0)
+        temporal.registrar(pedido, "El cliente pagará el 100 %", nombre, "pago_total")
+        messages.success(request, "Listo: pagarás el valor completo y la óptica sigue con tu pedido.")
     elif request.POST.get("decision") == "cancelar":
         pedido["estado"] = "cancelado"
+        temporal.registrar(pedido, "El cliente canceló el pedido", nombre, "cancelado")
         messages.info(request, "Cancelamos tu pedido.")
-    request.session["pedidos"] = pedidos
+    temporal.guardar(datos)
     return redirect("pedidos:detalle", numero=numero)

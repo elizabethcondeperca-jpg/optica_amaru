@@ -63,7 +63,7 @@
           <li class="montos__linea"><span>{{ texto }}</span><span>{{ monto }}</span></li>
         {% endfor %}
         <li class="montos__linea montos__linea--total"><span>Total</span><span>{{ pedido.total_clp }}</span></li>
-        {% if pedido.con_convenio %}
+        {% if pedido.con_convenio and pedido.porcentaje %}
           <li class="montos__linea montos__linea--cobertura">
             <span>Cubre {{ pedido.empresa }} ({{ pedido.porcentaje }} %)</span>
             <span>− {{ pedido.cubre_clp }}</span>
@@ -77,9 +77,11 @@
     </div>
 
     {# ===================================================================== #}
-    {# Descuento por planilla en cuotas (HU14): solo con convenio             #}
+    {# Descuento por planilla en cuotas (HU14): solo con convenio y si queda  #}
+    {# algo por pagar (con cobertura de 100 % no hay cuotas)                  #}
     {# ===================================================================== #}
     {% if pedido.con_convenio %}
+      {% if pedido.paga %}
       <fieldset class="cuotas" data-cuotas data-monto="{{ pedido.paga }}">
         <legend class="cuotas__titulo">Descuento por planilla</legend>
 
@@ -107,8 +109,14 @@
           <span data-cuotas-texto>{{ pedido.cuotas }} cuotas de</span>
           <strong data-cuotas-valor>—</strong>
         </p>
-        <p class="formulario__ayuda">Se descuenta de tu sueldo según el convenio de tu sindicato (máximo {{ pedido.cuotas_maximo }} cuotas).</p>
+        <p class="formulario__ayuda">Se descuenta de tu sueldo según el convenio de tu sindicato (máximo {{ pedido.cuotas_maximo }} cuota{{ pedido.cuotas_maximo|pluralize }}).</p>
       </fieldset>
+      {% else %}
+        <p class="aviso-pedido">
+          {% include "iconos/check.svg" %}
+          <span>{{ pedido.empresa }} cubre el total: no tendrás descuento por planilla.</span>
+        </p>
+      {% endif %}
 
       <p class="aviso-pedido">
         {% include "iconos/info.svg" %}

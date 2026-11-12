@@ -1,17 +1,35 @@
 """Pruebas de solicitar lentes (Ciclo 2 · frontend con vistas TEMPORALES)."""
 
+import shutil
+import tempfile
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
+
+from . import temporal
 
 from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.convenios.models import Convenio
 
 
-class ClienteConConvenio(TestCase):
+class ConDatosTemporales(TestCase):
+    """Cada prueba usa su propia carpeta multimedia (y su propio archivo de
+    datos temporales con los datos de ejemplo), que se borra al terminar."""
+
+    def setUp(self):
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, ignore_errors=True)
+        ajuste = override_settings(MEDIA_ROOT=carpeta)
+        ajuste.enable()
+        self.addCleanup(ajuste.disable)
+
+
+class ClienteConConvenio(ConDatosTemporales):
     """Datos comunes: un cliente con convenio y un armazón con stock."""
 
     def setUp(self):
+        super().setUp()
         Usuario = get_user_model()
         self.convenio = Convenio.objects.create(empresa="Minera Norte", codigo="MINERA-2026", vigente_hasta="2030-12-31")
         self.cliente = Usuario.objects.create_user(
@@ -58,6 +76,18 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.assertRedirects(r, reverse("pedidos:enviado"))
         self.assertContains(self.client.get(reverse("pedidos:enviado")), "Por autorizar")
 
+    def test_usa_el_descuento_del_convenio(self):
+        self.convenio.porcentaje_cobertura = 100
+        self.convenio.cuotas_maximo = 2
+        self.convenio.save()
+        self.client.force_login(self.cliente)
+        self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
+        self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        resumen = self.client.get(reverse("pedidos:solicitar_resumen"))
+        self.assertContains(resumen, "Cubre Minera Norte (100 %)")
+        self.assertEqual(resumen.context["pedido"]["cuotas_opciones"], [1, 2])
+
     def test_sin_receta_no_avanza(self):
         self.client.force_login(self.cliente)
         r = self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "sin_receta"})
@@ -85,22 +115,75 @@ class MisPedidosPruebas(ClienteConConvenio):
 
     def test_pedido_en_la_lista_y_detalle(self):
         self.enviar_pedido()
-        self.assertContains(self.client.get(reverse("pedidos:mis_pedidos")), "OA-0001")
-        detalle = self.client.get(reverse("pedidos:detalle", args=["OA-0001"]))
+        # Los datos de ejemplo llegan hasta OA-0008: el nuevo es OA-0009
+        self.assertContains(self.client.get(reverse("pedidos:mis_pedidos")), "OA-0009")
+        detalle = self.client.get(reverse("pedidos:detalle", args=["OA-0009"]))
         self.assertContains(detalle, "Esperando la autorización de Minera Norte")
         self.assertContains(detalle, "Autorizado por tu empresa")
 
+    def test_no_ve_pedidos_de_otros_clientes(self):
+        self.client.force_login(self.cliente)
+        self.assertEqual(self.client.get(reverse("pedidos:detalle", args=["OA-0001"])).status_code, 404)
+
     def test_rechazado_pagar_total(self):
         self.enviar_pedido()
-        pedidos = self.client.session["pedidos"]
-        pedidos[0]["estado"] = "rechazado"
-        sesion = self.client.session
-        sesion["pedidos"] = pedidos
-        sesion.save()
-        self.assertContains(self.client.get(reverse("pedidos:detalle", args=["OA-0001"])), "Pagar el 100 %")
-        self.client.post(reverse("pedidos:decidir", args=["OA-0001"]), {"decision": "pagar_total"})
-        self.assertEqual(self.client.session["pedidos"][0]["estado"], "en_laboratorio")
+        datos = temporal.leer()
+        temporal.buscar_pedido(datos, "OA-0009")["estado"] = "rechazado"
+        temporal.guardar(datos)
+        self.assertContains(self.client.get(reverse("pedidos:detalle", args=["OA-0009"])), "Pagar el 100 %")
+        self.client.post(reverse("pedidos:decidir", args=["OA-0009"]), {"decision": "pagar_total"})
+        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0009")
+        self.assertEqual(pedido["estado"], "recibido")
+        self.assertFalse(pedido["con_convenio"])
 
     def test_pedido_que_no_existe(self):
         self.client.force_login(self.cliente)
         self.assertEqual(self.client.get(reverse("pedidos:detalle", args=["OA-9999"])).status_code, 404)
+
+
+class PanelPersonalPruebas(ConDatosTemporales):
+    """El trabajador ve los pedidos, cambia su estado y gestiona la orden (HU10-HU12)."""
+
+    def setUp(self):
+        super().setUp()
+        Usuario = get_user_model()
+        self.trabajador = Usuario.objects.create_user(
+            username="12.345.678-5", password="clave12345", rol="trabajador",
+            first_name="Luis", last_name="Flores", email="t@correo.cl")
+        self.client.force_login(self.trabajador)
+
+    def test_cliente_no_entra(self):
+        cliente = get_user_model().objects.create_user(
+            username="15.234.678-9", password="x", rol="cliente", email="c@correo.cl")
+        self.client.force_login(cliente)
+        self.assertEqual(self.client.get(reverse("pedidos:personal_lista")).status_code, 403)
+
+    def test_lista_y_filtros(self):
+        self.assertContains(self.client.get(reverse("pedidos:personal_lista")), "OA-0008")
+        listos = self.client.get(reverse("pedidos:personal_lista") + "?estado=listo")
+        self.assertContains(listos, "OA-0004")
+        self.assertNotContains(listos, "OA-0008")
+        self.assertContains(self.client.get(reverse("pedidos:personal_lista") + "?estado=todos&q=19654872"), "Ana Gutiérrez")
+
+    def test_enviar_a_laboratorio_crea_la_orden(self):
+        url = reverse("pedidos:personal_accion", args=["OA-0008"])
+        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": temporal.LABORATORIOS[1]})
+        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0008")
+        self.assertEqual(pedido["estado"], "en_laboratorio")
+        self.assertEqual(pedido["orden"]["numero"], "OT-0004")
+        self.assertEqual(pedido["historial"][-1]["responsable"], "Luis Flores")
+        self.assertEqual(self.client.get(reverse("pedidos:personal_orden", args=["OA-0008"])).status_code, 200)
+
+    def test_listo_y_reasignar_orden(self):
+        url = reverse("pedidos:personal_accion", args=["OA-0003"])
+        self.client.post(url, {"accion": "orden", "responsable": "Luis Flores",
+                               "laboratorio": temporal.LABORATORIOS[0], "observaciones": "Urgente"})
+        self.client.post(url, {"accion": "listo"})
+        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0003")
+        self.assertEqual(pedido["estado"], "listo")
+        self.assertEqual(pedido["orden"]["responsable"], "Luis Flores")
+        self.assertIn("Reasignada a Luis Flores", [p["texto"] for p in pedido["orden"]["historial"]])
+
+    def test_accion_que_no_corresponde_no_cambia_nada(self):
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0001"]), {"accion": "listo"})
+        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0001")["estado"], "retirado")

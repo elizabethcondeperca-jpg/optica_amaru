@@ -21,7 +21,7 @@
 {#                                                                         #}
 {# Lo que necesita esta plantilla (PENDIENTE backend · Guido):             #}
 {#   receta: la última del cliente o None. Con archivo (nombre), emitida,  #}
-{#     vence, subida y estado: vigente | por_revisar | vencida.            #}
+{#     vence, subida y estado: por_revisar | revisada | vencida.          #}
 {#                                                                         #}
 {# Campos que envía (POST, con enctype): archivo_receta (JPG, PNG o PDF,   #}
 {# máx. 5 MB) y fecha_emision. La óptica no aprueba ni rechaza la receta:  #}
@@ -42,7 +42,7 @@
           <p class="tarjeta-receta__fechas">Emitida {{ receta.emitida }} · vence {{ receta.vence }}</p>
         </div>
         <span class="estado-receta estado-receta--{{ receta.estado }}">
-          {% if receta.estado == "vigente" %}Vigente{% elif receta.estado == "vencida" %}Vencida{% else %}Por revisar{% endif %}
+          {% if receta.estado == "revisada" %}Revisada{% elif receta.estado == "vencida" %}Vencida{% else %}Por revisar{% endif %}
         </span>
       </div>
 
@@ -53,6 +53,8 @@
           {% include "iconos/alerta.svg" %}
           <span>Tu receta tiene más de un año. Necesitas un examen visual nuevo antes de pedir lentes: <a href="{% url 'contacto:contacto' %}">agenda por WhatsApp</a>.</span>
         </p>
+      {% elif receta.estado == "revisada" %}
+        <p class="tarjeta-receta__nota">La óptica revisó tu receta{% if receta.revisada_el %} el {{ receta.revisada_el }}{% endif %}. Puedes usarla hasta el {{ receta.vence }}.</p>
       {% elif receta.estado == "por_revisar" %}
         <p class="tarjeta-receta__nota">La subiste el {{ receta.subida }}. Puedes usarla en tu pedido: la vendedora revisa la fecha al atenderte.</p>
       {% endif %}
