@@ -1,8 +1,8 @@
-"""Rutas de los pedidos del cliente (Ciclo 2)."""
+"""Rutas de los pedidos: del cliente y del panel del personal (Ciclo 2)."""
 
 from django.urls import path
 
-from . import views
+from . import views, views_personal
 
 app_name = "pedidos"
 
@@ -13,6 +13,13 @@ urlpatterns = [
     path("solicitar/resumen/", views.solicitar_resumen, name="solicitar_resumen"),
     path("solicitar/firmar/", views.firmar_presupuesto, name="firmar"),
     path("solicitar/enviado/", views.pedido_enviado, name="enviado"),
+
+    # Panel del personal: lista, detalle, acciones y orden de trabajo (HU10-HU12)
+    # (van antes de "<str:numero>/" para que "personal" no se lea como un número)
+    path("personal/", views_personal.lista_pedidos, name="personal_lista"),
+    path("personal/<str:numero>/", views_personal.detalle_pedido, name="personal_detalle"),
+    path("personal/<str:numero>/accion/", views_personal.accion_pedido, name="personal_accion"),
+    path("personal/<str:numero>/orden/", views_personal.imprimir_orden, name="personal_orden"),
 
     # Mis pedidos y estado de cada uno (HU13); decidir si la empresa rechaza (HU11)
     path("", views.mis_pedidos, name="mis_pedidos"),

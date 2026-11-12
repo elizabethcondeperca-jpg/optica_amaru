@@ -357,6 +357,23 @@ a.modulo:hover .modulo__entrar .icono {
   transform: translateX(4px);
 }
 
+/* Cuántos pendientes hay (ej.: "3 por atender"), arriba a la derecha */
+.modulo {
+  position: relative;
+}
+
+.modulo__contador {
+  position: absolute;
+  top: var(--espacio-medio);
+  right: var(--espacio-medio);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #1A1A1A;
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 /* Próximamente: apagado y sin efecto al pasar el mouse */
 .modulo--proximamente {
   background: var(--color-superficie);

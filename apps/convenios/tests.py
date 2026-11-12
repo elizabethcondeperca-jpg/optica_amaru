@@ -112,7 +112,8 @@ class FormularioPruebas(GerenteTestCase):
         self.fecha = self.hoy + timedelta(days=30)
 
     def datos(self, **cambios):
-        return {"empresa": "Minera Sur", "codigo": "MINERA-2026", "vigente_hasta": self.fecha.isoformat(), **cambios}
+        return {"empresa": "Minera Sur", "codigo": "MINERA-2026", "vigente_hasta": self.fecha.isoformat(),
+                "porcentaje_cobertura": "50", "cuotas_maximo": "6", **cambios}
 
     def test_crear_deja_el_codigo_en_mayusculas(self):
         respuesta = self.client.post(reverse("convenios:nuevo"), self.datos(codigo="  minera-2026 "))
@@ -151,6 +152,19 @@ class FormularioPruebas(GerenteTestCase):
         cliente.refresh_from_db()
         self.assertEqual(convenio.empresa, "Minera Sur SpA")
         self.assertEqual(cliente.convenio, convenio)
+
+    def test_guarda_el_descuento(self):
+        self.client.post(reverse("convenios:nuevo"), self.datos(porcentaje_cobertura="100", cuotas_maximo="10"))
+        convenio = Convenio.objects.get()
+        self.assertEqual(convenio.porcentaje_cobertura, 100)
+        self.assertEqual(convenio.cuotas_maximo, 10)
+
+    def test_descuento_fuera_de_rango(self):
+        for campo, valor in [("porcentaje_cobertura", "30"), ("cuotas_maximo", "0"), ("cuotas_maximo", "13")]:
+            with self.subTest(campo=campo, valor=valor):
+                respuesta = self.client.post(reverse("convenios:nuevo"), self.datos(**{campo: valor}))
+                self.assertIn(campo, respuesta.context["form"].errors)
+        self.assertFalse(Convenio.objects.exists())
 
     def test_editar_uno_que_no_existe(self):
         self.assertEqual(self.client.get(reverse("convenios:editar", args=[999])).status_code, 404)

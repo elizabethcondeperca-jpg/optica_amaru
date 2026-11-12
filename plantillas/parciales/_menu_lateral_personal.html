@@ -4,7 +4,8 @@
 {# Se abre con el botón ☰ del encabezado (js/menu_lateral.js).               #}
 {# Uso:  {% include "parciales/_menu_lateral_personal.html" with panel="gerencia" activa="inicio" %} #}
 {# Valores de "panel":  gerencia, trabajador                                 #}
-{# Valores de "activa": inicio, cuentas, catalogo, convenios, contacto       #}
+{# Valores de "activa": inicio, cuentas, catalogo, convenios, contacto,     #}
+{#                      pedidos, recetas, lotes                              #}
 {# ========================================================================= #}
 
 {# Fondo oscuro: al tocarlo se cierra el menú #}
@@ -40,6 +41,18 @@
           </a>
         </li>
         <li>
+          <a href="{% url 'pedidos:personal_lista' %}" class="menu-lateral__enlace"
+             {% if activa == "pedidos" %}aria-current="page"{% endif %}>             {# HU10-HU12 #}
+            {% include "iconos/paquete.svg" %} Pedidos
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'lotes:lista' %}" class="menu-lateral__enlace"
+             {% if activa == "lotes" %}aria-current="page"{% endif %}>               {# HU28 #}
+            {% include "iconos/sobre.svg" %} Lotes por revisar
+          </a>
+        </li>
+        <li>
           <a href="{% url 'personal:listado' %}" class="menu-lateral__enlace"
              {% if activa == "cuentas" %}aria-current="page"{% endif %}>             {# HU20-HU23 #}
             {% include "iconos/usuario.svg" %} Cuentas del personal
@@ -68,6 +81,24 @@
           <a href="{% url 'usuarios:inicio_trabajador' %}" class="menu-lateral__enlace"
              {% if activa == "inicio" %}aria-current="page"{% endif %}>
             {% include "iconos/inicio.svg" %} Inicio
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'pedidos:personal_lista' %}" class="menu-lateral__enlace"
+             {% if activa == "pedidos" %}aria-current="page"{% endif %}>             {# HU10-HU12 #}
+            {% include "iconos/paquete.svg" %} Pedidos
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'recetas:por_revisar' %}" class="menu-lateral__enlace"
+             {% if activa == "recetas" %}aria-current="page"{% endif %}>             {# HU06 #}
+            {% include "iconos/receta.svg" %} Recetas por revisar
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'lotes:lista' %}" class="menu-lateral__enlace"
+             {% if activa == "lotes" %}aria-current="page"{% endif %}>               {# HU28, HU37 #}
+            {% include "iconos/sobre.svg" %} Lotes de autorización
           </a>
         </li>
         <li>

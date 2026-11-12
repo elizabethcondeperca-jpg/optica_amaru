@@ -4,12 +4,15 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
 from django.urls import reverse
 
+from apps.pedidos import temporal
+from apps.pedidos.tests import ConDatosTemporales
 
-class MiRecetaPruebas(TestCase):
+
+class MiRecetaPruebas(ConDatosTemporales):
     def setUp(self):
+        super().setUp()
         self.cliente = get_user_model().objects.create_user(
             username="15.234.678-9", password="Cliente2026!", rol="cliente",
             tipo_cliente="particular", email="carlos@correo.cl")
@@ -33,4 +36,30 @@ class MiRecetaPruebas(TestCase):
 
     def test_rechaza_formato_no_permitido(self):
         self.subir(date.today().isoformat(), nombre="receta.docx")
-        self.assertNotIn("receta", self.client.session)
+        self.assertIsNone(temporal.receta_del_cliente("15.234.678-9"))
+
+
+class RecetasPorRevisarPruebas(ConDatosTemporales):
+    """La óptica revisa la fecha: revisada o vencida (HU06)."""
+
+    def setUp(self):
+        super().setUp()
+        self.trabajador = get_user_model().objects.create_user(
+            username="12.345.678-5", password="clave12345", rol="trabajador",
+            first_name="Luis", last_name="Flores", email="t@correo.cl")
+        self.client.force_login(self.trabajador)
+
+    def test_lista_las_pendientes(self):
+        respuesta = self.client.get(reverse("recetas:por_revisar"))
+        self.assertContains(respuesta, "Ana Gutiérrez Soto")
+        self.assertContains(respuesta, "Marcar vencida")       # la de Marta tiene más de un año
+
+    def test_marcar_revisada(self):
+        self.client.post(reverse("recetas:marcar", args=["19.654.872-6"]), {"estado": "revisada"})
+        receta = temporal.receta_del_cliente("19.654.872-6")
+        self.assertEqual(receta["estado"], "revisada")
+        self.assertEqual(receta["revisada_por"], "Luis Flores")
+
+    def test_no_se_puede_dar_por_revisada_una_vencida(self):
+        self.client.post(reverse("recetas:marcar", args=["13.567.842-2"]), {"estado": "revisada"})
+        self.assertEqual(temporal.receta_del_cliente("13.567.842-2")["estado"], "por_revisar")

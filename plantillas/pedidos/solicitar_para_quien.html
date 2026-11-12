@@ -103,7 +103,7 @@
             <span class="opcion-pedido__detalle">Emitida {{ receta.emitida }} · vence {{ receta.vence }}</span>
           </span>
           <span class="estado-receta estado-receta--{{ receta.estado }}">
-            {% if receta.estado == "vigente" %}Vigente{% elif receta.estado == "vencida" %}Vencida{% else %}Por revisar{% endif %}
+            {% if receta.estado == "revisada" %}Revisada{% elif receta.estado == "vencida" %}Vencida{% else %}Por revisar{% endif %}
           </span>
         </label>
       {% endif %}

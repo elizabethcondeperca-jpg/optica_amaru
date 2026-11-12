@@ -3,8 +3,8 @@
 TEMPORAL (frontend): tipos de cristal, tratamientos, cobertura y cuotas
 escritos aquí para que las pantallas funcionen.
 PENDIENTE (backend · Jorge): modelos TipoCristal y Tratamiento (Evaluación 2).
-PENDIENTE (backend · Elizabeth/Guido): porcentaje de cobertura y máximo de
-cuotas en el modelo Convenio (HU14).
+La cobertura y el máximo de cuotas ya vienen del Convenio (los define la
+gerente al crearlo); los de abajo solo los usan los datos de ejemplo.
 """
 
 from datetime import date
@@ -39,7 +39,7 @@ PARENTESCOS = [
     ("otro", "Otra persona"),
 ]
 
-# Cobertura y cuotas de los convenios (iguales para todos por ahora)
+# Cobertura y cuotas de los pedidos de ejemplo (temporal.py)
 PORCENTAJE_COBERTURA = 50
 CUOTAS_MAXIMO = 6
 

@@ -20,7 +20,8 @@
 {#                                                                         #}
 {# Lo que necesita esta plantilla:                                         #}
 {#   convenio: el convenio que se edita; viene vacío al crear.             #}
-{#   form: empresa, codigo y vigente_hasta.                                #}
+{#   form: empresa, codigo, vigente_hasta, porcentaje_cobertura (100, 50  #}
+{#     o 0) y cuotas_maximo (1 a 12).                                      #}
 {#     - Clase "formulario__control" en todos los campos (como en          #}
 {#       apps/personal/forms.py).                                          #}
 {#     - vigente_hasta con forms.DateInput(attrs={"type": "date"},         #}
@@ -54,6 +55,18 @@
       </div>
 
       <p class="formulario__ayuda">Ej.: código <strong>MINERA-2026</strong>. Pasada la fecha "vigente hasta", el código deja de servir para registrarse.</p>
+    </fieldset>
+
+    {# Descuento (HU14): lo ve el cliente en el resumen de su pedido #}
+    <fieldset class="tarjeta-formulario__grupo">
+      <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">2</span> Descuento del convenio</legend>
+
+      <div class="formulario__dos-columnas">
+        {% include "parciales/_campo_formulario.html" with campo=form.porcentaje_cobertura %}
+        {% include "parciales/_campo_formulario.html" with campo=form.cuotas_maximo %}
+      </div>
+
+      <p class="formulario__ayuda">Ej.: con 50 % y 6 cuotas, en un pedido de $60.000 la empresa paga $30.000 y al trabajador se le descuentan $30.000 en hasta 6 cuotas.</p>
     </fieldset>
 
     <div class="tarjeta-formulario__botones">

@@ -267,18 +267,7 @@
   display: flex;
 }
 
-/* Estado de la receta guardada (píldora a la derecha) */
-.estado-receta {
-  flex-shrink: 0;
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.estado-receta--vigente     { background: var(--color-exito-fondo); color: var(--color-exito); }
-.estado-receta--por_revisar { background: var(--color-aviso-fondo); color: var(--color-aviso); }
-.estado-receta--vencida     { background: var(--color-error-fondo); color: var(--color-error); }
+/* Estado de la receta: .estado-receta está en css/componentes.css */
 
 /* ---------- Subir la receta (foto o PDF) ---------- */
 .subir-archivo__campo {
@@ -936,25 +925,7 @@
   gap: 0.6rem;
 }
 
-/* =============================================================================
-   ESTADOS DEL PEDIDO (píldoras; se usan también en "Mis pedidos")
-   recibido, por_autorizar, en_laboratorio, listo, retirado, rechazado, cancelado
-   ============================================================================= */
-.estado-pedido {
-  display: inline-block;
-  padding: 0.2rem 0.75rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.estado-pedido--recibido,
-.estado-pedido--en_laboratorio { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
-.estado-pedido--por_autorizar  { background: var(--color-aviso-fondo); color: var(--color-aviso); }
-.estado-pedido--listo,
-.estado-pedido--retirado       { background: var(--color-exito-fondo); color: var(--color-exito); }
-.estado-pedido--rechazado,
-.estado-pedido--cancelado      { background: var(--color-error-fondo); color: var(--color-error); }
+/* Estados del pedido: .estado-pedido está en css/componentes.css */
 
 /* =============================================================================
    MIS PEDIDOS: lista de tarjetas y estado vacío
@@ -1281,7 +1252,7 @@
   box-shadow: var(--sombra-suave);
 }
 
-.tarjeta-receta--vigente { border-top-color: var(--color-exito); }
+.tarjeta-receta--revisada { border-top-color: var(--color-exito); }
 .tarjeta-receta--vencida { border-top-color: var(--color-error); }
 
 .tarjeta-receta__cabecera {

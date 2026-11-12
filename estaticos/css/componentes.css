@@ -1037,3 +1037,38 @@ html.filtro-luz-azul body::after {
 .mensaje--error   { background: var(--color-error-fondo); color: var(--color-error); }
 .mensaje--info    { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
 
+
+/* =============================================================================
+   PÍLDORAS DE ESTADO (cliente y personal)
+   Pedido: recibido, por_autorizar, en_laboratorio, listo, retirado,
+           rechazado, cancelado
+   Receta: por_revisar, revisada, vencida
+   Lote:   por_revisar, enviado, respondido
+   ============================================================================= */
+.estado-pedido,
+.estado-receta,
+.estado-lote {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.estado-pedido--recibido,
+.estado-pedido--en_laboratorio { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
+.estado-pedido--por_autorizar  { background: var(--color-aviso-fondo); color: var(--color-aviso); }
+.estado-pedido--listo,
+.estado-pedido--retirado       { background: var(--color-exito-fondo); color: var(--color-exito); }
+.estado-pedido--rechazado,
+.estado-pedido--cancelado      { background: var(--color-error-fondo); color: var(--color-error); }
+
+.estado-receta--revisada       { background: var(--color-exito-fondo); color: var(--color-exito); }
+.estado-receta--por_revisar    { background: var(--color-aviso-fondo); color: var(--color-aviso); }
+.estado-receta--vencida        { background: var(--color-error-fondo); color: var(--color-error); }
+
+.estado-lote--por_revisar      { background: var(--color-aviso-fondo); color: var(--color-aviso); }
+.estado-lote--enviado          { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
+.estado-lote--respondido       { background: var(--color-exito-fondo); color: var(--color-exito); }
