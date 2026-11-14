@@ -2,10 +2,12 @@
 
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.pedidos.tests import ConDatosTemporales
 
@@ -193,3 +195,40 @@ class VerRecetaPruebas(ConDatosTemporales):
     def test_mi_receta_enlaza_al_archivo(self):
         self.client.force_login(self.titular)
         self.assertContains(self.client.get(reverse("recetas:mi_receta")), f'href="{self.url}"')
+
+
+class AvisoRecetaVencidaPruebas(ConDatosTemporales):
+    """HU06: el inicio del cliente avisa si venció su receta o la de una carga."""
+
+    def setUp(self):
+        super().setUp()
+        self.cliente = get_user_model().objects.create_user(
+            username="15.234.678-9", password="x", rol="cliente", tipo_cliente="particular", email="a@correo.cl",
+            correo_verificado_en=timezone.now(), datos_personales_leidos_en=timezone.now(),
+            datos_personales_version=settings.VERSION_AVISO_DATOS)
+        self.client.force_login(self.cliente)
+        self.url = reverse("usuarios:inicio_cliente")
+
+    def subir(self, dias, beneficiario=None):
+        return Receta.objects.create(titular=self.cliente, beneficiario=beneficiario, archivo=SimpleUploadedFile("r.pdf", b"x"),
+                                     fecha_emision=date.today() - timedelta(days=dias))
+
+    def test_sin_recetas_no_hay_aviso(self):
+        self.assertNotContains(self.client.get(self.url), "venció")
+
+    def test_receta_propia_vencida(self):
+        self.subir(400)
+        self.assertContains(self.client.get(self.url), "Tu receta venció")
+
+    def test_receta_vencida_de_una_carga(self):
+        rosa = Beneficiario.objects.create(titular=self.cliente, nombre="Rosa Pinto", rut="9.333.333-0", parentesco="padre")
+        self.subir(30)                                         # la propia está vigente
+        self.subir(400, beneficiario=rosa)
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, "La receta de Rosa Pinto venció")
+        self.assertNotContains(respuesta, "Tu receta venció")
+
+    def test_si_subio_una_nueva_ya_no_avisa(self):
+        self.subir(400)
+        self.subir(10)
+        self.assertNotContains(self.client.get(self.url), "venció")

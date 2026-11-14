@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static recetas %}
 
 {% block titulo %}Inicio · Óptica Amaru{% endblock %}
 
@@ -47,6 +47,22 @@
     <p class="inicio-cliente__hola">Hola,</p>
     <h1 id="saludo-cliente" class="inicio-cliente__nombre">{{ user.first_name|default:"cliente" }}</h1>
   </div>
+
+  {# ===================================================================== #}
+  {# Receta vencida (HU06): la del cliente o la de una carga familiar.      #}
+  {# Por ahora el aviso es dentro de la app; el correo llega con HU19 y el  #}
+  {# enlace a agendar con HU07 (Ciclo 3).                                   #}
+  {# ===================================================================== #}
+  {% recetas_vencidas user as vencidas %}
+  {% for persona in vencidas %}
+    <div class="alerta-formulario" role="status">
+      <span class="alerta-formulario__icono">{% include "iconos/alerta.svg" %}</span>
+      <div class="alerta-formulario__texto">
+        <p class="alerta-formulario__titulo">{% if persona %}La receta de {{ persona }} venció{% else %}Tu receta venció{% endif %}</p>
+        <p class="alerta-formulario__detalle">Tiene más de un año. Antes de pedir lentes se necesita un examen visual nuevo: <a href="{% url 'contacto:contacto' %}">agenda por WhatsApp</a>.</p>
+      </div>
+    </div>
+  {% endfor %}
 
   {# ===================================================================== #}
   {# Tarjeta de perfil: ilustración según el tipo de cliente               #}
