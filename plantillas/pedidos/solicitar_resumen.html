@@ -25,7 +25,7 @@
 {#             tratamientos.                                               #}
 {#     total_clp, paga_clp y paga (número, para calcular las cuotas).      #}
 {#     con_convenio: True si el cliente es de empresa con convenio.        #}
-{#     empresa, porcentaje (100, 50 o 0) y cubre_clp: cobertura (RF14).    #}
+{#     empresa, descuento_texto ("50 %" o "$30.000"), cubre y cubre_clp. #}
 {#     cuotas_opciones: 1 hasta el máximo del convenio; cuotas_maximo;    #}
 {#     cuotas: las que eligió antes (por defecto 3).                     #}
 {#     meses_inicio: meses que se pueden elegir para el primer descuento.  #}
@@ -63,9 +63,9 @@
           <li class="montos__linea"><span>{{ texto }}</span><span>{{ monto }}</span></li>
         {% endfor %}
         <li class="montos__linea montos__linea--total"><span>Total</span><span>{{ pedido.total_clp }}</span></li>
-        {% if pedido.con_convenio and pedido.porcentaje %}
+        {% if pedido.con_convenio and pedido.cubre %}
           <li class="montos__linea montos__linea--cobertura">
-            <span>Cubre {{ pedido.empresa }} ({{ pedido.porcentaje }} %)</span>
+            <span>Cubre {{ pedido.empresa }} ({{ pedido.descuento_texto }})</span>
             <span>− {{ pedido.cubre_clp }}</span>
           </li>
         {% endif %}

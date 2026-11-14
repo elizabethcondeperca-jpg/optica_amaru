@@ -86,7 +86,7 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.assertContains(self.client.get(reverse("pedidos:enviado")), "Por autorizar")
 
     def test_usa_el_descuento_del_convenio(self):
-        self.convenio.porcentaje_cobertura = 100
+        self.convenio.valor_descuento = 100
         self.convenio.cuotas_maximo = 2
         self.convenio.save()
         self.client.force_login(self.cliente)
@@ -96,6 +96,19 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         resumen = self.client.get(reverse("pedidos:solicitar_resumen"))
         self.assertContains(resumen, "Cubre Minera Norte (100 %)")
         self.assertEqual(resumen.context["pedido"]["cuotas_opciones"], [1, 2])
+
+    def test_descuento_de_monto_fijo_en_el_resumen(self):
+        self.convenio.tipo_descuento = "monto"
+        self.convenio.valor_descuento = 20000
+        self.convenio.save()
+        self.client.force_login(self.cliente)
+        self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
+        self.paso1()
+        self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        resumen = self.client.get(reverse("pedidos:solicitar_resumen"))
+        # 25.000 + 29.990 = 54.990; la empresa paga $20.000 y el trabajador $34.990
+        self.assertContains(resumen, "Cubre Minera Norte ($20.000)")
+        self.assertEqual(resumen.context["pedido"]["paga"], 34990)
 
     def test_sin_receta_no_avanza(self):
         self.client.force_login(self.cliente)

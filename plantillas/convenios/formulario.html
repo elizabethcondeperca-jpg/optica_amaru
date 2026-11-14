@@ -20,8 +20,8 @@
 {#                                                                         #}
 {# Lo que necesita esta plantilla:                                         #}
 {#   convenio: el convenio que se edita; viene vacío al crear.             #}
-{#   form: empresa, codigo, vigente_hasta, porcentaje_cobertura (100, 50  #}
-{#     o 0) y cuotas_maximo (1 a 12).                                      #}
+{#   form: empresa, codigo, vigente_hasta, tipo_descuento (porcentaje o  #}
+{#     monto), valor_descuento y cuotas_maximo (1 a 12).                   #}
 {#     - Clase "formulario__control" en todos los campos (como en          #}
 {#       apps/personal/forms.py).                                          #}
 {#     - vigente_hasta con forms.DateInput(attrs={"type": "date"},         #}
@@ -62,11 +62,14 @@
       <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">2</span> Descuento del convenio</legend>
 
       <div class="formulario__dos-columnas">
-        {% include "parciales/_campo_formulario.html" with campo=form.porcentaje_cobertura %}
-        {% include "parciales/_campo_formulario.html" with campo=form.cuotas_maximo %}
+        {% include "parciales/_campo_formulario.html" with campo=form.tipo_descuento %}
+        {% include "parciales/_campo_formulario.html" with campo=form.valor_descuento %}
       </div>
+      {% include "parciales/_campo_formulario.html" with campo=form.cuotas_maximo %}
 
-      <p class="formulario__ayuda">Ej.: con 50 % y 6 cuotas, en un pedido de $60.000 la empresa paga $30.000 y al trabajador se le descuentan $30.000 en hasta 6 cuotas.</p>
+      <p class="formulario__ayuda">Cada sindicato tiene su propio descuento. En un pedido de $60.000 con 6 cuotas:
+        con <strong>50 %</strong> la empresa paga $30.000; con un <strong>monto fijo de $20.000</strong> la empresa paga $20.000.
+        El resto se descuenta al trabajador en hasta 6 cuotas. Un monto fijo nunca cubre más que el total del pedido.</p>
     </fieldset>
 
     <div class="tarjeta-formulario__botones">

@@ -23,7 +23,7 @@
 {# Lo que necesita esta plantilla (PENDIENTE backend · Jorge):             #}
 {#   pedido: numero, estado, estado_texto, descripcion, plazo,             #}
 {#     beneficiario, con_convenio, empresa, lineas, total_clp,             #}
-{#     porcentaje, cubre_clp, paga_clp, cuotas, valor_cuota_clp,           #}
+{#     descuento_texto, cubre_clp, paga_clp, cuotas, valor_cuota_clp,      #}
 {#     mes_inicio y metodo_firma.                                          #}
 {#   etapas: lista con texto, estado (hecha, actual, pendiente) y fecha    #}
 {#     (apps/pedidos/views.py, linea_de_tiempo).                           #}
@@ -119,7 +119,7 @@
       {% endfor %}
       <li class="montos__linea montos__linea--total"><span>Total</span><span>{{ pedido.total_clp }}</span></li>
       {% if pedido.con_convenio %}
-        <li class="montos__linea montos__linea--cobertura"><span>Cubre {{ pedido.empresa }} ({{ pedido.porcentaje }} %)</span><span>− {{ pedido.cubre_clp }}</span></li>
+        <li class="montos__linea montos__linea--cobertura"><span>Cubre {{ pedido.empresa }} ({{ pedido.descuento_texto }})</span><span>− {{ pedido.cubre_clp }}</span></li>
         <li class="montos__linea montos__linea--total"><span>Tú pagas</span><span>{{ pedido.paga_clp }}</span></li>
         {% if pedido.cuotas %}
           <li class="montos__linea"><span>Descuento por planilla</span><span>{{ pedido.cuotas }} × {{ pedido.valor_cuota_clp }}</span></li>

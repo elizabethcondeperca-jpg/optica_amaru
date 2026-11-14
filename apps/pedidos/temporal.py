@@ -111,6 +111,8 @@ def nombre_de(usuario):
 def con_textos(pedido):
     """Agrega los textos que muestran las plantillas."""
     pedido["estado_texto"] = ESTADOS.get(pedido["estado"], pedido["estado"])
+    # Descuento del convenio: "50 %" o "$30.000". Los pedidos de ejemplo solo traen el porcentaje.
+    pedido.setdefault("descuento_texto", f"{pedido.get('porcentaje', 0)} %")
     return pedido
 
 
