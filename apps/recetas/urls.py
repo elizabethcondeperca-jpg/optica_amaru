@@ -8,8 +8,9 @@ app_name = "recetas"
 
 urlpatterns = [
     path("", views.mi_receta, name="mi_receta"),
+    path("<int:pk>/archivo/", views.ver_receta, name="ver"),      # solo el titular y el personal
 
     # Panel del personal
     path("por-revisar/", views.por_revisar, name="por_revisar"),
-    path("por-revisar/<str:rut>/", views.marcar_receta, name="marcar"),
+    path("por-revisar/<int:pk>/", views.marcar_receta, name="marcar"),
 ]

@@ -283,7 +283,7 @@
           {% endif %}
         </div>
         {% if receta %}
-          <p class="receta-atencion">{% include "iconos/documento.svg" %} {{ receta.archivo }}</p>
+          <p class="receta-atencion">{% include "iconos/documento.svg" %} {% if receta.url %}<a href="{{ receta.url }}" target="_blank" rel="noopener">{{ receta.archivo }}</a>{% else %}{{ receta.archivo }}{% endif %}</p>
           <p class="tarjeta-atencion__texto">Emitida {{ receta.emitida }} · vence {{ receta.vence }}</p>
           {% if receta.estado == "por_revisar" %}
             <a href="{% url 'recetas:por_revisar' %}" class="admin__enlace">Revisar su fecha {% include "iconos/flecha_derecha.svg" %}</a>

@@ -15,6 +15,7 @@ beneficiario y la firma; asignar el número del pedido.
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -22,7 +23,8 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from apps.catalogo.models import Armazon
-from apps.recetas.forms import BeneficiarioForm
+from apps.recetas.forms import BeneficiarioForm, RecetaForm
+from apps.recetas.models import un_anio_despues
 from apps.usuarios.views import enmascarar_correo
 
 from . import opciones, temporal
@@ -51,6 +53,12 @@ def guardar_solicitud(request, datos):
     solicitud = leer_solicitud(request)
     solicitud.update(datos)
     request.session["solicitud"] = solicitud
+
+
+def receta_vigente(usuario, persona):
+    """Última receta con menos de un año del titular (persona=None) o de su carga."""
+    receta = usuario.recetas.filter(beneficiario=persona).exclude(estado="vencida").first()
+    return receta if receta and not receta.esta_vencida() else None
 
 
 def armazon_elegido(request):
@@ -156,19 +164,42 @@ def solicitar_para_quien(request):
             messages.error(request, "Elige qué receta vas a usar.")
             return redirect("pedidos:solicitar")
         else:
-            # Si ya la registró antes (mismo RUT) se reutiliza: no se duplica.
-            # Para el titular no se crea beneficiario: beneficiario_id queda en None.
-            # PENDIENTE (Jorge, HU10): Pedido.beneficiario a partir de beneficiario_id.
-            # PENDIENTE (backend · Guido, HU05): guardar la receta subida
-            otra_persona = formulario.guardar(usuario) if formulario else None
-            guardar_solicitud(request, {
-                "beneficiario": beneficiario,
-                "beneficiario_id": otra_persona.pk if otra_persona else None,
-                "beneficiario_texto": otra_persona.nombre if otra_persona else f"{usuario.get_full_name()} (titular)",
-                "receta": receta,
-                "receta_texto": "Receta subida hoy (por revisar)" if receta == "subir" else "Receta cargada",
-            })
-            return redirect("pedidos:solicitar_lente")
+            # Hubo un error en la receta: se vuelve a mostrar la página sin perder lo demás
+            seleccion = dict(seleccion, beneficiario=beneficiario)
+            # HU05: la receta que se usará es la de quien usará los lentes
+            if formulario:
+                persona = usuario.beneficiarios.filter(rut=formulario.cleaned_data["rut_beneficiario"]).first()
+                nombre = formulario.cleaned_data["nombre_beneficiario"]
+            else:
+                persona, nombre = None, "ti"
+            receta_form = RecetaForm(request.POST, request.FILES) if receta == "subir" else None
+            # "Usar la receta cargada": la última vigente de esa persona (una carga nueva aún no tiene)
+            usada = receta_vigente(usuario, persona) if receta == "guardada" and (persona or not formulario) else None
+
+            if receta_form and not receta_form.is_valid():
+                for errores in receta_form.errors.values():
+                    messages.error(request, errores[0])
+            elif receta_form and un_anio_despues(receta_form.cleaned_data["fecha_emision"]) < timezone.localdate():
+                messages.error(request, "Esa receta tiene más de un año. Necesitas un examen visual nuevo antes de pedir lentes.")
+            elif receta == "guardada" and usada is None:
+                messages.error(request, f"No tenemos una receta vigente de {nombre}. Sube una foto o PDF de la receta.")
+            else:
+                # Si la carga ya estaba registrada (mismo RUT) se reutiliza: no se duplica.
+                # Para el titular no se crea beneficiario: beneficiario_id queda en None.
+                # PENDIENTE (Jorge, HU10): Pedido.beneficiario y Pedido.receta a partir de la sesión.
+                with transaction.atomic():
+                    otra_persona = formulario.guardar(usuario) if formulario else None
+                    if receta_form:
+                        usada = receta_form.guardar(usuario, otra_persona)
+                guardar_solicitud(request, {
+                    "beneficiario": beneficiario,
+                    "beneficiario_id": otra_persona.pk if otra_persona else None,
+                    "beneficiario_texto": otra_persona.nombre if otra_persona else f"{usuario.get_full_name()} (titular)",
+                    "receta": receta,
+                    "receta_id": usada.pk,
+                    "receta_texto": "Receta subida hoy (por revisar)" if receta_form else f"Receta emitida el {usada.fecha_emision:%d/%m/%Y}",
+                })
+                return redirect("pedidos:solicitar_lente")
 
     else:
         # Al volver desde el paso 2: los datos de la persona que ya había elegido.
@@ -181,12 +212,12 @@ def solicitar_para_quien(request):
                 "parentesco": elegido.parentesco,
             })
 
+    ultima = usuario.recetas.filter(beneficiario=None).first()
     return render(request, "pedidos/solicitar_para_quien.html", {
         "form": formulario,
         "titular": {"nombre": usuario.get_full_name(), "rut": usuario.username},
-        # TEMPORAL: la receta subida en "Mi receta" (temporal.py).
-        # PENDIENTE (backend · Guido): última receta del cliente.
-        "receta": temporal.receta_del_cliente(usuario.username),
+        # La última receta del titular (la que subió en "Mi receta")
+        "receta": ultima.como_dict() if ultima else None,
         "parentescos": opciones.PARENTESCOS,
         "seleccion": seleccion,
     })
@@ -271,7 +302,7 @@ def firmar_presupuesto(request):
         # Sin monto por pagar (cobertura de 100 %) no hay cuotas
         cuotas = min(int(solicitud.get("cuotas", 1)), pedido["cuotas_maximo"]) if pedido["con_convenio"] and pedido["paga"] else 0
         metodo = "firma dibujada" if request.POST.get("metodo") == "dibujo" else "código por correo"
-        receta = temporal.receta_del_cliente(usuario.username)
+        receta = usuario.recetas.filter(pk=solicitud.get("receta_id")).first()   # la elegida en el paso 1
         nombre = usuario.get_full_name() or usuario.username
         nuevo = temporal.agregar_pedido({
             "fecha": temporal.hoy(),
@@ -294,7 +325,8 @@ def firmar_presupuesto(request):
             "valor_cuota_clp": opciones.pesos(-(-pedido["paga"] // cuotas)) if cuotas else "",
             "mes_inicio": solicitud.get("mes_inicio", "") if cuotas else "",
             "metodo_firma": metodo.capitalize(),
-            "receta": receta["archivo"] if receta and solicitud.get("receta") == "guardada" else "Subida al pedir",
+            "receta": receta.nombre_original if receta else "",
+            "receta_id": receta.pk if receta else None,       # HU05: la receta real (apps.recetas)
             "historial": [
                 {"estado": "recibido", "texto": "Pedido recibido desde la app", "fecha": temporal.ahora(), "responsable": nombre},
                 {"estado": "firmado", "texto": f"Presupuesto aceptado con {metodo}", "fecha": temporal.ahora(), "responsable": nombre},

@@ -46,7 +46,7 @@
         </span>
       </div>
 
-      <p class="tarjeta-receta__archivo">{% include "iconos/documento.svg" %} {{ receta.archivo }}</p>
+      <p class="tarjeta-receta__archivo">{% include "iconos/documento.svg" %} {% if receta.url %}<a href="{{ receta.url }}" target="_blank" rel="noopener">{{ receta.archivo }}</a>{% else %}{{ receta.archivo }}{% endif %}</p>
 
       {% if receta.estado == "vencida" %}
         <p class="aviso-pedido aviso-pedido--error">

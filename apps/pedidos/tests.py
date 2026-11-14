@@ -2,8 +2,10 @@
 
 import shutil
 import tempfile
+from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -41,6 +43,13 @@ class ClienteConConvenio(ConDatosTemporales):
         self.armazon = Armazon.objects.create(modelo="Steelpro Spy", tipo_uso="seguridad", precio=25000)
         ArmazonVariante.objects.create(armazon=self.armazon, color="Negro", talla="M", stock=3)
 
+    def paso1(self, **datos):
+        """Paso 1 con una receta subida hoy (HU05)."""
+        receta = SimpleUploadedFile("receta.pdf", b"%PDF-1.4 prueba", content_type="application/pdf")
+        return self.client.post(reverse("pedidos:solicitar"), {
+            "beneficiario": "titular", "receta": "subir", "archivo_receta": receta,
+            "fecha_emision": date.today().isoformat(), **datos})
+
 
 class SolicitarLentesPruebas(ClienteConConvenio):
     """El cliente recorre los pasos y llega a la confirmación."""
@@ -59,7 +68,7 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.client.force_login(self.cliente)
         # Desde el catálogo, con el armazón elegido
         self.assertEqual(self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}").status_code, 200)
-        r = self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        r = self.paso1()
         self.assertRedirects(r, reverse("pedidos:solicitar_lente"))
         self.assertContains(self.client.get(reverse("pedidos:solicitar_lente")), "Steelpro Spy")
         r = self.client.post(reverse("pedidos:solicitar_lente"),
@@ -82,7 +91,7 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.convenio.save()
         self.client.force_login(self.cliente)
         self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
-        self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        self.paso1()
         self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
         resumen = self.client.get(reverse("pedidos:solicitar_resumen"))
         self.assertContains(resumen, "Cubre Minera Norte (100 %)")
@@ -104,7 +113,7 @@ class MisPedidosPruebas(ClienteConConvenio):
     def enviar_pedido(self):
         self.client.force_login(self.cliente)
         self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
-        self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        self.paso1()
         self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
         self.client.post(reverse("pedidos:solicitar_resumen"), {"cuotas": "2", "mes_inicio": "Enero 2027"})
         self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
@@ -197,10 +206,10 @@ class BeneficiarioPruebas(ClienteConConvenio):
         self.client.force_login(self.cliente)
 
     def enviar(self, **datos):
-        return self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "otra", "receta": "subir", **datos})
+        return self.paso1(beneficiario="otra", **datos)
 
     def test_para_el_titular_no_crea_beneficiario(self):
-        self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        self.paso1()
         self.assertFalse(self.cliente.beneficiarios.exists())
         self.assertIsNone(self.client.session["solicitud"]["beneficiario_id"])
 
@@ -238,3 +247,45 @@ class BeneficiarioPruebas(ClienteConConvenio):
         r = self.client.get(reverse("pedidos:solicitar"))
         self.assertContains(r, 'value="22.345.678-2"')
         self.assertContains(r, '<option value="hijo" selected>')
+
+
+class RecetaEnPaso1Pruebas(ClienteConConvenio):
+    """HU05: la receta del paso 1 queda asociada a quien usará los lentes."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.cliente)
+
+    def test_receta_subida_para_otra_persona_queda_asociada(self):
+        r = self.paso1(beneficiario="otra", nombre_beneficiario="Sofía Rojas", rut_beneficiario="223456782", parentesco="hijo")
+        self.assertRedirects(r, reverse("pedidos:solicitar_lente"), fetch_redirect_response=False)
+        receta = self.cliente.recetas.get()
+        self.assertEqual(receta.beneficiario.nombre, "Sofía Rojas")
+        self.assertEqual(self.client.session["solicitud"]["receta_id"], receta.pk)
+
+    def test_usar_la_receta_cargada_del_titular(self):
+        self.paso1()                                            # la sube una vez
+        r = self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "guardada"})
+        self.assertRedirects(r, reverse("pedidos:solicitar_lente"), fetch_redirect_response=False)
+        self.assertEqual(self.cliente.recetas.count(), 1)       # no se duplica
+
+    def test_sin_receta_cargada_no_avanza(self):
+        r = self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "guardada"})
+        self.assertContains(r, "No tenemos una receta vigente de ti.")
+
+    def test_carga_nueva_sin_receta_no_queda_registrada(self):
+        r = self.client.post(reverse("pedidos:solicitar"), {
+            "beneficiario": "otra", "receta": "guardada",
+            "nombre_beneficiario": "Sofía Rojas", "rut_beneficiario": "223456782", "parentesco": "hijo"})
+        self.assertContains(r, "No tenemos una receta vigente de Sofía Rojas.")
+        self.assertFalse(self.cliente.beneficiarios.exists())
+        self.assertContains(r, 'value="Sofía Rojas"')            # no pierde lo escrito
+
+    def test_receta_de_mas_de_un_anio_no_sirve_para_pedir(self):
+        r = self.paso1(fecha_emision="2020-01-15")
+        self.assertContains(r, "Esa receta tiene más de un año.")
+        self.assertFalse(self.cliente.recetas.exists())
+
+    def test_sin_archivo_no_avanza(self):
+        r = self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        self.assertContains(r, "Elige una foto (JPG o PNG) o un PDF de tu receta.")

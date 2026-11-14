@@ -1,9 +1,13 @@
-"""Formulario del beneficiario (HU08)."""
+"""Formularios del beneficiario (HU08) y de la receta (HU05)."""
 
 from django import forms
+from django.core.validators import FileExtensionValidator
+from django.utils import timezone
 
 from apps.pedidos.opciones import PARENTESCOS
 from apps.usuarios.validadores import normalizar_rut
+
+from .models import Receta
 
 
 class BeneficiarioForm(forms.Form):
@@ -29,3 +33,43 @@ class BeneficiarioForm(forms.Form):
             defaults={"nombre": self.cleaned_data["nombre_beneficiario"], "parentesco": self.cleaned_data["parentesco"]},
         )
         return beneficiario
+
+
+TAMANO_MAXIMO_MB = 5
+MENSAJE_ARCHIVO = "Elige una foto (JPG o PNG) o un PDF de tu receta."
+MENSAJE_FECHA = "Escribe la fecha de emisión que aparece en la receta."
+
+
+class RecetaForm(forms.Form):
+    """Archivo y fecha de emisión de la receta (HU05).
+
+    Es un Form porque los nombres de los campos son los de las plantillas
+    (mi_receta y solicitar_para_quien), distintos a los del modelo.
+    """
+
+    archivo_receta = forms.FileField(
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "pdf"], message=MENSAJE_ARCHIVO)],
+        error_messages={"required": MENSAJE_ARCHIVO, "empty": MENSAJE_ARCHIVO, "invalid": MENSAJE_ARCHIVO},
+    )
+    fecha_emision = forms.DateField(error_messages={"required": MENSAJE_FECHA, "invalid": MENSAJE_FECHA})
+
+    def clean_archivo_receta(self):
+        archivo = self.cleaned_data["archivo_receta"]
+        if archivo.size > TAMANO_MAXIMO_MB * 1024 * 1024:
+            raise forms.ValidationError(f"El archivo no puede pesar más de {TAMANO_MAXIMO_MB} MB.")
+        return archivo
+
+    def clean_fecha_emision(self):
+        fecha = self.cleaned_data["fecha_emision"]
+        if fecha > timezone.localdate():
+            raise forms.ValidationError(MENSAJE_FECHA)
+        return fecha
+
+    def guardar(self, titular, beneficiario=None):
+        """Guarda la receta del titular o de su beneficiario. Si tiene más de un año queda vencida (Receta.save)."""
+        return Receta.objects.create(
+            titular=titular,
+            beneficiario=beneficiario,
+            archivo=self.cleaned_data["archivo_receta"],
+            fecha_emision=self.cleaned_data["fecha_emision"],
+        )

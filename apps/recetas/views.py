@@ -1,46 +1,33 @@
 """Recetas: la del cliente (HU05) y la revisión de la óptica (HU06).
 
-TEMPORAL (frontend): mientras no exista el modelo Receta, la receta se
-guarda en el archivo de datos temporales (apps/pedidos/temporal.py), una
-por cliente (la última que subió). El archivo NO se guarda.
-PENDIENTE (backend · Guido): modelo Receta (archivo, fecha de emisión,
-beneficiario, estado por revisar / revisada / vencida, quién la revisó y
-cuándo) y reemplazar temporal.py por el ORM.
+Las plantillas reciben cada receta como diccionario (Receta.como_dict),
+con la misma forma que tenían los datos temporales.
 """
 
-from datetime import date
-
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import Http404
-from django.shortcuts import redirect, render
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from apps.pedidos import temporal
 from apps.pedidos.views_personal import panel_de, solo_personal
 
-FORMATOS = (".jpg", ".jpeg", ".png", ".pdf")
-TAMANO_MAXIMO_MB = 5
+from .forms import RecetaForm
+from .models import Receta
 
 
-def un_anio_despues(fecha):
-    """Fecha en que vence la receta (un año después de la emisión)."""
-    try:
-        return fecha.replace(year=fecha.year + 1)
-    except ValueError:                     # 29 de febrero
-        return fecha.replace(year=fecha.year + 1, day=28)
-
-
-def leer_fecha(texto):
-    """"31/12/2026" -> date(2026, 12, 31)."""
-    dia, mes, anio = texto.split("/")
-    return date(int(anio), int(mes), int(dia))
+def mostrar_errores(request, formulario):
+    """Un mensaje por campo con error (las plantillas muestran los mensajes arriba)."""
+    for errores in formulario.errors.values():
+        messages.error(request, errores[0])
 
 
 # =============================================================================
 # MI RECETA (cliente · HU05)
+# Aquí el cliente sube SU receta. La de una carga familiar se sube al
+# solicitar lentes para esa persona (paso 1).
 # =============================================================================
 @never_cache
 @login_required(login_url="usuarios:ingresar")
@@ -49,37 +36,17 @@ def mi_receta(request):
         raise PermissionDenied
 
     if request.method == "POST":
-        archivo = request.FILES.get("archivo_receta")
-        texto_fecha = request.POST.get("fecha_emision", "")
-
-        # TEMPORAL (frontend): validación mínima; el backend usará un formulario
-        try:
-            emitida = date.fromisoformat(texto_fecha)
-        except ValueError:
-            emitida = None
-        if not archivo or not archivo.name.lower().endswith(FORMATOS):
-            messages.error(request, "Elige una foto (JPG o PNG) o un PDF de tu receta.")
-        elif archivo.size > TAMANO_MAXIMO_MB * 1024 * 1024:
-            messages.error(request, f"El archivo no puede pesar más de {TAMANO_MAXIMO_MB} MB.")
-        elif emitida is None or emitida > date.today():
-            messages.error(request, "Escribe la fecha de emisión que aparece en la receta.")
-        else:
-            vence = un_anio_despues(emitida)
-            temporal.guardar_receta(request.user.username, {
-                "archivo": archivo.name,
-                "emitida": emitida.strftime("%d/%m/%Y"),
-                "vence": vence.strftime("%d/%m/%Y"),
-                # Más de un año: vencida. Si no, la vendedora la revisa (HU06).
-                "estado": "vencida" if vence < date.today() else "por_revisar",
-                "subida": date.today().strftime("%d/%m/%Y"),
-                "revisada_por": "",
-                "revisada_el": "",
-            })
+        formulario = RecetaForm(request.POST, request.FILES)
+        if formulario.is_valid():
+            formulario.guardar(request.user)
             messages.success(request, "Recibimos tu receta. La óptica revisará su fecha.")
+        else:
+            mostrar_errores(request, formulario)
         return redirect("recetas:mi_receta")
 
+    receta = request.user.recetas.filter(beneficiario__isnull=True).first()   # la más reciente
     return render(request, "recetas/mi_receta.html", {
-        "receta": temporal.receta_del_cliente(request.user.username),
+        "receta": receta.como_dict() if receta else None,
     })
 
 
@@ -88,56 +55,56 @@ def mi_receta(request):
 # La óptica no aprueba ni rechaza la receta: solo revisa que no tenga más
 # de un año. Si la tiene, la marca vencida y el cliente debe agendar.
 # =============================================================================
-def nombres_de_clientes(datos):
-    """RUT -> nombre: de las cuentas de clientes y de los pedidos de ejemplo (TEMPORAL)."""
-    nombres = {p["cliente"]["rut"]: p["cliente"]["nombre"] for p in datos["pedidos"]}
-    for cliente in get_user_model().objects.filter(username__in=datos["recetas"].keys()):
-        nombres[cliente.username] = cliente.get_full_name() or cliente.username
-    return nombres
-
-
 @solo_personal
 def por_revisar(request):
-    datos = temporal.leer()
-    nombres = nombres_de_clientes(datos)
-    hoy = date.today()
-
-    pendientes, revisadas = [], []
-    for rut, receta in datos["recetas"].items():
-        vence = leer_fecha(receta["vence"])
-        fila = dict(receta, rut=rut, cliente=nombres.get(rut, "Cliente"),
-                    meses=(hoy - leer_fecha(receta["emitida"])).days // 30,
-                    vencida=vence < hoy)
-        (pendientes if receta["estado"] == "por_revisar" else revisadas).append(fila)
-
+    recetas = Receta.objects.select_related("titular", "beneficiario", "revisada_por")
     return render(request, "recetas/por_revisar.html", {
-        "pendientes": pendientes,
-        "revisadas": revisadas,
+        "pendientes": [r.como_dict() for r in recetas.filter(estado="por_revisar")],
+        "revisadas": [r.como_dict() for r in recetas.exclude(estado="por_revisar")],
         "panel": panel_de(request.user),
     })
 
 
+# =============================================================================
+# VER EL ARCHIVO DE LA RECETA (dato de salud)
+# Solo el titular que la subió y el personal de la óptica. A cualquier otro
+# se le responde "no existe", para no revelar que la receta está ahí.
+# ponytail: el archivo también vive en MEDIA_ROOT; con DEBUG lo sirve
+# /multimedia/ a quien tenga su URL (nombre al azar, nunca se muestra).
+# Si se publica el sitio, guardar las recetas fuera de MEDIA_ROOT.
+# =============================================================================
+@never_cache
+@login_required(login_url="usuarios:ingresar")
+def ver_receta(request, pk):
+    receta = get_object_or_404(Receta, pk=pk)
+    es_personal = request.user.rol in ("trabajador", "gerente")
+    if receta.titular_id != request.user.pk and not es_personal:
+        raise Http404("No encontramos esa receta.")
+    # inline: el navegador la abre (PDF o imagen) en vez de descargarla
+    return FileResponse(receta.archivo.open("rb"), filename=receta.nombre_original, as_attachment=False)
+
+
 @solo_personal
-def marcar_receta(request, rut):
+def marcar_receta(request, pk):
     """Marca la receta como revisada o vencida, con quién y cuándo."""
     if request.method != "POST":
         return redirect("recetas:por_revisar")
-    datos = temporal.leer()
-    receta = datos["recetas"].get(rut)
-    if receta is None:
-        raise Http404("No encontramos esa receta.")
+    receta = get_object_or_404(Receta, pk=pk)
 
     estado = request.POST.get("estado")
     if estado not in ("revisada", "vencida"):
         messages.error(request, "Elige si la receta está revisada o vencida.")
         return redirect("recetas:por_revisar")
-    if estado == "revisada" and leer_fecha(receta["vence"]) < date.today():
+    if estado == "revisada" and receta.esta_vencida():
         messages.error(request, "Esta receta tiene más de un año: márcala como vencida.")
         return redirect("recetas:por_revisar")
 
-    receta.update(estado=estado, revisada_por=temporal.nombre_de(request.user), revisada_el=temporal.hoy())
-    temporal.guardar(datos)
-    nombre = nombres_de_clientes(datos).get(rut, rut)
+    receta.estado = estado
+    receta.revisada_por = request.user
+    receta.revisada_en = timezone.now()
+    receta.save(update_fields=["estado", "revisada_por", "revisada_en"])
+
+    nombre = receta.como_dict()["cliente"]
     if estado == "revisada":
         messages.success(request, f"La receta de {nombre} quedó revisada.")
     else:
