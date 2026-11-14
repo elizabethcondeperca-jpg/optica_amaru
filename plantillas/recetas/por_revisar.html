@@ -46,7 +46,7 @@
         <li class="fila-receta{% if receta.vencida %} fila-receta--vencida{% endif %}">
           <div class="fila-receta__datos">
             <p class="fila-receta__cliente">{{ receta.cliente }} <span>· {{ receta.rut }}</span></p>
-            <p class="fila-receta__archivo">{% include "iconos/documento.svg" %} {{ receta.archivo }} · subida {{ receta.subida }}</p>
+            <p class="fila-receta__archivo">{% include "iconos/documento.svg" %} {% if receta.url %}<a href="{{ receta.url }}" target="_blank" rel="noopener">{{ receta.archivo }}</a>{% else %}{{ receta.archivo }}{% endif %} · subida {{ receta.subida }}</p>
           </div>
 
           {# La fecha es lo que se revisa: va grande #}
@@ -60,7 +60,7 @@
             {% endif %}
           </div>
 
-          <form method="post" action="{% url 'recetas:marcar' receta.rut %}" class="fila-receta__acciones">
+          <form method="post" action="{% url 'recetas:marcar' receta.pk %}" class="fila-receta__acciones">
             {% csrf_token %}
             {% if receta.vencida %}
               <button type="submit" name="estado" value="vencida" class="boton-pequeno boton-pequeno--peligro">Marcar vencida</button>

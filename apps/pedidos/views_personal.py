@@ -18,6 +18,13 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 
 from . import temporal
+from apps.recetas.models import Receta
+
+
+def receta_del_pedido(datos, pedido):
+    """La receta real (HU05) si el pedido la tiene; si no, la de los datos de ejemplo (TEMPORAL)."""
+    receta = Receta.objects.filter(pk=pedido.get("receta_id")).first()
+    return receta.como_dict() if receta else datos["recetas"].get(pedido["cliente"]["rut"])
 
 
 # =============================================================================
@@ -114,7 +121,7 @@ def detalle_pedido(request, numero):
     orden = pedido.get("orden")
     return render(request, "pedidos/personal/detalle.html", {
         "pedido": pedido,
-        "receta": datos["recetas"].get(pedido["cliente"]["rut"]),
+        "receta": receta_del_pedido(datos, pedido),
         "lote": temporal.buscar_lote(datos, pedido["lote"]) if pedido.get("lote") else None,
         "laboratorios": temporal.LABORATORIOS,
         "personal": nombres_del_personal(orden["responsable"] if orden else ""),
@@ -217,5 +224,5 @@ def imprimir_orden(request, numero):
     return render(request, "pedidos/personal/orden_trabajo.html", {
         "pedido": pedido,
         "orden": pedido["orden"],
-        "receta": datos["recetas"].get(pedido["cliente"]["rut"]),
+        "receta": receta_del_pedido(datos, pedido),
     })

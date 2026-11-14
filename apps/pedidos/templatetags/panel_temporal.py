@@ -13,6 +13,7 @@ inicio_gerencia con el ORM y borrar este archivo.
 from django import template
 
 from apps.pedidos import temporal
+from apps.recetas.models import Receta
 
 register = template.Library()
 
@@ -25,7 +26,7 @@ def pendientes_personal():
         "por_atender": sum(1 for p in pedidos if p["estado"] in ("recibido", "en_laboratorio")),
         "listos": sum(1 for p in pedidos if p["estado"] == "listo"),
         "sin_lote": sum(1 for p in pedidos if p["estado"] == "por_autorizar" and not p.get("lote")),
-        "recetas": sum(1 for r in datos["recetas"].values() if r["estado"] == "por_revisar"),
+        "recetas": Receta.objects.filter(estado="por_revisar").count(),      # HU06: ya es un modelo
         "lotes_por_revisar": sum(1 for l in datos["lotes"] if l["estado"] == "por_revisar"),
         "lotes_por_responder": sum(1 for l in datos["lotes"] if l["estado"] == "enviado"),
     }

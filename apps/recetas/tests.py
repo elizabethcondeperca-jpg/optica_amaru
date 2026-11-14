@@ -1,13 +1,16 @@
-"""Pruebas de Mi receta (frontend con vista TEMPORAL)."""
+"""Pruebas de las recetas: Mi receta (HU05), revisión de la óptica (HU06), modelo y formulario."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from apps.pedidos import temporal
 from apps.pedidos.tests import ConDatosTemporales
+
+from .forms import RecetaForm
+from .models import Beneficiario, Receta
 
 
 class MiRecetaPruebas(ConDatosTemporales):
@@ -35,8 +38,16 @@ class MiRecetaPruebas(ConDatosTemporales):
         self.assertContains(self.client.get(self.url), "Vencida")
 
     def test_rechaza_formato_no_permitido(self):
-        self.subir(date.today().isoformat(), nombre="receta.docx")
-        self.assertIsNone(temporal.receta_del_cliente("15.234.678-9"))
+        r = self.subir(date.today().isoformat(), nombre="receta.docx")
+        self.assertFalse(self.cliente.recetas.exists())
+        self.assertContains(self.client.get(self.url), "Elige una foto (JPG o PNG) o un PDF de tu receta.")
+
+    def test_guarda_el_archivo_y_muestra_su_nombre_original(self):
+        self.subir(date.today().isoformat(), nombre="receta_dr_vargas.pdf")
+        receta = self.cliente.recetas.get()
+        self.assertIsNone(receta.beneficiario)                 # es del titular
+        self.assertTrue(receta.archivo.storage.exists(receta.archivo.name))
+        self.assertContains(self.client.get(self.url), "receta_dr_vargas.pdf")
 
 
 class RecetasPorRevisarPruebas(ConDatosTemporales):
@@ -44,22 +55,141 @@ class RecetasPorRevisarPruebas(ConDatosTemporales):
 
     def setUp(self):
         super().setUp()
-        self.trabajador = get_user_model().objects.create_user(
+        Usuario = get_user_model()
+        self.trabajador = Usuario.objects.create_user(
             username="12.345.678-5", password="clave12345", rol="trabajador",
             first_name="Luis", last_name="Flores", email="t@correo.cl")
+        cliente = Usuario.objects.create_user(
+            username="15.234.678-9", password="x", rol="cliente", first_name="Ana", last_name="Gutiérrez", email="a@correo.cl")
+        hija = Beneficiario.objects.create(titular=cliente, nombre="Sofía Gutiérrez", rut="22.345.678-2", parentesco="hijo")
+        archivo = lambda: SimpleUploadedFile("receta.pdf", b"%PDF-1.4 prueba")
+        self.reciente = Receta.objects.create(titular=cliente, beneficiario=hija, archivo=archivo(), fecha_emision=date.today())
+        # Subida a tiempo, pero ya pasó un año: sigue "por revisar" hasta que la óptica la marque
+        self.antigua = Receta.objects.create(titular=cliente, archivo=archivo(), fecha_emision=date.today())
+        Receta.objects.filter(pk=self.antigua.pk).update(fecha_emision=date.today() - timedelta(days=400))
         self.client.force_login(self.trabajador)
 
     def test_lista_las_pendientes(self):
         respuesta = self.client.get(reverse("recetas:por_revisar"))
-        self.assertContains(respuesta, "Ana Gutiérrez Soto")
-        self.assertContains(respuesta, "Marcar vencida")       # la de Marta tiene más de un año
+        self.assertContains(respuesta, "Sofía Gutiérrez (carga de Ana Gutiérrez)")
+        self.assertContains(respuesta, "Marcar vencida")       # la antigua tiene más de un año
 
     def test_marcar_revisada(self):
-        self.client.post(reverse("recetas:marcar", args=["19.654.872-6"]), {"estado": "revisada"})
-        receta = temporal.receta_del_cliente("19.654.872-6")
-        self.assertEqual(receta["estado"], "revisada")
-        self.assertEqual(receta["revisada_por"], "Luis Flores")
+        self.client.post(reverse("recetas:marcar", args=[self.reciente.pk]), {"estado": "revisada"})
+        self.reciente.refresh_from_db()
+        self.assertEqual(self.reciente.estado, "revisada")
+        self.assertEqual(self.reciente.revisada_por, self.trabajador)
+        self.assertIsNotNone(self.reciente.revisada_en)
 
     def test_no_se_puede_dar_por_revisada_una_vencida(self):
-        self.client.post(reverse("recetas:marcar", args=["13.567.842-2"]), {"estado": "revisada"})
-        self.assertEqual(temporal.receta_del_cliente("13.567.842-2")["estado"], "por_revisar")
+        self.client.post(reverse("recetas:marcar", args=[self.antigua.pk]), {"estado": "revisada"})
+        self.antigua.refresh_from_db()
+        self.assertEqual(self.antigua.estado, "por_revisar")
+
+    def test_el_cliente_no_puede_marcar(self):
+        self.client.force_login(self.reciente.titular)
+        self.client.post(reverse("recetas:marcar", args=[self.reciente.pk]), {"estado": "revisada"})
+        self.reciente.refresh_from_db()
+        self.assertEqual(self.reciente.estado, "por_revisar")
+
+
+class RecetaModeloPruebas(ConDatosTemporales):
+    """HU05: modelo Receta (archivo, beneficiario y vencimiento)."""
+
+    def setUp(self):
+        super().setUp()
+        Usuario = get_user_model()
+        self.titular = Usuario.objects.create_user(username="15.234.678-9", password="x", rol="cliente", email="a@correo.cl")
+        self.otro = Usuario.objects.create_user(username="12.345.678-5", password="x", rol="cliente", email="b@correo.cl")
+        self.hija = Beneficiario.objects.create(titular=self.titular, nombre="Sofía", rut="22.345.678-2", parentesco="hijo")
+
+    def nueva(self, emitida, **datos):
+        archivo = SimpleUploadedFile("Mi Receta.PDF", b"%PDF-1.4 prueba", content_type="application/pdf")
+        return Receta(titular=self.titular, archivo=archivo, fecha_emision=emitida, **datos)
+
+    def test_receta_reciente_queda_por_revisar_con_nombre_al_azar(self):
+        receta = self.nueva(date.today(), beneficiario=self.hija)
+        receta.full_clean(); receta.save()
+        self.assertEqual(receta.estado, "por_revisar")
+        self.assertRegex(receta.archivo.name, r"^recetas/[0-9a-f]{32}\.pdf$")
+
+    def test_receta_de_mas_de_un_anio_queda_vencida(self):
+        receta = self.nueva(date.today() - timedelta(days=400))
+        receta.save()
+        self.assertEqual(receta.estado, "vencida")
+
+    def test_no_acepta_beneficiario_de_otro_titular(self):
+        receta = self.nueva(date.today(), beneficiario=self.hija)
+        receta.titular = self.otro
+        with self.assertRaises(ValidationError):
+            receta.full_clean()
+
+    def test_no_acepta_fecha_futura(self):
+        with self.assertRaises(ValidationError):
+            self.nueva(date.today() + timedelta(days=1)).full_clean()
+
+
+class RecetaFormPruebas(ConDatosTemporales):
+    """HU05: validaciones del formulario de la receta."""
+
+    def setUp(self):
+        super().setUp()
+        self.titular = get_user_model().objects.create_user(username="15.234.678-9", password="x", rol="cliente", email="a@correo.cl")
+
+    def formulario(self, nombre="receta.pdf", tamano=100, fecha=None):
+        archivo = SimpleUploadedFile(nombre, b"x" * tamano)
+        fecha = (fecha or date.today()).isoformat()
+        return RecetaForm({"fecha_emision": fecha}, {"archivo_receta": archivo})
+
+    def test_receta_valida_se_guarda_con_su_beneficiario(self):
+        hija = Beneficiario.objects.create(titular=self.titular, nombre="Sofía", rut="22.345.678-2", parentesco="hijo")
+        formulario = self.formulario(nombre="foto.JPG")
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        receta = formulario.guardar(self.titular, hija)
+        self.assertEqual(hija.recetas.get(), receta)
+
+    def test_rechaza_formato_no_permitido(self):
+        self.assertFalse(self.formulario(nombre="receta.docx").is_valid())
+
+    def test_rechaza_archivo_de_mas_de_5_mb(self):
+        self.assertFalse(self.formulario(tamano=5 * 1024 * 1024 + 1).is_valid())
+
+    def test_rechaza_fecha_futura(self):
+        self.assertFalse(self.formulario(fecha=date.today() + timedelta(days=1)).is_valid())
+
+
+class VerRecetaPruebas(ConDatosTemporales):
+    """El archivo (dato de salud) solo lo ven el titular y el personal."""
+
+    def setUp(self):
+        super().setUp()
+        Usuario = get_user_model()
+        self.titular = Usuario.objects.create_user(username="15.234.678-9", password="x", rol="cliente", email="a@correo.cl")
+        self.receta = Receta.objects.create(titular=self.titular, fecha_emision=date.today(),
+                                            archivo=SimpleUploadedFile("receta_ana.pdf", b"%PDF-1.4 contenido"))
+        self.url = reverse("recetas:ver", args=[self.receta.pk])
+
+    def test_el_titular_la_ve_en_el_navegador(self):
+        self.client.force_login(self.titular)
+        r = self.client.get(self.url)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b"".join(r.streaming_content), b"%PDF-1.4 contenido")
+        self.assertIn("inline", r["Content-Disposition"])
+        self.assertIn("receta_ana.pdf", r["Content-Disposition"])
+
+    def test_el_personal_la_ve(self):
+        trabajador = get_user_model().objects.create_user(username="12.345.678-5", password="x", rol="trabajador", email="t@correo.cl")
+        self.client.force_login(trabajador)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_otro_cliente_no_la_ve(self):
+        otro = get_user_model().objects.create_user(username="11.111.111-1", password="x", rol="cliente", email="o@correo.cl")
+        self.client.force_login(otro)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_sin_sesion_va_al_ingreso(self):
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_mi_receta_enlaza_al_archivo(self):
+        self.client.force_login(self.titular)
+        self.assertContains(self.client.get(reverse("recetas:mi_receta")), f'href="{self.url}"')
