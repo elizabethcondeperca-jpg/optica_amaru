@@ -22,7 +22,7 @@
 {# Lo que necesita esta plantilla (PENDIENTE backend · Jorge):             #}
 {#   pedido: numero, fecha, estado, estado_texto, cliente (nombre, rut,    #}
 {#     correo, telefono, domicilio), beneficiario, lineas, total_clp,      #}
-{#     con_convenio, empresa, porcentaje, cubre_clp, paga_clp, cuotas,     #}
+{#     con_convenio, empresa, descuento_texto, cubre_clp, paga_clp, cuotas,#}
 {#     valor_cuota_clp, mes_inicio, metodo_firma, plazo, boleta, notas,    #}
 {#     lote y orden (numero, laboratorio, responsable, observaciones,      #}
 {#     creada, historial).                                                 #}
@@ -227,7 +227,7 @@
           {% endfor %}
           <li class="montos-atencion__total"><span>Total</span><span>{{ pedido.total_clp }}</span></li>
           {% if pedido.con_convenio %}
-            <li class="montos-atencion__cubre"><span>Cubre {{ pedido.empresa }} ({{ pedido.porcentaje }} %)</span><span>− {{ pedido.cubre_clp }}</span></li>
+            <li class="montos-atencion__cubre"><span>Cubre {{ pedido.empresa }} ({{ pedido.descuento_texto }})</span><span>− {{ pedido.cubre_clp }}</span></li>
             <li class="montos-atencion__total"><span>Paga el cliente</span><span>{{ pedido.paga_clp }}</span></li>
             {% if pedido.cuotas %}
               <li><span>Descuento por planilla</span><span>{{ pedido.cuotas }} × {{ pedido.valor_cuota_clp }} · desde {{ pedido.mes_inicio }}</span></li>

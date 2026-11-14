@@ -108,10 +108,9 @@ def armar_resumen(request):
     total = sum(monto for _, monto in lineas)
     usuario = request.user
     con_convenio = usuario.tipo_cliente == "convenio" and usuario.convenio is not None
-    # Cobertura y cuotas del convenio de la empresa (los define la gerente)
-    porcentaje = usuario.convenio.porcentaje_cobertura if con_convenio else 0
+    # Cobertura (porcentaje o monto fijo) y cuotas del convenio: los define la gerente
+    cubre = usuario.convenio.cobertura(total) if con_convenio else 0
     cuotas_maximo = usuario.convenio.cuotas_maximo if con_convenio else 1
-    cubre = total * porcentaje // 100
     paga = total - cubre
 
     return {
@@ -120,7 +119,7 @@ def armar_resumen(request):
         "empresa": usuario.convenio.empresa if con_convenio else "",
         "lineas": [(texto, opciones.pesos(monto)) for texto, monto in lineas],
         "total_clp": opciones.pesos(total),
-        "porcentaje": porcentaje,
+        "descuento_texto": usuario.convenio.descuento_texto() if con_convenio else "",   # "50 %" o "$30.000"
         "cubre": cubre,
         "cubre_clp": opciones.pesos(cubre),
         "paga": paga,
@@ -317,7 +316,7 @@ def firmar_presupuesto(request):
             "plazo": pedido["plazo"],
             "lineas": pedido["lineas"],
             "total_clp": pedido["total_clp"],
-            "porcentaje": pedido["porcentaje"],
+            "descuento_texto": pedido["descuento_texto"],
             "cubre": pedido["cubre"],
             "cubre_clp": pedido["cubre_clp"],
             "paga_clp": pedido["paga_clp"],
@@ -467,7 +466,7 @@ def decidir_rechazado(request, numero):
     nombre = temporal.nombre_de(request.user)
     if request.POST.get("decision") == "pagar_total":
         pedido.update(estado="recibido", con_convenio=False, cubre=0, cubre_clp="$0",
-                      paga_clp=pedido["total_clp"], cuotas=0, porcentaje=0)
+                      paga_clp=pedido["total_clp"], cuotas=0, descuento_texto="")
         temporal.registrar(pedido, "El cliente pagará el 100 %", nombre, "pago_total")
         messages.success(request, "Listo: pagarás el valor completo y la óptica sigue con tu pedido.")
     elif request.POST.get("decision") == "cancelar":

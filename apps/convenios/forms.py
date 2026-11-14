@@ -6,15 +6,17 @@ from .models import Convenio
 
 
 class ConvenioForm(forms.ModelForm):
-    """Empresa, código, vigencia y descuento. Convenio.clean deja el código en mayúsculas."""
+    """Empresa, código, vigencia y descuento (porcentaje o monto fijo).
+    Convenio.clean deja el código en mayúsculas y revisa que el porcentaje no pase de 100."""
 
     class Meta:
         model = Convenio
-        fields = ["empresa", "codigo", "vigente_hasta", "porcentaje_cobertura", "cuotas_maximo"]
+        fields = ["empresa", "codigo", "vigente_hasta", "tipo_descuento", "valor_descuento", "cuotas_maximo"]
         # format: type="date" solo acepta AAAA-MM-DD; con el formato de es-cl
         # la fecha aparecería vacía al editar.
         widgets = {
             "vigente_hasta": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "valor_descuento": forms.NumberInput(attrs={"min": 0}),
             "cuotas_maximo": forms.NumberInput(attrs={"min": 1, "max": 12}),
         }
         error_messages = {

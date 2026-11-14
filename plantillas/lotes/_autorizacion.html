@@ -39,7 +39,7 @@
     <tbody>
       <tr><th scope="row">N° de boleta</th><td>{{ pedido.boleta|default:"________" }}</td></tr>
       <tr><th scope="row">Valor total de la compra</th><td>{{ pedido.total_clp }}</td></tr>
-      <tr><th scope="row">Cubre el convenio ({{ pedido.porcentaje }} %)</th><td>{{ pedido.cubre_clp }}</td></tr>
+      <tr><th scope="row">Cubre el convenio ({{ pedido.descuento_texto }})</th><td>{{ pedido.cubre_clp }}</td></tr>
       <tr class="hoja__fila-destacada"><th scope="row">Monto a descontar</th><td>{{ pedido.paga_clp }}</td></tr>
       <tr><th scope="row">Número de cuotas</th><td>{{ pedido.cuotas }}</td></tr>
       <tr><th scope="row">Valor de cada cuota</th><td>{{ pedido.valor_cuota_clp }}</td></tr>

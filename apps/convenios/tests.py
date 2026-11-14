@@ -113,7 +113,7 @@ class FormularioPruebas(GerenteTestCase):
 
     def datos(self, **cambios):
         return {"empresa": "Minera Sur", "codigo": "MINERA-2026", "vigente_hasta": self.fecha.isoformat(),
-                "porcentaje_cobertura": "50", "cuotas_maximo": "6", **cambios}
+                "tipo_descuento": "porcentaje", "valor_descuento": "50", "cuotas_maximo": "6", **cambios}
 
     def test_crear_deja_el_codigo_en_mayusculas(self):
         respuesta = self.client.post(reverse("convenios:nuevo"), self.datos(codigo="  minera-2026 "))
@@ -153,14 +153,28 @@ class FormularioPruebas(GerenteTestCase):
         self.assertEqual(convenio.empresa, "Minera Sur SpA")
         self.assertEqual(cliente.convenio, convenio)
 
-    def test_guarda_el_descuento(self):
-        self.client.post(reverse("convenios:nuevo"), self.datos(porcentaje_cobertura="100", cuotas_maximo="10"))
+    def test_guarda_el_descuento_porcentual(self):
+        self.client.post(reverse("convenios:nuevo"), self.datos(valor_descuento="35", cuotas_maximo="10"))
         convenio = Convenio.objects.get()
-        self.assertEqual(convenio.porcentaje_cobertura, 100)
-        self.assertEqual(convenio.cuotas_maximo, 10)
+        self.assertEqual((convenio.tipo_descuento, convenio.valor_descuento, convenio.cuotas_maximo), ("porcentaje", 35, 10))
+
+    def test_guarda_el_descuento_de_monto_fijo(self):
+        r = self.client.post(reverse("convenios:nuevo"), self.datos(tipo_descuento="monto", valor_descuento="30000"))
+        self.assertRedirects(r, reverse("convenios:listado"))
+        convenio = Convenio.objects.get()
+        self.assertEqual((convenio.tipo_descuento, convenio.valor_descuento), ("monto", 30000))
+        self.assertContains(self.client.get(reverse("convenios:listado")), "Cubre $30.000")
+
+    def test_editar_cambia_de_porcentaje_a_monto_fijo(self):
+        convenio = Convenio.objects.create(empresa="Minera Sur", codigo="MINERA-2026", vigente_hasta=self.fecha)
+        self.client.post(reverse("convenios:editar", args=[convenio.pk]),
+                         self.datos(tipo_descuento="monto", valor_descuento="25000", cuotas_maximo="3"))
+        convenio.refresh_from_db()
+        self.assertEqual(convenio.descuento_texto(), "$25.000")
+        self.assertEqual(convenio.cuotas_maximo, 3)
 
     def test_descuento_fuera_de_rango(self):
-        for campo, valor in [("porcentaje_cobertura", "30"), ("cuotas_maximo", "0"), ("cuotas_maximo", "13")]:
+        for campo, valor in [("valor_descuento", "101"), ("valor_descuento", "-1"), ("cuotas_maximo", "0"), ("cuotas_maximo", "13")]:
             with self.subTest(campo=campo, valor=valor):
                 respuesta = self.client.post(reverse("convenios:nuevo"), self.datos(**{campo: valor}))
                 self.assertIn(campo, respuesta.context["form"].errors)
@@ -182,3 +196,25 @@ class PanelPruebas(GerenteTestCase):
         self.client.force_login(crear_usuario("trabajador", "22.222.222-2"))
         respuesta = self.client.get(reverse("usuarios:inicio_trabajador"))
         self.assertNotContains(respuesta, reverse("convenios:listado"))
+
+
+class CoberturaPruebas(TestCase):
+    """Cuánto paga la empresa según el tipo de descuento (HU14)."""
+
+    def convenio(self, tipo, valor):
+        return Convenio(empresa="Minera", codigo="M", vigente_hasta="2030-12-31", tipo_descuento=tipo, valor_descuento=valor)
+
+    def test_porcentaje(self):
+        self.assertEqual(self.convenio("porcentaje", 50).cobertura(60000), 30000)
+        self.assertEqual(self.convenio("porcentaje", 0).cobertura(60000), 0)
+        self.assertEqual(self.convenio("porcentaje", 100).cobertura(60000), 60000)
+
+    def test_monto_fijo(self):
+        self.assertEqual(self.convenio("monto", 20000).cobertura(60000), 20000)
+
+    def test_monto_fijo_nunca_cubre_mas_que_el_total(self):
+        self.assertEqual(self.convenio("monto", 40000).cobertura(35000), 35000)
+
+    def test_texto_del_descuento(self):
+        self.assertEqual(self.convenio("porcentaje", 35).descuento_texto(), "35 %")
+        self.assertEqual(self.convenio("monto", 30000).descuento_texto(), "$30.000")
