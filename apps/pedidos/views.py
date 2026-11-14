@@ -134,6 +134,8 @@ def armar_resumen(request):
 def solicitar_para_quien(request):
     usuario = request.user
     armazon_elegido(request)            # si viene ?armazon=<id> desde el catálogo
+    seleccion = leer_solicitud(request)
+    formulario = None                   # datos de la otra persona (HU08)
 
     if request.method == "POST":
         beneficiario = request.POST.get("beneficiario", "titular")
@@ -144,36 +146,49 @@ def solicitar_para_quien(request):
             messages.info(request, "Primero necesitas una receta. Agenda tu examen visual y vuelve a solicitar tus lentes.")
             return redirect("pedidos:solicitar")
         # HU08: datos de la otra persona (si es para el titular no se piden)
-        formulario = BeneficiarioForm(request.POST) if beneficiario == "otra" else None
+        if beneficiario == "otra":
+            formulario = BeneficiarioForm(request.POST)
+
         if formulario and not formulario.is_valid():
-            for errores in formulario.errors.values():
-                messages.error(request, errores[0])
-            return redirect("pedidos:solicitar")
-        if receta not in ("guardada", "subir"):
+            # Se vuelve a mostrar la página con lo escrito y el error bajo cada campo
+            seleccion = dict(seleccion, beneficiario="otra")
+        elif receta not in ("guardada", "subir"):
             messages.error(request, "Elige qué receta vas a usar.")
             return redirect("pedidos:solicitar")
+        else:
+            # Si ya la registró antes (mismo RUT) se reutiliza: no se duplica.
+            # Para el titular no se crea beneficiario: beneficiario_id queda en None.
+            # PENDIENTE (Jorge, HU10): Pedido.beneficiario a partir de beneficiario_id.
+            # PENDIENTE (backend · Guido, HU05): guardar la receta subida
+            otra_persona = formulario.guardar(usuario) if formulario else None
+            guardar_solicitud(request, {
+                "beneficiario": beneficiario,
+                "beneficiario_id": otra_persona.pk if otra_persona else None,
+                "beneficiario_texto": otra_persona.nombre if otra_persona else f"{usuario.get_full_name()} (titular)",
+                "receta": receta,
+                "receta_texto": "Receta subida hoy (por revisar)" if receta == "subir" else "Receta cargada",
+            })
+            return redirect("pedidos:solicitar_lente")
 
-        # Si ya la registró antes (mismo RUT) se reutiliza: no se duplica.
-        # Para el titular no se crea beneficiario: beneficiario_id queda en None.
-        # PENDIENTE (Jorge, HU10): Pedido.beneficiario a partir de beneficiario_id.
-        # PENDIENTE (backend · Guido, HU05): guardar la receta subida
-        otra_persona = formulario.guardar(usuario) if formulario else None
-        guardar_solicitud(request, {
-            "beneficiario": beneficiario,
-            "beneficiario_id": otra_persona.pk if otra_persona else None,
-            "beneficiario_texto": otra_persona.nombre if otra_persona else f"{usuario.get_full_name()} (titular)",
-            "receta": receta,
-            "receta_texto": "Receta subida hoy (por revisar)" if receta == "subir" else "Receta cargada",
-        })
-        return redirect("pedidos:solicitar_lente")
+    else:
+        # Al volver desde el paso 2: los datos de la persona que ya había elegido.
+        # Se busca entre los beneficiarios del titular (nunca los de otro cliente).
+        elegido = usuario.beneficiarios.filter(pk=seleccion.get("beneficiario_id")).first()
+        if elegido:
+            formulario = BeneficiarioForm(initial={
+                "nombre_beneficiario": elegido.nombre,
+                "rut_beneficiario": elegido.rut,
+                "parentesco": elegido.parentesco,
+            })
 
     return render(request, "pedidos/solicitar_para_quien.html", {
+        "form": formulario,
         "titular": {"nombre": usuario.get_full_name(), "rut": usuario.username},
         # TEMPORAL: la receta subida en "Mi receta" (temporal.py).
         # PENDIENTE (backend · Guido): última receta del cliente.
         "receta": temporal.receta_del_cliente(usuario.username),
         "parentescos": opciones.PARENTESCOS,
-        "seleccion": leer_solicitud(request),
+        "seleccion": seleccion,
     })
 
 

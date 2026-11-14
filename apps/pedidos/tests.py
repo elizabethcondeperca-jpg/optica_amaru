@@ -217,12 +217,24 @@ class BeneficiarioPruebas(ClienteConConvenio):
         sofia = self.cliente.beneficiarios.get()       # sigue siendo uno solo
         self.assertEqual(sofia.nombre, "Sofía Rojas Pérez")
 
-    def test_rut_invalido_no_avanza(self):
+    def test_rut_invalido_no_avanza_y_conserva_lo_escrito(self):
         r = self.enviar(nombre_beneficiario="Sofía Rojas", rut_beneficiario="22.345.678-0", parentesco="hijo")
-        self.assertRedirects(r, reverse("pedidos:solicitar"), fetch_redirect_response=False)
+        self.assertEqual(r.status_code, 200)                    # misma página, sin redirigir
+        self.assertContains(r, "El dígito verificador del RUT no es correcto.")
+        self.assertContains(r, 'value="Sofía Rojas"')
+        self.assertContains(r, '<option value="hijo" selected>')
         self.assertFalse(self.cliente.beneficiarios.exists())
 
     def test_faltan_datos_no_avanza(self):
         r = self.enviar(nombre_beneficiario="", rut_beneficiario="", parentesco="")
-        self.assertRedirects(r, reverse("pedidos:solicitar"), fetch_redirect_response=False)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Escribe el nombre de la persona que usará los lentes.")
+        self.assertContains(r, "Elige el parentesco.")
+        self.assertContains(r, 'id="beneficiario-otra" checked')
         self.assertFalse(self.cliente.beneficiarios.exists())
+
+    def test_al_volver_del_paso_2_muestra_la_persona_elegida(self):
+        self.enviar(nombre_beneficiario="Sofía Rojas", rut_beneficiario="223456782", parentesco="hijo")
+        r = self.client.get(reverse("pedidos:solicitar"))
+        self.assertContains(r, 'value="22.345.678-2"')
+        self.assertContains(r, '<option value="hijo" selected>')
