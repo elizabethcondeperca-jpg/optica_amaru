@@ -22,6 +22,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from apps.catalogo.models import Armazon
+from apps.recetas.forms import BeneficiarioForm
 from apps.usuarios.views import enmascarar_correo
 
 from . import opciones, temporal
@@ -137,24 +138,30 @@ def solicitar_para_quien(request):
     if request.method == "POST":
         beneficiario = request.POST.get("beneficiario", "titular")
         receta = request.POST.get("receta", "")
-        nombre = request.POST.get("nombre_beneficiario", "").strip()
 
         # Sin receta no se puede pedir: primero el examen visual
         if receta == "sin_receta":
             messages.info(request, "Primero necesitas una receta. Agenda tu examen visual y vuelve a solicitar tus lentes.")
             return redirect("pedidos:solicitar")
-        # TEMPORAL (frontend): validación mínima; el backend usará un formulario
-        if beneficiario == "otra" and not nombre:
-            messages.error(request, "Escribe el nombre de la persona que usará los lentes.")
+        # HU08: datos de la otra persona (si es para el titular no se piden)
+        formulario = BeneficiarioForm(request.POST) if beneficiario == "otra" else None
+        if formulario and not formulario.is_valid():
+            for errores in formulario.errors.values():
+                messages.error(request, errores[0])
             return redirect("pedidos:solicitar")
         if receta not in ("guardada", "subir"):
             messages.error(request, "Elige qué receta vas a usar.")
             return redirect("pedidos:solicitar")
 
-        # PENDIENTE (backend · Guido): guardar la receta subida y el beneficiario
+        # Si ya la registró antes (mismo RUT) se reutiliza: no se duplica.
+        # Para el titular no se crea beneficiario: beneficiario_id queda en None.
+        # PENDIENTE (Jorge, HU10): Pedido.beneficiario a partir de beneficiario_id.
+        # PENDIENTE (backend · Guido, HU05): guardar la receta subida
+        otra_persona = formulario.guardar(usuario) if formulario else None
         guardar_solicitud(request, {
             "beneficiario": beneficiario,
-            "beneficiario_texto": nombre if beneficiario == "otra" else f"{usuario.get_full_name()} (titular)",
+            "beneficiario_id": otra_persona.pk if otra_persona else None,
+            "beneficiario_texto": otra_persona.nombre if otra_persona else f"{usuario.get_full_name()} (titular)",
             "receta": receta,
             "receta_texto": "Receta subida hoy (por revisar)" if receta == "subir" else "Receta cargada",
         })

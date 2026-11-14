@@ -187,3 +187,42 @@ class PanelPersonalPruebas(ConDatosTemporales):
     def test_accion_que_no_corresponde_no_cambia_nada(self):
         self.client.post(reverse("pedidos:personal_accion", args=["OA-0001"]), {"accion": "listo"})
         self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0001")["estado"], "retirado")
+
+
+class BeneficiarioPruebas(ClienteConConvenio):
+    """HU08: para quién son los lentes (paso 1)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.cliente)
+
+    def enviar(self, **datos):
+        return self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "otra", "receta": "subir", **datos})
+
+    def test_para_el_titular_no_crea_beneficiario(self):
+        self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
+        self.assertFalse(self.cliente.beneficiarios.exists())
+        self.assertIsNone(self.client.session["solicitud"]["beneficiario_id"])
+
+    def test_otra_persona_queda_registrada(self):
+        r = self.enviar(nombre_beneficiario="Sofía Rojas", rut_beneficiario="223456782", parentesco="hijo")
+        self.assertRedirects(r, reverse("pedidos:solicitar_lente"), fetch_redirect_response=False)
+        sofia = self.cliente.beneficiarios.get()
+        self.assertEqual(sofia.rut, "22.345.678-2")
+        self.assertEqual(self.client.session["solicitud"]["beneficiario_id"], sofia.pk)
+
+    def test_mismo_rut_reutiliza_y_actualiza(self):
+        self.enviar(nombre_beneficiario="Sofia Rojas", rut_beneficiario="22.345.678-2", parentesco="hijo")
+        self.enviar(nombre_beneficiario="Sofía Rojas Pérez", rut_beneficiario="223456782", parentesco="hijo")
+        sofia = self.cliente.beneficiarios.get()       # sigue siendo uno solo
+        self.assertEqual(sofia.nombre, "Sofía Rojas Pérez")
+
+    def test_rut_invalido_no_avanza(self):
+        r = self.enviar(nombre_beneficiario="Sofía Rojas", rut_beneficiario="22.345.678-0", parentesco="hijo")
+        self.assertRedirects(r, reverse("pedidos:solicitar"), fetch_redirect_response=False)
+        self.assertFalse(self.cliente.beneficiarios.exists())
+
+    def test_faltan_datos_no_avanza(self):
+        r = self.enviar(nombre_beneficiario="", rut_beneficiario="", parentesco="")
+        self.assertRedirects(r, reverse("pedidos:solicitar"), fetch_redirect_response=False)
+        self.assertFalse(self.cliente.beneficiarios.exists())
