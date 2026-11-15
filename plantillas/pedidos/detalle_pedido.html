@@ -58,6 +58,9 @@
     {% elif pedido.estado == "recibido" and pedido.respuesta_empresa == "autorizado" %}
       <h2 id="titulo-estado" class="estado-actual__titulo">¡{{ pedido.empresa }} autorizó tu pedido!</h2>
       <p class="estado-actual__texto">Ahora lo enviamos a fabricar. Estará listo en {{ pedido.plazo }}.</p>
+    {% elif pedido.grupal %}
+      <h2 id="titulo-estado" class="estado-actual__titulo">Listo en {{ pedido.plazo }}</h2>
+      <p class="estado-actual__texto">Estamos preparando los {{ pedido.trabajadores|length }} lentes. Te enviaremos la factura y te avisaremos por correo cuando puedan retirarlos.</p>
     {% else %}
       <h2 id="titulo-estado" class="estado-actual__titulo">Listo en {{ pedido.plazo }}</h2>
       <p class="estado-actual__texto">Te avisaremos por correo cuando puedas retirarlos.</p>
@@ -127,6 +130,13 @@
         {% endif %}
       {% endif %}
     </ul>
+    {# Empresa sin convenio: a quién se factura #}
+    {% if pedido.grupal and pedido.factura %}
+      <dl class="ficha-pedido">
+        <div><dt>Factura</dt><dd>{{ pedido.factura.razon_social }} · RUT {{ pedido.factura.rut }}</dd></div>
+        <div><dt>Neto</dt><dd>{{ pedido.factura.neto_clp }} + IVA {{ pedido.factura.iva_clp }}</dd></div>
+      </dl>
+    {% endif %}
   </details>
 
   <a href="{% url 'contacto:contacto' %}" class="boton boton--secundario">¿Dudas? Contáctanos</a>

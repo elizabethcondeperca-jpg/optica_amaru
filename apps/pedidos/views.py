@@ -140,6 +140,12 @@ def armar_resumen(request):
 @solo_clientes
 def solicitar_para_quien(request):
     usuario = request.user
+    # Empresa sin convenio: pide para varios trabajadores (views_empresa.py)
+    if usuario.tipo_cliente == "empresa":
+        destino = reverse("pedidos:empresa")
+        if request.GET.get("armazon", "").isdigit():
+            destino += f"?armazon={request.GET['armazon']}"
+        return redirect(destino)
     armazon_elegido(request)            # si viene ?armazon=<id> desde el catálogo
     seleccion = leer_solicitud(request)
     formulario = None                   # datos de la otra persona (HU08)

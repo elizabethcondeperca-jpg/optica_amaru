@@ -47,7 +47,7 @@
     </div>
     <p class="admin__intro">
       Recibido el {{ pedido.fecha }} ·
-      {% if pedido.con_convenio %}Convenio {{ pedido.empresa }}{% else %}Cliente particular{% endif %}
+      {% if pedido.con_convenio %}Convenio {{ pedido.empresa }}{% elif pedido.grupal %}Empresa {{ pedido.empresa }} (factura){% else %}Cliente particular{% endif %}
       · Plazo {{ pedido.plazo }}
     </p>
   </div>
@@ -212,7 +212,7 @@
       {# ----------------------------------------------------------------- #}
       <article class="tarjeta-atencion" aria-labelledby="titulo-productos">
         <div class="tarjeta-atencion__cabecera">
-          <h2 id="titulo-productos" class="tarjeta-atencion__titulo">Pedido</h2>
+          <h2 id="titulo-productos" class="tarjeta-atencion__titulo">{% if pedido.grupal %}Pedido grupal · {{ pedido.trabajadores|length }} lentes{% else %}Pedido{% endif %}</h2>
           {% if pedido.con_convenio %}
             <a href="{% url 'lotes:autorizacion' pedido.numero %}" class="admin__enlace">{% include "iconos/documento.svg" %} Autorización de descuento</a>
           {% endif %}
@@ -234,6 +234,18 @@
             {% endif %}
           {% endif %}
         </ul>
+
+        {# Empresa sin convenio: datos para emitir la factura #}
+        {% if pedido.grupal and pedido.factura %}
+          <h3 class="tarjeta-atencion__subtitulo">Factura</h3>
+          <dl class="ficha-atencion">
+            <div><dt>Empresa</dt><dd>{{ pedido.factura.razon_social }}</dd></div>
+            <div><dt>RUT</dt><dd>{{ pedido.factura.rut }}</dd></div>
+            <div><dt>Giro</dt><dd>{{ pedido.factura.giro }}</dd></div>
+            <div><dt>Dirección</dt><dd>{{ pedido.factura.direccion }}</dd></div>
+            <div><dt>Neto</dt><dd>{{ pedido.factura.neto_clp }} + IVA {{ pedido.factura.iva_clp }}</dd></div>
+          </dl>
+        {% endif %}
       </article>
 
       {# ----------------------------------------------------------------- #}
@@ -245,9 +257,10 @@
           {% csrf_token %}
           <input type="hidden" name="accion" value="datos">
           <div class="formulario__campo">
-            <label for="campo-boleta" class="formulario__etiqueta">N° de boleta</label>
-            <input type="text" id="campo-boleta" name="boleta" value="{{ pedido.boleta }}" class="formulario__control" placeholder="Ej.: B-20431">
-            <p class="formulario__ayuda">Va en la autorización de descuento del sindicato.</p>
+            {# A la empresa sin convenio se le factura; al resto, boleta #}
+            <label for="campo-boleta" class="formulario__etiqueta">{% if pedido.grupal %}N° de factura{% else %}N° de boleta{% endif %}</label>
+            <input type="text" id="campo-boleta" name="boleta" value="{{ pedido.boleta }}" class="formulario__control" placeholder="{% if pedido.grupal %}Ej.: F-1203{% else %}Ej.: B-20431{% endif %}">
+            {% if not pedido.grupal %}<p class="formulario__ayuda">Va en la autorización de descuento del sindicato.</p>{% endif %}
           </div>
           <div class="formulario__campo">
             <label for="campo-notas" class="formulario__etiqueta">Nota interna <span class="opcional">(no la ve el cliente)</span></label>
@@ -273,6 +286,23 @@
         </ul>
       </article>
 
+      {% if pedido.grupal %}
+        {# Pedido grupal: cada trabajador con su lente y, si tiene, su receta #}
+        <article class="tarjeta-atencion" aria-labelledby="titulo-trabajadores">
+          <h2 id="titulo-trabajadores" class="tarjeta-atencion__titulo">Trabajadores</h2>
+          <ul class="trabajadores-atencion">
+            {% for trabajador in pedido.trabajadores %}
+              <li>
+                <p class="trabajadores-atencion__nombre">{{ trabajador.nombre }} <span>· {{ trabajador.rut }}</span></p>
+                <p class="tarjeta-atencion__texto">{{ trabajador.detalle }}</p>
+                {% if trabajador.receta_id %}
+                  <p class="receta-atencion">{% include "iconos/documento.svg" %} <a href="{% url 'recetas:ver' trabajador.receta_id %}" target="_blank" rel="noopener">{{ trabajador.receta }}</a></p>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </article>
+      {% else %}
       <article class="tarjeta-atencion" aria-labelledby="titulo-receta">
         <div class="tarjeta-atencion__cabecera">
           <h2 id="titulo-receta" class="tarjeta-atencion__titulo">Receta</h2>
@@ -294,6 +324,7 @@
           <p class="tarjeta-atencion__texto">El cliente no tiene receta cargada en la app.</p>
         {% endif %}
       </article>
+      {% endif %}
 
       {# Historial del pedido: qué, cuándo y quién (HU10, HU11) #}
       <article class="tarjeta-atencion" aria-labelledby="titulo-historial">

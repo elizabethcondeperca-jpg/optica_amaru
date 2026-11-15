@@ -28,7 +28,8 @@
 {# La plantilla utiliza la variable formulario para mostrar valores y errores. #}
 {# PENDIENTE: conectar la vista registro con RegistroForm y guardar la cuenta. #}
 {# PENDIENTE: implementar el envío y la verificación del código por correo. #}
-{# El registro con convenio está bloqueado temporalmente en RegistroForm. #}
+{# Empresa sin convenio: además pide los datos de la empresa (factura) y  #}
+{# el cargo del encargado; sus datos personales son los del encargado.    #}
 {# ========================================================================= #}
 <section class="registro">
   <p class="registro__intro">Te registras una sola vez. La próxima vez solo ingresas con tu RUT y contraseña.</p>
@@ -42,7 +43,7 @@
     {# 1. Tipo de cliente y código de convenio cuando corresponda.           #}
     {# ===================================================================== #}
     <fieldset class="registro__grupo">
-      <legend class="registro__subtitulo"><span class="registro__paso">1</span> Tipo de cliente</legend>
+      <legend class="registro__subtitulo"><span class="registro__paso"></span> Tipo de cliente</legend>
 
       <div class="formulario__campo{% if formulario.tipo_cliente.errors %} formulario__campo--error{% endif %}">
         <label for="campo-tipo-cliente" class="formulario__etiqueta">¿Cómo compras tus lentes?</label>
@@ -97,10 +98,62 @@
     <hr class="registro__separador">
 
     {# ===================================================================== #}
+    {# 1b. Datos de la empresa (solo "Empresa sin convenio").                #}
+    {# A estas empresas la óptica les FACTURA (entrevista 12-11-2026), por   #}
+    {# eso se piden RUT, razón social, giro y dirección. Los datos de abajo  #}
+    {# pasan a ser los del encargado, que es quien entra y hace los pedidos. #}
+    {# Se muestra u oculta con registro.css (data-solo-empresa).             #}
+    {# PENDIENTE (backend · Jorge): agregar a RegistroForm los campos         #}
+    {# empresa_rut, empresa_razon_social, empresa_giro, empresa_direccion y  #}
+    {# empresa_cargo (obligatorios solo con tipo "empresa") y guardarlos en  #}
+    {# un modelo DatosEmpresa. Mientras tanto se piden en el primer pedido   #}
+    {# de la empresa (pedidos/views_empresa.py).                             #}
+    {# ===================================================================== #}
+    <fieldset class="registro__grupo" data-solo-empresa>
+      <legend class="registro__subtitulo"><span class="registro__paso"></span> Datos de la empresa</legend>
+      <p class="formulario__ayuda registro__ayuda-grupo">Para emitir la factura de los lentes de tus trabajadores.</p>
+
+      <div class="formulario__campo{% if formulario.empresa_rut.errors %} formulario__campo--error{% endif %}">
+        <label for="campo-empresa-rut" class="formulario__etiqueta">RUT de la empresa</label>
+        <input id="campo-empresa-rut" type="text" name="empresa_rut" class="formulario__control"{% if formulario.empresa_rut.errors %} aria-invalid="true"{% endif %}
+               placeholder="76.123.456-7" maxlength="12"
+               value="{{ formulario.empresa_rut.value|default_if_none:'' }}">
+        {% include "parciales/_error_campo.html" with campo=formulario.empresa_rut %}
+      </div>
+      <div class="formulario__campo{% if formulario.empresa_razon_social.errors %} formulario__campo--error{% endif %}">
+        <label for="campo-empresa-razon" class="formulario__etiqueta">Razón social</label>
+        <input id="campo-empresa-razon" type="text" name="empresa_razon_social" class="formulario__control"{% if formulario.empresa_razon_social.errors %} aria-invalid="true"{% endif %}
+               placeholder="Ej.: Constructora Andes SpA" maxlength="150" autocomplete="organization"
+               value="{{ formulario.empresa_razon_social.value|default_if_none:'' }}">
+        {% include "parciales/_error_campo.html" with campo=formulario.empresa_razon_social %}
+      </div>
+      <div class="formulario__campo{% if formulario.empresa_giro.errors %} formulario__campo--error{% endif %}">
+        <label for="campo-empresa-giro" class="formulario__etiqueta">Giro</label>
+        <input id="campo-empresa-giro" type="text" name="empresa_giro" class="formulario__control"{% if formulario.empresa_giro.errors %} aria-invalid="true"{% endif %}
+               placeholder="Ej.: Construcción de obras civiles" maxlength="150"
+               value="{{ formulario.empresa_giro.value|default_if_none:'' }}">
+        {% include "parciales/_error_campo.html" with campo=formulario.empresa_giro %}
+      </div>
+      <div class="formulario__campo{% if formulario.empresa_direccion.errors %} formulario__campo--error{% endif %}">
+        <label for="campo-empresa-direccion" class="formulario__etiqueta">Dirección de la empresa</label>
+        <input id="campo-empresa-direccion" type="text" name="empresa_direccion" class="formulario__control"{% if formulario.empresa_direccion.errors %} aria-invalid="true"{% endif %}
+               placeholder="Ej.: Av. Balmaceda 3240, Calama" maxlength="150"
+               value="{{ formulario.empresa_direccion.value|default_if_none:'' }}">
+        {% include "parciales/_error_campo.html" with campo=formulario.empresa_direccion %}
+      </div>
+    </fieldset>
+
+    <hr class="registro__separador" data-solo-empresa>
+
+    {# ===================================================================== #}
     {# 2. Datos personales: nombres, apellidos, RUT, teléfono y domicilio.   #}
     {# ===================================================================== #}
     <fieldset class="registro__grupo">
-      <legend class="registro__subtitulo"><span class="registro__paso">2</span> Tus datos</legend>
+      <legend class="registro__subtitulo"><span class="registro__paso"></span>
+        <span data-no-empresa>Tus datos</span>
+        <span data-solo-empresa>Datos del encargado</span>
+      </legend>
+      <p class="formulario__ayuda registro__ayuda-grupo" data-solo-empresa>Quien hace los pedidos de la empresa. Entrarás con tu RUT personal.</p>
 
       <div class="formulario__campo{% if formulario.first_name.errors %} formulario__campo--error{% endif %}">
         <label for="campo-nombre" class="formulario__etiqueta">
@@ -138,6 +191,17 @@
           required
         >
         {% include "parciales/_error_campo.html" with campo=formulario.last_name %}
+      </div>
+
+      {# Solo empresa: el cargo del encargado #}
+      <div data-solo-empresa>
+        <div class="formulario__campo{% if formulario.empresa_cargo.errors %} formulario__campo--error{% endif %}">
+          <label for="campo-empresa-cargo" class="formulario__etiqueta">Tu cargo en la empresa</label>
+          <input id="campo-empresa-cargo" type="text" name="empresa_cargo" class="formulario__control"{% if formulario.empresa_cargo.errors %} aria-invalid="true"{% endif %}
+                 placeholder="Ej.: Prevencionista de riesgos" maxlength="80"
+                 value="{{ formulario.empresa_cargo.value|default_if_none:'' }}">
+          {% include "parciales/_error_campo.html" with campo=formulario.empresa_cargo %}
+        </div>
       </div>
 
       <div class="formulario__campo{% if formulario.username.errors %} formulario__campo--error{% endif %}">
@@ -183,7 +247,7 @@
     {# 3. Datos de acceso: correo, contraseña y confirmación.                #}
     {# ===================================================================== #}
     <fieldset class="registro__grupo">
-      <legend class="registro__subtitulo"><span class="registro__paso">3</span> Tu cuenta</legend>
+      <legend class="registro__subtitulo"><span class="registro__paso"></span> Tu cuenta</legend>
 
       <div class="formulario__campo{% if formulario.email.errors %} formulario__campo--error{% endif %}">
         <label for="campo-correo" class="formulario__etiqueta">Correo</label>

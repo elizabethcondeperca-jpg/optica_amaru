@@ -81,6 +81,17 @@
 }
 
 /* Número del paso en un círculo coral */
+.registro__tarjeta {
+  counter-reset: paso;
+}
+
+/* El número de cada paso lo pone CSS (1, 2, 3...): así, si se muestra el
+   grupo de la empresa, los números siguen en orden */
+.registro__paso::before {
+  counter-increment: paso;
+  content: counter(paso);
+}
+
 .registro__paso {
   display: grid;
   place-items: center;
@@ -97,6 +108,18 @@
    "Empresa en convenio". Lo hace CSS con :has(), sin JavaScript. */
 .registro__tarjeta:not(:has(#campo-tipo-cliente option[value="convenio"]:checked)) [data-solo-convenio] {
   display: none;
+}
+
+/* Datos de la empresa y del encargado: solo con "Empresa (sin convenio)".
+   Con ese tipo se esconde el título "Tus datos" (data-no-empresa). */
+.registro__tarjeta:not(:has(#campo-tipo-cliente option[value="empresa"]:checked)) [data-solo-empresa],
+.registro__tarjeta:has(#campo-tipo-cliente option[value="empresa"]:checked) [data-no-empresa] {
+  display: none;
+}
+
+/* Ayuda bajo el título de un grupo */
+.registro__ayuda-grupo {
+  margin: -0.5rem 0 0;
 }
 
 /* ---------- Aviso de datos personales ---------- */
