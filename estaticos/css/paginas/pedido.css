@@ -1310,6 +1310,71 @@
   color: var(--color-naranja-oscuro);
 }
 
+/* Enlace al archivo: naranja como los enlaces de la app (no el azul) */
+.tarjeta-receta__archivo a,
+.receta-carga__archivo {
+  color: var(--color-naranja-oscuro);
+}
+
+.tarjeta-receta__archivo a:hover,
+.receta-carga__archivo:hover {
+  color: var(--color-naranja-logo);
+}
+
+/* Recetas de las cargas familiares: una fila por persona con su etiqueta */
+.recetas-cargas__titulo {
+  margin: 0.5rem 0 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1rem;
+}
+
+.recetas-cargas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receta-carga {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--color-borde);
+  border-left: 5px solid var(--color-aviso);
+  border-radius: var(--radio-campo);
+  background: var(--color-pantalla);
+}
+
+/* La vencida se marca en rojo para que no pase desapercibida */
+.receta-carga--vencida {
+  border-left-color: var(--color-error);
+}
+
+.receta-carga__texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.receta-carga__nombre {
+  margin: 0;
+  font-weight: 700;
+}
+
+.receta-carga__fechas {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+.receta-carga__archivo {
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* Formulario para subir otra receta */
 .subir-receta {
   display: flex;

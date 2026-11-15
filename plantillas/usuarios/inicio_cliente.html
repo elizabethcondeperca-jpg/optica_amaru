@@ -52,17 +52,33 @@
   {# Receta vencida (HU06): la del cliente o la de una carga familiar.      #}
   {# Por ahora el aviso es dentro de la app; el correo llega con HU19 y el  #}
   {# enlace a agendar con HU07 (Ciclo 3).                                   #}
+  {# Es UN solo aviso (aunque sean varias personas) y se puede cerrar con   #}
+  {# la ×: vuelve a aparecer a los 7 días o si vence la receta de otra      #}
+  {# persona (aviso_receta.js). En "Mi receta" y al solicitar lentes el     #}
+  {# aviso se sigue viendo siempre, porque ahí sí importa.                  #}
   {# ===================================================================== #}
   {% recetas_vencidas user as vencidas %}
-  {% for persona in vencidas %}
-    <div class="alerta-formulario" role="status">
-      <span class="alerta-formulario__icono">{% include "iconos/alerta.svg" %}</span>
-      <div class="alerta-formulario__texto">
-        <p class="alerta-formulario__titulo">{% if persona %}La receta de {{ persona }} venció{% else %}Tu receta venció{% endif %}</p>
-        <p class="alerta-formulario__detalle">Tiene más de un año. Antes de pedir lentes se necesita un examen visual nuevo: <a href="{% url 'contacto:contacto' %}">agenda por WhatsApp</a>.</p>
+  {% if vencidas %}
+    {# data-clave: quiénes tienen la receta vencida (si cambia, el aviso vuelve) #}
+    <div class="aviso-receta" role="status" data-aviso-receta
+         data-clave="{% for persona in vencidas %}{{ persona|default:'titular' }}|{% endfor %}">
+      <span class="aviso-receta__icono">{% include "iconos/alerta.svg" %}</span>
+      <div class="aviso-receta__texto">
+        <p class="aviso-receta__titulo">
+          {% if vencidas|length == 1 %}
+            {% if vencidas.0 %}La receta de {{ vencidas.0 }} venció{% else %}Tu receta venció{% endif %}
+          {% else %}
+            Recetas vencidas:
+            {% for persona in vencidas %}{% if persona %}la de {{ persona }}{% else %}la tuya{% endif %}{% if not forloop.last %}{% if forloop.revcounter == 2 %} y {% else %}, {% endif %}{% endif %}{% endfor %}
+          {% endif %}
+        </p>
+        <p class="aviso-receta__detalle">{% if vencidas|length == 1 %}Tiene{% else %}Tienen{% endif %} más de un año. Antes de pedir lentes se necesita un examen visual nuevo: <a class="aviso-receta__enlace" href="{% url 'contacto:contacto' %}">agenda por WhatsApp</a>.</p>
       </div>
+      <button type="button" class="aviso-receta__cerrar" data-cerrar-aviso aria-label="Cerrar aviso">
+        {% include "iconos/cerrar.svg" %}
+      </button>
     </div>
-  {% endfor %}
+  {% endif %}
 
   {# ===================================================================== #}
   {# Tarjeta de perfil: ilustración según el tipo de cliente               #}
@@ -231,6 +247,7 @@
 
 {% block scripts %}
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/aviso_receta.js' %}?v={{ version }}"></script>
   {# JavaScript de Bootstrap: hace funcionar el carrusel #}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
           integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
