@@ -81,6 +81,9 @@
               <span>{% include "iconos/calendario.svg" %} {{ pedido.fecha }}</span>
               {% if pedido.con_convenio %}
                 <span>{% include "iconos/sobre.svg" %} {{ pedido.empresa }}{% if pedido.lote %} · {{ pedido.lote }}{% endif %}</span>
+              {% elif pedido.grupal %}
+                {# Empresa sin convenio: pedido grupal con factura #}
+                <span>{% include "iconos/comunidad.svg" %} {{ pedido.empresa }} · {{ pedido.trabajadores|length }} lentes</span>
               {% else %}
                 <span>{% include "iconos/usuario.svg" %} Particular</span>
               {% endif %}

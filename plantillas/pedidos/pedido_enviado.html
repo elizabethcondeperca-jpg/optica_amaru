@@ -34,6 +34,10 @@
     {% if pedido.con_convenio %}
       <span class="estado-pedido estado-pedido--por_autorizar">Por autorizar</span>
       <p class="enviado__texto">Enviaremos tu presupuesto firmado a {{ pedido.empresa }}. Cuando lo autorice, empezamos a fabricar tus lentes.</p>
+    {% elif pedido.grupal %}
+      {# Empresa sin convenio: pedido grupal con factura #}
+      <span class="estado-pedido estado-pedido--recibido">Recibido</span>
+      <p class="enviado__texto">Pedido de {{ pedido.trabajadores|length }} lentes para {{ pedido.empresa }}. Te enviaremos la factura por correo.</p>
     {% else %}
       <span class="estado-pedido estado-pedido--recibido">Recibido</span>
       <p class="enviado__texto">Ya estamos preparando tu pedido.</p>
@@ -47,6 +51,9 @@
     {% if pedido.con_convenio %}
       <li>Tu empresa revisa el pedido y responde a la óptica.</li>
       <li>Si lo autoriza, fabricamos tus lentes.</li>
+    {% elif pedido.grupal %}
+      <li>Te enviamos la factura y pagas por transferencia.</li>
+      <li>Fabricamos los lentes de tus trabajadores.</li>
     {% else %}
       <li>Fabricamos tus lentes.</li>
     {% endif %}

@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views, views_personal
+from . import views, views_empresa, views_personal
 
 app_name = "pedidos"
 
@@ -13,6 +13,10 @@ urlpatterns = [
     path("solicitar/resumen/", views.solicitar_resumen, name="solicitar_resumen"),
     path("solicitar/firmar/", views.firmar_presupuesto, name="firmar"),
     path("solicitar/enviado/", views.pedido_enviado, name="enviado"),
+
+    # Empresa sin convenio: un pedido con varios trabajadores y factura a la empresa
+    path("solicitar/empresa/", views_empresa.pedido_empresa, name="empresa"),
+    path("solicitar/empresa/resumen/", views_empresa.resumen_empresa, name="empresa_resumen"),
 
     # Panel del personal: lista, detalle, acciones y orden de trabajo (HU10-HU12)
     # (van antes de "<str:numero>/" para que "personal" no se lea como un número)

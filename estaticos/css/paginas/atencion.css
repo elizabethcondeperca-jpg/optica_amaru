@@ -1088,3 +1088,35 @@
 .titulo-pedido .estado-lote {
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
+
+/* =============================================================================
+   PEDIDO GRUPAL (empresa sin convenio): lista de trabajadores
+   ============================================================================= */
+.trabajadores-atencion {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trabajadores-atencion li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0;
+}
+
+.trabajadores-atencion li + li {
+  border-top: 1px dashed var(--color-borde);
+}
+
+.trabajadores-atencion__nombre {
+  margin: 0;
+  font-weight: 700;
+}
+
+.trabajadores-atencion__nombre span {
+  font-weight: 500;
+  color: var(--color-texto-suave);
+}

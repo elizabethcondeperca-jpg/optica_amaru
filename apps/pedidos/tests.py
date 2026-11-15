@@ -302,3 +302,78 @@ class RecetaEnPaso1Pruebas(ClienteConConvenio):
     def test_sin_archivo_no_avanza(self):
         r = self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "subir"})
         self.assertContains(r, "Elige una foto (JPG o PNG) o un PDF de tu receta.")
+
+
+# =============================================================================
+# PEDIDO GRUPAL DE EMPRESA SIN CONVENIO (views_empresa.py)
+# =============================================================================
+class PedidoEmpresaPruebas(ConDatosTemporales):
+    """El encargado pide lentes para varios trabajadores y se factura a la empresa."""
+
+    def setUp(self):
+        super().setUp()
+        from django.conf import settings
+        from django.utils import timezone
+
+        self.encargado = get_user_model().objects.create_user(
+            username="15.234.678-6", password="Empresa2026!", rol="cliente", tipo_cliente="empresa",
+            first_name="Paula", last_name="Rojas", email="paula@andes.cl",
+            correo_verificado_en=timezone.now(), datos_personales_leidos_en=timezone.now(),
+            datos_personales_version=settings.VERSION_AVISO_DATOS)
+        self.armazon = Armazon.objects.create(modelo="Steelpro Spy", tipo_uso="seguridad", precio=25000)
+        ArmazonVariante.objects.create(armazon=self.armazon, color="Negro", talla="M", stock=30)
+        self.client.force_login(self.encargado)
+
+    # Datos de la empresa para la factura (se piden en el paso 1)
+    FACTURA = {"empresa_rut": "76.086.428-5", "empresa_razon_social": "Constructora Andes SpA",
+               "empresa_giro": "Construcción", "empresa_direccion": "Calama", "empresa_cargo": "Prevencionista"}
+
+    def fila(self, n, nombre, rut, **extra):
+        datos = {f"t{n}-nombre": nombre, f"t{n}-rut": rut, f"t{n}-armazon": str(self.armazon.pk),
+                 f"t{n}-color": "Negro", f"t{n}-talla": "M"}
+        datos.update({f"t{n}-{campo}": valor for campo, valor in extra.items()})
+        return {**self.FACTURA, **datos}
+
+    def test_solicitar_lleva_al_pedido_de_empresa(self):
+        self.assertRedirects(self.client.get(reverse("pedidos:solicitar")), reverse("pedidos:empresa"))
+
+    def test_pedido_de_dos_trabajadores_queda_con_factura(self):
+        datos = {**self.fila(0, "Juan Pérez", "11.111.111-1"), **self.fila(1, "María Soto", "22.222.222-2")}
+        self.assertRedirects(self.client.post(reverse("pedidos:empresa"), datos), reverse("pedidos:empresa_resumen"))
+
+        resumen = self.client.get(reverse("pedidos:empresa_resumen"))
+        self.assertContains(resumen, "Constructora Andes SpA")
+        self.assertContains(resumen, "$50.000")
+
+        self.assertRedirects(self.client.post(reverse("pedidos:empresa_resumen"), {"acepto": "1"}), reverse("pedidos:enviado"))
+        pedido = temporal.pedidos_del_cliente(self.encargado.username)[0]
+        self.assertTrue(pedido["grupal"])
+        self.assertEqual(len(pedido["trabajadores"]), 2)
+        self.assertEqual(pedido["factura"]["rut"], "76.086.428-5")
+
+    def test_rut_repetido_o_invalido_no_avanza(self):
+        datos = {**self.fila(0, "Juan Pérez", "11.111.111-1"), **self.fila(1, "Otro", "11.111.111-1"),
+                 **self.fila(2, "Sin RUT", "123")}
+        respuesta = self.client.post(reverse("pedidos:empresa"), datos)
+        self.assertContains(respuesta, "Este RUT ya está en la lista.")
+        self.assertContains(respuesta, "Revisa el RUT del trabajador.")
+
+    def test_con_graduacion_pide_receta(self):
+        datos = self.fila(0, "Juan Pérez", "11.111.111-1", graduacion="1", cristal="monofocal")
+        self.assertContains(self.client.post(reverse("pedidos:empresa"), datos), "Elige una foto (JPG o PNG) o un PDF")
+
+        receta = SimpleUploadedFile("receta.pdf", b"%PDF-1.4 prueba", content_type="application/pdf")
+        datos.update({"t0-archivo_receta": receta, "t0-fecha_emision": date.today().isoformat()})
+        self.assertRedirects(self.client.post(reverse("pedidos:empresa"), datos), reverse("pedidos:empresa_resumen"))
+        self.assertEqual(self.encargado.recetas.count(), 1)
+
+    def test_sin_datos_de_factura_no_avanza(self):
+        datos = dict(self.fila(0, "Juan Pérez", "11.111.111-1"), empresa_razon_social="")
+        respuesta = self.client.post(reverse("pedidos:empresa"), datos)
+        self.assertContains(respuesta, "Ingresa la razón social.")
+        self.assertIsNone(temporal.datos_empresa(self.encargado.username))
+
+    def test_particular_no_entra_al_pedido_de_empresa(self):
+        self.encargado.tipo_cliente = "particular"
+        self.encargado.save()
+        self.assertRedirects(self.client.get(reverse("pedidos:empresa")), reverse("pedidos:solicitar"), fetch_redirect_response=False)
