@@ -1017,8 +1017,14 @@ html.filtro-luz-azul body::after {
   background: var(--color-borde);
 }
 
-/* ---------- Mensajes del sistema ---------- */
+/* ---------- Mensajes del sistema ----------
+   Tienen una × para cerrarlos. Al irse se deslizan a la derecha mientras se
+   desvanecen y después se cierra su espacio, para que la página no salte
+   de golpe (estaticos/js/mensajes.js). */
 .mensajes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   max-width: 440px;
   list-style: none;
   margin: var(--espacio-medio) auto 0;
@@ -1026,16 +1032,93 @@ html.filtro-luz-azul body::after {
 }
 
 .mensaje {
-  padding: 0.75rem 1rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.5rem 0.75rem 1rem;
   border-radius: var(--radio-campo);
   font-size: 0.9rem;
   font-weight: 600;
+  overflow: hidden;
+  animation: mensaje-entra 0.3s ease;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.mensaje__texto {
+  flex: 1;
 }
 
 .mensaje--success { background: var(--color-exito-fondo); color: var(--color-exito); }
 .mensaje--warning { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .mensaje--error   { background: var(--color-error-fondo); color: var(--color-error); }
 .mensaje--info    { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
+
+/* Botón × (toma el color del mensaje) */
+.mensaje__cerrar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.mensaje__cerrar:hover {
+  background: rgba(0, 0, 0, 0.06);
+  opacity: 1;
+}
+
+.mensaje__cerrar .icono {
+  width: 16px;
+  height: 16px;
+}
+
+/* Barrita que se va acortando: el tiempo que le queda al mensaje.
+   Se detiene mientras el mouse está encima (para alcanzar a leerlo). */
+.mensaje__tiempo {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  background: currentColor;
+  opacity: 0.35;
+  transform-origin: left;
+  animation: mensaje-tiempo 8s linear forwards;
+}
+
+.mensaje:hover .mensaje__tiempo {
+  animation-play-state: paused;
+}
+
+/* Paso 1 al irse: se desliza a la derecha y se desvanece */
+.mensaje--saliendo {
+  opacity: 0;
+  transform: translateX(40px);
+}
+
+/* Paso 2: se cierra el espacio que ocupaba */
+.mensaje--cerrando {
+  transition: height 0.25s ease, padding 0.25s ease, margin 0.25s ease;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+@keyframes mensaje-entra {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mensaje-tiempo {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
 
 
 /* =============================================================================
