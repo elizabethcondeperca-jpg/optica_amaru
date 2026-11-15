@@ -34,6 +34,19 @@ h3 {
   margin: 0 0 var(--espacio-medio);
 }
 
+/* ---------- Enlaces de texto ----------
+   Los enlaces sueltos (sin clase propia, como el nombre de un archivo o
+   "agenda por WhatsApp") usan el naranja de la app en vez del azul del
+   navegador. Los que tienen clase (botones, menú) mantienen su estilo. */
+a:not([class]) {
+  color: var(--color-naranja-oscuro);
+  text-underline-offset: 2px;
+}
+
+a:not([class]):hover {
+  color: var(--color-naranja-logo);
+}
+
 /* ---------- Contenido principal ---------- */
 .contenido-principal {
   max-width: 440px;               /* ancho de celular; se ajusta en escritorio */

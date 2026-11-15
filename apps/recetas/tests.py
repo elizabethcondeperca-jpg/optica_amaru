@@ -192,6 +192,16 @@ class VerRecetaPruebas(ConDatosTemporales):
     def test_sin_sesion_va_al_ingreso(self):
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
+    def test_mi_receta_muestra_la_vencida_de_una_carga(self):
+        """La receta vencida de una carga queda con su etiqueta en Mi receta."""
+        martin = Beneficiario.objects.create(titular=self.titular, nombre="Martín Soto", rut="9.333.333-0", parentesco="hijo")
+        Receta.objects.create(titular=self.titular, beneficiario=martin, archivo=SimpleUploadedFile("r.pdf", b"x"),
+                              fecha_emision=date.today() - timedelta(days=400))
+        self.client.force_login(self.titular)
+        respuesta = self.client.get(reverse("recetas:mi_receta"))
+        self.assertContains(respuesta, "Recetas de tu familia")
+        self.assertContains(respuesta, "receta-carga--vencida")
+
     def test_mi_receta_enlaza_al_archivo(self):
         self.client.force_login(self.titular)
         self.assertContains(self.client.get(reverse("recetas:mi_receta")), f'href="{self.url}"')

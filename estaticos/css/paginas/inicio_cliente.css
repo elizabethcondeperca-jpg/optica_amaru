@@ -474,3 +474,90 @@
 html.modo-nocturno .carrusel {
   box-shadow: none;
 }
+
+/* =============================================================================
+   AVISO DE RECETA VENCIDA (HU06)
+   En rojo de alerta (como alerta-formulario) porque sin receta vigente no se
+   pueden pedir lentes. Se puede cerrar con la × (aviso_receta.js lo oculta
+   7 días); en "Mi receta" queda la etiqueta "Vencida".
+   ============================================================================= */
+.aviso-receta {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border: 1px solid var(--color-error);
+  border-left-width: 5px;
+  border-radius: var(--radio-campo);
+  background: var(--color-error-fondo);
+  color: var(--color-texto);
+}
+
+/* Cuando la persona lo cierra */
+.aviso-receta[hidden] {
+  display: none;
+}
+
+.aviso-receta__icono {
+  color: var(--color-error);
+}
+
+.aviso-receta__icono .icono {
+  width: 20px;
+  height: 20px;
+}
+
+.aviso-receta__texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.aviso-receta__titulo {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-error);
+}
+
+.aviso-receta__detalle {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Enlace a WhatsApp con el naranja de los enlaces de la app (no el azul) */
+.aviso-receta__enlace {
+  color: var(--color-naranja-oscuro);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.aviso-receta__enlace:hover {
+  color: var(--color-naranja-logo);
+}
+
+/* Botón × para cerrar el aviso */
+.aviso-receta__cerrar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-texto-suave);
+  cursor: pointer;
+}
+
+.aviso-receta__cerrar:hover {
+  background: rgba(155, 28, 28, 0.1);
+  color: var(--color-error);
+}
+
+.aviso-receta__cerrar .icono {
+  width: 16px;
+  height: 16px;
+}

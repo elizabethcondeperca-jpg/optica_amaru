@@ -45,8 +45,17 @@ def mi_receta(request):
         return redirect("recetas:mi_receta")
 
     receta = request.user.recetas.filter(beneficiario__isnull=True).first()   # la más reciente
+
+    # La última receta de cada carga familiar (para que vea si alguna venció)
+    cargas = []
+    for beneficiario in request.user.beneficiarios.all():
+        ultima = beneficiario.recetas.first()
+        if ultima:
+            cargas.append({"nombre": beneficiario.nombre, "receta": ultima.como_dict()})
+
     return render(request, "recetas/mi_receta.html", {
         "receta": receta.como_dict() if receta else None,
+        "cargas": cargas,
     })
 
 
