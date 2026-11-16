@@ -33,6 +33,10 @@ def listado(request):
     if filtros:
         armazones = armazones.filter(**filtros).distinct()
 
+    # Los agotados van al final: primero lo que el cliente sí puede pedir.
+    # sorted() mantiene el orden por modelo dentro de cada grupo.
+    armazones = sorted(armazones, key=lambda armazon: not armazon.tiene_stock())
+
     opciones = ArmazonVariante.objects.filter(armazon__activo=True)
     contexto = {
         "armazones": armazones,

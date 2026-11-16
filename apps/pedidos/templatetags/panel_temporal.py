@@ -19,6 +19,14 @@ register = template.Library()
 
 
 @register.simple_tag
+def senas_pendientes(usuario):
+    """Pedidos del cliente que esperan la seña del 50 % (aviso en Inicio y en el menú)."""
+    if not usuario.is_authenticated:
+        return 0
+    return temporal.senas_pendientes(usuario.username)
+
+
+@register.simple_tag
 def pendientes_personal():
     datos = temporal.leer()
     pedidos = datos["pedidos"]
@@ -29,4 +37,6 @@ def pendientes_personal():
         "recetas": Receta.objects.filter(estado="por_revisar").count(),      # HU06: ya es un modelo
         "lotes_por_revisar": sum(1 for l in datos["lotes"] if l["estado"] == "por_revisar"),
         "lotes_por_responder": sum(1 for l in datos["lotes"] if l["estado"] == "enviado"),
+        # Pago 50/50: pedidos con algo por cobrar y cuánto (particular y sin convenio)
+        "por_cobrar": temporal.por_cobrar(temporal.todos_los_pedidos(datos)),
     }

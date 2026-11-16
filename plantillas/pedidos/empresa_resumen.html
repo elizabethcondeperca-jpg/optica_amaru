@@ -82,9 +82,12 @@
       </dl>
     {% endif %}
 
+    {# 50 % de adelanto y 50 % al retirar #}
+    {% include "pedidos/_forma_pago.html" with adelanto=pedido.adelanto_clp saldo=pedido.saldo_clp %}
+
     <p class="aviso-pedido">
       {% include "iconos/sobre.svg" %}
-      <span>Te enviaremos la factura a {{ factura.correo|default:"tu correo" }}. El pago es por transferencia a la óptica.</span>
+      <span>Te enviaremos la factura a {{ factura.correo|default:"tu correo" }}.</span>
     </p>
 
     <label class="casilla">

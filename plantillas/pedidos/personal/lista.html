@@ -79,6 +79,10 @@
             <p class="fila-pedido__detalle">{{ pedido.descripcion }}</p>
             <div class="fila-pedido__pie">
               <span>{% include "iconos/calendario.svg" %} {{ pedido.fecha }}</span>
+              {# Pago 50/50 pendiente (particular y empresa sin convenio) #}
+              {% if pedido.pago and pedido.pago.estado != "pagado" %}
+                <span class="estado-pago estado-pago--{{ pedido.pago.estado }}">{{ pedido.pago.estado_texto }}</span>
+              {% endif %}
               {% if pedido.con_convenio %}
                 <span>{% include "iconos/sobre.svg" %} {{ pedido.empresa }}{% if pedido.lote %} · {{ pedido.lote }}{% endif %}</span>
               {% elif pedido.grupal %}

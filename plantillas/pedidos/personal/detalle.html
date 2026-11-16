@@ -68,6 +68,10 @@
           {% if pedido.respuesta_empresa == "autorizado" %}
             <p class="aviso-autorizado">{% include "iconos/check.svg" %} {{ pedido.empresa }} autorizó el descuento.</p>
           {% endif %}
+          {% if pedido.pago.estado == "falta_adelanto" %}
+            {# Sin convenio: se fabrica después del adelanto (50 %) #}
+            <p class="aviso-pago">{% include "iconos/alerta.svg" %} Falta la seña de {{ pedido.pago.adelanto_clp }}. Regístrala en "Pago" antes de enviarlo a fabricar.</p>
+          {% endif %}
           <p class="tarjeta-atencion__texto">Revisa la receta y envía el pedido a fabricar. Al hacerlo se crea su orden de trabajo.</p>
           <form method="post" action="{% url 'pedidos:personal_accion' pedido.numero %}" class="formulario-atencion">
             {% csrf_token %}
@@ -204,6 +208,71 @@
               </li>
             {% endfor %}
           </ol>
+        </article>
+      {% endif %}
+
+      {# ----------------------------------------------------------------- #}
+      {# Pago 50 % / 50 % (particular y empresa sin convenio)               #}
+      {# El personal registra el adelanto y el saldo y cómo se pagó.        #}
+      {# ----------------------------------------------------------------- #}
+      {% if pedido.pago %}
+        <article class="tarjeta-atencion" aria-labelledby="titulo-pago">
+          <div class="tarjeta-atencion__cabecera">
+            <h2 id="titulo-pago" class="tarjeta-atencion__titulo">Pago</h2>
+            <span class="estado-pago estado-pago--{{ pedido.pago.estado }}">{{ pedido.pago.estado_texto }}</span>
+          </div>
+          {# Lo que eligió el cliente para la seña #}
+          {% if pedido.pago.estado == "falta_adelanto" %}
+            <p class="pago-cliente{% if pedido.pago.vencido %} pago-cliente--vencido{% endif %}">
+              {% include "iconos/reloj.svg" %}
+              <span>
+                {% if pedido.pago.metodo == "presencial" %}El cliente pagará la seña en la óptica.
+                {% elif pedido.pago.comprobante %}El cliente envió el comprobante de transferencia.
+                {% else %}El cliente aún no elige cómo pagar la seña.{% endif %}
+                {% if pedido.pago.vencido %}<strong>Venció el plazo ({{ pedido.pago.limite }}): el pedido no se inicia.</strong>
+                {% else %}Plazo: {{ pedido.pago.limite }}.{% endif %}
+              </span>
+            </p>
+            {% if pedido.pago.comprobante %}
+              <a href="{% url 'pedidos:comprobante' pedido.numero %}" target="_blank" rel="noopener" class="admin__enlace">
+                {% include "iconos/documento.svg" %} Ver comprobante
+              </a>
+            {% endif %}
+          {% endif %}
+          <ul class="pagos-atencion">
+            <li class="pagos-atencion__linea{% if pedido.pago.adelanto_pagado %} pagos-atencion__linea--pagada{% endif %}">
+              <span class="pagos-atencion__texto">
+                <strong>Seña 50 %</strong>
+                <span>{% if pedido.pago.adelanto_pagado %}Recibido · {{ pedido.pago.adelanto_pagado }}{% else %}Pendiente: antes de fabricar{% endif %}</span>
+              </span>
+              <span class="pagos-atencion__monto">{{ pedido.pago.adelanto_clp }}</span>
+            </li>
+            <li class="pagos-atencion__linea{% if pedido.pago.saldo_pagado %} pagos-atencion__linea--pagada{% endif %}">
+              <span class="pagos-atencion__texto">
+                <strong>Saldo 50 %</strong>
+                <span>{% if pedido.pago.saldo_pagado %}Recibido · {{ pedido.pago.saldo_pagado }}{% else %}Pendiente: al retirar{% endif %}</span>
+              </span>
+              <span class="pagos-atencion__monto">{{ pedido.pago.saldo_clp }}</span>
+            </li>
+          </ul>
+
+          {# Registrar el pago que sigue (primero el adelanto, después el saldo) #}
+          {% if pedido.pago.estado != "pagado" %}
+            <form method="post" action="{% url 'pedidos:personal_accion' pedido.numero %}" class="formulario-pago">
+              {% csrf_token %}
+              <input type="hidden" name="accion" value="{% if pedido.pago.estado == 'falta_adelanto' %}pago_adelanto{% else %}pago_saldo{% endif %}">
+              <div class="formulario__campo">
+                <label for="campo-medio-pago" class="formulario__etiqueta">Cómo pagó</label>
+                <select id="campo-medio-pago" name="medio" class="formulario__control" required>
+                  {% for medio in medios_pago %}<option value="{{ medio }}">{{ medio }}</option>{% endfor %}
+                </select>
+              </div>
+              <button type="submit" class="boton boton--secundario">
+                {% include "iconos/check.svg" %}
+                {% if pedido.pago.estado == "falta_adelanto" %}Registrar seña ({{ pedido.pago.adelanto_clp }}){% else %}Registrar saldo ({{ pedido.pago.saldo_clp }}){% endif %}
+              </button>
+            </form>
+          {% endif %}
         </article>
       {% endif %}
 

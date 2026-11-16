@@ -189,12 +189,37 @@ class PanelPersonalPruebas(ConDatosTemporales):
 
     def test_enviar_a_laboratorio_crea_la_orden(self):
         url = reverse("pedidos:personal_accion", args=["OA-0008"])
+        # Particular: primero el adelanto del 50 % (pago 50/50)
+        self.client.post(url, {"accion": "pago_adelanto", "medio": "Transferencia"})
         self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": temporal.LABORATORIOS[1]})
         pedido = temporal.buscar_pedido(temporal.leer(), "OA-0008")
         self.assertEqual(pedido["estado"], "en_laboratorio")
         self.assertEqual(pedido["orden"]["numero"], "OT-0004")
         self.assertEqual(pedido["historial"][-1]["responsable"], "Luis Flores")
         self.assertEqual(self.client.get(reverse("pedidos:personal_orden", args=["OA-0008"])).status_code, 200)
+
+    def test_sin_adelanto_no_se_envia_a_fabricar(self):
+        url = reverse("pedidos:personal_accion", args=["OA-0008"])
+        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": temporal.LABORATORIOS[1]})
+        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["estado"], "recibido")
+
+    def test_pago_adelanto_y_saldo(self):
+        url = reverse("pedidos:personal_accion", args=["OA-0008"])
+        pago = temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]
+        self.assertEqual(pago["estado"], "falta_adelanto")
+        self.assertEqual(pago["adelanto"] + pago["saldo"], pago["total"])
+        # El saldo no se puede registrar antes del adelanto
+        self.client.post(url, {"accion": "pago_saldo", "medio": "Efectivo"})
+        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]["estado"], "falta_adelanto")
+        self.client.post(url, {"accion": "pago_adelanto", "medio": "Transferencia"})
+        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]["estado"], "falta_saldo")
+        self.client.post(url, {"accion": "pago_saldo", "medio": "Efectivo"})
+        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]["estado"], "pagado")
+
+    def test_filtro_por_cobrar(self):
+        respuesta = self.client.get(reverse("pedidos:personal_lista") + "?estado=por_cobrar")
+        self.assertContains(respuesta, "OA-0008")
+        self.assertContains(respuesta, "Seña pendiente")
 
     def test_listo_y_reasignar_orden(self):
         url = reverse("pedidos:personal_accion", args=["OA-0003"])
@@ -377,3 +402,57 @@ class PedidoEmpresaPruebas(ConDatosTemporales):
         self.encargado.tipo_cliente = "particular"
         self.encargado.save()
         self.assertRedirects(self.client.get(reverse("pedidos:empresa")), reverse("pedidos:solicitar"), fetch_redirect_response=False)
+
+
+class SenaClientePruebas(ConDatosTemporales):
+    """El cliente elige cómo pagar la seña del 50 % (pagar en la óptica o subir el comprobante)."""
+
+    def setUp(self):
+        super().setUp()
+        from django.conf import settings
+        from django.utils import timezone
+        datos = temporal.leer()
+        self.pedido = temporal.buscar_pedido(datos, "OA-0008")       # particular, seña pendiente
+        self.cliente = get_user_model().objects.create_user(
+            username=self.pedido["cliente"]["rut"], password="x", rol="cliente", tipo_cliente="particular",
+            email="ana@correo.cl", correo_verificado_en=timezone.now(), datos_personales_leidos_en=timezone.now(),
+            datos_personales_version=settings.VERSION_AVISO_DATOS)
+        self.client.force_login(self.cliente)
+        self.url = reverse("pedidos:pago", args=["OA-0008"])
+
+    def pago(self):
+        return temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]
+
+    def test_muestra_opciones_y_plazo(self):
+        respuesta = self.client.get(reverse("pedidos:detalle", args=["OA-0008"]))
+        self.assertContains(respuesta, "Pagaré en la óptica")
+        self.assertContains(respuesta, "Pagar por transferencia")
+        self.assertContains(respuesta, self.pago()["limite"])
+
+    def test_pagare_en_la_optica_queda_en_el_historial(self):
+        self.client.post(self.url, {"accion": "presencial"})
+        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0008")
+        self.assertEqual(pedido["pago"]["metodo"], "presencial")
+        self.assertIn("en la óptica", pedido["historial"][-1]["texto"])
+
+    def test_subir_comprobante(self):
+        archivo = SimpleUploadedFile("comprobante.pdf", b"%PDF-1.4 prueba", content_type="application/pdf")
+        self.client.post(self.url, {"accion": "comprobante", "comprobante": archivo})
+        self.assertEqual(self.pago()["metodo"], "transferencia")
+        self.assertEqual(self.client.get(reverse("pedidos:comprobante", args=["OA-0008"])).status_code, 200)
+
+    def test_comprobante_con_extension_no_permitida(self):
+        archivo = SimpleUploadedFile("virus.exe", b"MZ", content_type="application/octet-stream")
+        self.client.post(self.url, {"accion": "comprobante", "comprobante": archivo})
+        self.assertEqual(self.pago()["comprobante"], "")
+
+    def test_otro_cliente_no_ve_el_comprobante(self):
+        archivo = SimpleUploadedFile("comprobante.pdf", b"%PDF-1.4 prueba", content_type="application/pdf")
+        self.client.post(self.url, {"accion": "comprobante", "comprobante": archivo})
+        otro = get_user_model().objects.create_user(username="12.345.678-5", password="x", rol="cliente", email="o@c.cl")
+        self.client.force_login(otro)
+        self.assertEqual(self.client.get(reverse("pedidos:comprobante", args=["OA-0008"])).status_code, 404)
+
+    def test_plazo_de_cinco_dias_habiles(self):
+        from datetime import date
+        self.assertEqual(temporal.sumar_dias_habiles(date(2026, 11, 13), 5), date(2026, 11, 20))   # viernes -> viernes

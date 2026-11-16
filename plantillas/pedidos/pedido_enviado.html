@@ -46,18 +46,24 @@
     <p class="enviado__plazo">{% include "iconos/reloj.svg" %} Listo en {{ pedido.plazo }} desde que se aprueba</p>
   </div>
 
+  {# Sin convenio: cuánto transferir ahora y a dónde #}
+  {% if pedido.pago %}
+    {% include "pedidos/_por_pagar.html" %}
+  {% endif %}
+
   {# Próximos pasos #}
   <ol class="proximos-pasos">
     {% if pedido.con_convenio %}
       <li>Tu empresa revisa el pedido y responde a la óptica.</li>
       <li>Si lo autoriza, fabricamos tus lentes.</li>
     {% elif pedido.grupal %}
-      <li>Te enviamos la factura y pagas por transferencia.</li>
+      <li>Pagas la seña del 50 % (5 días hábiles) y te enviamos la factura.</li>
       <li>Fabricamos los lentes de tus trabajadores.</li>
     {% else %}
+      <li>Pagas la seña del 50 % en la óptica o por transferencia (5 días hábiles).</li>
       <li>Fabricamos tus lentes.</li>
     {% endif %}
-    <li>Te avisamos por correo cuando estén listos para retirar.</li>
+    <li>Te avisamos por correo cuando estén listos para retirar{% if pedido.pago %} y pagas el otro 50 %{% endif %}.</li>
   </ol>
 
 
@@ -69,3 +75,7 @@
 {% endblock %}
 
 {% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/archivo_elegido.js' %}?v={{ version }}"></script>
+{% endblock %}

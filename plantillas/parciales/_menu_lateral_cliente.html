@@ -1,4 +1,4 @@
-{% load static %}
+{% load static panel_temporal %}
 {# ========================================================================= #}
 {# MENÚ LATERAL DEL CLIENTE                                                   #}
 {# Se abre con el botón ☰ del encabezado (js/menu_lateral.js).               #}
@@ -37,6 +37,9 @@
         <a href="{% url 'pedidos:mis_pedidos' %}" class="menu-lateral__enlace"
            {% if activa == "pedidos" %}aria-current="page"{% endif %}>                {# HU13 · Ciclo 2 #}
           {% include "iconos/paquete.svg" %} Mis pedidos
+          {# Seña del 50 % pendiente #}
+          {% senas_pendientes user as senas %}
+          {% if senas %}<span class="menu-lateral__contador">{{ senas }}</span>{% endif %}
         </a>
       </li>
       <li>

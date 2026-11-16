@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.pedidos",    # Pedidos del cliente (Ciclo 2)
     "apps.recetas",    # Receta del cliente (Ciclo 2)
     "apps.lotes",      # Lotes y autorización de descuento (Ciclo 2)
+    "apps.pagos",      # Cuenta para transferencias de la seña del 50 %
 ]
 
 MIDDLEWARE = [
@@ -163,7 +164,7 @@ MEDIA_ROOT = BASE_DIR / "multimedia"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "31"
+VERSION_ESTATICOS = "45"
 
 # =============================================================================
 # ENVÍO DE CORREOS (códigos de verificación y de recuperación de contraseña)

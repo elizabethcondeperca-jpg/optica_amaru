@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static contacto %}
 
 {% block titulo %}Catálogo · Óptica Amaru{% endblock %}
 
@@ -161,6 +161,15 @@
             {# Pedir este modelo (HU09): solo clientes con sesión y si hay stock #}
             {% if user.is_authenticated and user.rol == "cliente" and armazon.tiene_stock %}
               <a href="{% url 'pedidos:solicitar' %}?armazon={{ armazon.pk }}" class="boton boton--naranja producto__pedir">Pedir este modelo</a>
+            {% elif not armazon.tiene_stock %}
+              {# Agotado: se sigue mostrando y se puede preguntar cuándo vuelve #}
+              {# (WhatsApp de la óptica con el mensaje ya escrito)              #}
+              {% with "Hola, quiero saber cuándo vuelve a llegar el armazón "|add:armazon.modelo|add:"." as mensaje %}
+                {% whatsapp_consulta mensaje as enlace_consulta %}
+                <a href="{{ enlace_consulta }}" target="_blank" rel="noopener" class="boton boton--principal producto__pedir producto__consultar">
+                  {% include "iconos/mensaje.svg" %} Consultar llegada
+                </a>
+              {% endwith %}
             {% endif %}
           </div>
         </li>

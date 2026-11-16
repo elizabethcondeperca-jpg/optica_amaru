@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static recetas %}
+{% load static recetas panel_temporal %}
 
 {% block titulo %}Inicio · Óptica Amaru{% endblock %}
 
@@ -221,10 +221,13 @@
       <span class="tarjeta__detalle">Armazones y cristales</span>
     </a>
 
-    <a href="{% url 'pedidos:mis_pedidos' %}" class="tarjeta">                                        {# HU13 · Ciclo 2 #}
+    {# Si hay una seña del 50 % pendiente, un contador lo recuerda hasta pagarla #}
+    {% senas_pendientes user as senas %}
+    <a href="{% url 'pedidos:mis_pedidos' %}" class="tarjeta tarjeta--con-contador">                  {# HU13 · Ciclo 2 #}
+      {% if senas %}<span class="tarjeta__contador" title="Seña pendiente">{{ senas }}</span>{% endif %}
       <span class="tarjeta__icono">{% include "iconos/paquete.svg" %}</span>
       <span class="tarjeta__titulo">Mis pedidos</span>
-      <span class="tarjeta__detalle">Estado e historial</span>
+      <span class="tarjeta__detalle">{% if senas %}Seña pendiente{% else %}Estado e historial{% endif %}</span>
     </a>
 
     <a href="#" class="tarjeta">                                        {# HU07 · Ciclo 3 #}

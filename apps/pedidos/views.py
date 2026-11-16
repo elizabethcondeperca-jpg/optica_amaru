@@ -12,17 +12,22 @@ PENDIENTE (backend · Jorge y Guido): guardar el pedido, la receta, el
 beneficiario y la firma; asignar el número del pedido.
 """
 
+from pathlib import Path
+from uuid import uuid4
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.files.storage import default_storage
 from django.db import transaction
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from apps.catalogo.models import Armazon
+from apps.pagos.models import DatosTransferencia
 from apps.recetas.forms import BeneficiarioForm, RecetaForm
 from apps.recetas.models import un_anio_despues
 from apps.usuarios.views import enmascarar_correo
@@ -124,6 +129,9 @@ def armar_resumen(request):
         "cubre_clp": opciones.pesos(cubre),
         "paga": paga,
         "paga_clp": opciones.pesos(paga),
+        # Sin convenio: 50 % de adelanto y 50 % al retirar
+        "adelanto_clp": opciones.pesos(-(-paga * opciones.PORCENTAJE_ADELANTO // 100)),
+        "saldo_clp": opciones.pesos(paga - (-(-paga * opciones.PORCENTAJE_ADELANTO // 100))),
         "cuotas_maximo": cuotas_maximo,
         "cuotas_opciones": list(range(1, cuotas_maximo + 1)),
         "cuotas": min(int(solicitud.get("cuotas", 3)), cuotas_maximo),
@@ -363,6 +371,7 @@ def pedido_enviado(request):
         return redirect("usuarios:inicio_cliente")
     return render(request, "pedidos/pedido_enviado.html", {
         "pedido": pedido,
+        "cuentas_transferencia": DatosTransferencia.activas(),
         "url_estado": reverse("pedidos:detalle", args=[pedido["numero"]]) if pedido.get("numero") else "",
     })
 
@@ -410,6 +419,8 @@ def linea_de_tiempo(pedido):
     - Las etapas hasta la que alcanzó el estado quedan "hecha".
     - En laboratorio y listo: esa etapa es la "actual" (está pasando ahora).
     - Recibido y por autorizar: la "actual" es la etapa que sigue.
+    - No autorizado (estado "rechazado"): la etapa de la empresa se marca
+      "no_autorizada" y dice "No autorizado por tu empresa".
     """
     etapas = [e for e in ETAPAS if pedido["con_convenio"] or e[0] != "autorizado"]
     claves = [clave for clave, _ in etapas]
@@ -435,7 +446,11 @@ def linea_de_tiempo(pedido):
             estado = "actual"
         else:
             estado = "pendiente"
-        resultado.append({"clave": clave, "texto": texto, "estado": estado, "fecha": fechas.get(clave, "")})
+        fecha = fechas.get(clave, "")
+        # La empresa no autorizó: esa etapa se marca en rojo
+        if clave == "autorizado" and pedido["estado"] == "rechazado":
+            estado, texto, fecha = "no_autorizada", "No autorizado por tu empresa", fechas.get("rechazado", "")
+        resultado.append({"clave": clave, "texto": texto, "estado": estado, "fecha": fecha})
     return resultado
 
 
@@ -450,9 +465,16 @@ def detalle_pedido(request, numero):
 
     return render(request, "pedidos/detalle_pedido.html", {
         "pedido": pedido,
+        "cuentas_transferencia": DatosTransferencia.activas(),
         "etapas": linea_de_tiempo(pedido),
         "volver_url": reverse("pedidos:mis_pedidos"),
     })
+
+
+@solo_clientes
+def imprimir_pedido(request, numero):
+    """Resumen del pedido para descargar o imprimir. No es boleta ni factura."""
+    return render(request, "pedidos/imprimir_pedido.html", {"pedido": buscar_pedido(request, numero)})
 
 
 @solo_clientes
@@ -481,3 +503,74 @@ def decidir_rechazado(request, numero):
         messages.info(request, "Cancelamos tu pedido.")
     temporal.guardar(datos)
     return redirect("pedidos:detalle", numero=numero)
+
+
+# =============================================================================
+# SEÑA DEL 50 % (particular y empresa sin convenio)
+# El cliente elige cómo pagará la seña:
+#   - "presencial": paga en la óptica dentro de 5 días hábiles. Queda una nota
+#     en el historial para que el personal lo tenga presente.
+#   - "comprobante": transfiere y sube el comprobante (foto o PDF).
+# Si no elige nada ("lo haré después"), el pedido queda con la seña pendiente
+# y se le recuerda en Inicio y en Mis pedidos.
+# TEMPORAL (frontend): se guarda en temporal.py y el archivo en
+# multimedia/temporal/comprobantes/.
+# PENDIENTE (backend · Jorge): modelo Pago con el comprobante.
+# =============================================================================
+@solo_clientes
+def elegir_pago(request, numero):
+    if request.method != "POST":
+        return redirect("pedidos:detalle", numero=numero)
+    datos = temporal.leer()
+    pedido = temporal.buscar_pedido(datos, numero)
+    if pedido is None or pedido["cliente"]["rut"] != request.user.username:
+        raise Http404("No encontramos ese pedido.")
+    pago = pedido.get("pago")
+    # Siempre vuelve al estado del pedido (ahí se ve lo que eligió)
+    volver = reverse("pedidos:detalle", args=[numero])
+    if not pago or pago["estado"] != "falta_adelanto":
+        return redirect(volver)
+
+    nombre = temporal.nombre_de(request.user)
+    accion = request.POST.get("accion")
+
+    if accion == "presencial":
+        pago["metodo"] = "presencial"
+        temporal.registrar(pedido, f"El cliente pagará la seña del 50 % ({pago['adelanto_clp']}) "
+                                   f"en la óptica, antes del {pago['limite']}", nombre, "pago_presencial")
+        messages.success(request, f"Listo. Te esperamos en la óptica antes del {pago['limite']} para pagar la seña.")
+
+    elif accion == "comprobante":
+        archivo = request.FILES.get("comprobante")
+        extension = Path(archivo.name).suffix.lower().lstrip(".") if archivo else ""
+        if not archivo:
+            messages.error(request, "Elige la foto o el PDF del comprobante.")
+            return redirect(volver)
+        if extension not in opciones.EXTENSIONES_COMPROBANTE:
+            messages.error(request, "El comprobante debe ser una foto (JPG o PNG) o un PDF.")
+            return redirect(volver)
+        if archivo.size > opciones.TAMANO_COMPROBANTE_MB * 1024 * 1024:
+            messages.error(request, f"El comprobante no puede pesar más de {opciones.TAMANO_COMPROBANTE_MB} MB.")
+            return redirect(volver)
+        # Nombre al azar: el comprobante tiene datos bancarios del cliente
+        ruta = default_storage.save(f"temporal/comprobantes/{numero}_{uuid4().hex}.{extension}", archivo)
+        pago.update(metodo="transferencia", comprobante=ruta)
+        temporal.registrar(pedido, f"El cliente envió el comprobante de la seña ({pago['adelanto_clp']})",
+                           nombre, "pago_comprobante")
+        messages.success(request, "Recibimos tu comprobante. La óptica lo revisa y empieza a fabricar.")
+    else:
+        return redirect(volver)
+
+    temporal.guardar(datos)
+    return redirect(volver)
+
+
+@login_required(login_url="usuarios:ingresar")
+def ver_comprobante(request, numero):
+    """El comprobante solo lo ven el cliente del pedido y el personal de la óptica."""
+    pedido = temporal.buscar_pedido(temporal.leer(), numero)
+    es_dueno = pedido and pedido["cliente"]["rut"] == request.user.username
+    es_personal = request.user.rol in ("trabajador", "gerente")
+    if not pedido or not (es_dueno or es_personal) or not (pedido.get("pago") or {}).get("comprobante"):
+        raise Http404("No encontramos ese comprobante.")
+    return FileResponse(default_storage.open(pedido["pago"]["comprobante"], "rb"))

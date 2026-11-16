@@ -1025,6 +1025,12 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   --fondo-grupo: linear-gradient(135deg, #833AB4 0%, #C13584 55%, #E1306C 100%);
 }
 
+/* Cuenta para transferencias (apps/pagos): gris oscuro, como una tarjeta bancaria */
+.grupo-contacto--transferencia {
+  --color-grupo: #1A1A1A;
+  --fondo-grupo: linear-gradient(135deg, #1A1A1A 0%, #3A3330 100%);
+}
+
 /* Cabecera de color con ícono, título, texto y número del paso */
 .grupo-contacto__cabecera {
   position: relative;
@@ -1117,4 +1123,96 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   .formulario__tres-columnas {
     grid-template-columns: repeat(3, 1fr);
   }
+}
+
+
+/* =============================================================================
+   CUENTAS PARA TRANSFERENCIAS (apps/pagos): tarjetas tipo bancaria
+   ============================================================================= */
+.cuentas__nueva {
+  align-self: flex-start;
+  justify-self: start;
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.cuentas__nueva .icono {
+  width: 18px;
+  height: 18px;
+}
+
+.cuentas-banco {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cuenta-banco {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1rem;
+  border-radius: var(--radio-borde);
+  background: linear-gradient(135deg, #1A1A1A 0%, #3A3330 100%);
+  color: #FFFFFF;
+  box-shadow: var(--sombra-suave);
+}
+
+/* Desactivada: gris y apagada */
+.cuenta-banco--inactiva {
+  background: linear-gradient(135deg, #8A817C 0%, #A69D98 100%);
+  opacity: 0.75;
+}
+
+.cuenta-banco p {
+  margin: 0;
+}
+
+.cuenta-banco__cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cuenta-banco__banco {
+  font-family: var(--fuente-titulos);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.cuenta-banco__numero {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.cuenta-banco__titular,
+.cuenta-banco__correo {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.cuenta-banco__correo .icono {
+  width: 15px;
+  height: 15px;
+}
+
+.cuenta-banco__acciones {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.cuenta-banco__acciones form {
+  margin: 0;
 }
