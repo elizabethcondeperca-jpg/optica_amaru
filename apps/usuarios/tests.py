@@ -17,7 +17,7 @@ from unittest.mock import patch
 from django.contrib.auth.hashers import check_password, make_password
 from django.core import mail
 
-from .models import CodigoVerificacion, Usuario
+from .models import CodigoVerificacion, DatosEmpresa, Usuario
 from .servicios import (
     ESPERA_REENVIO_SEGUNDOS,
     MAX_ENVIOS_POR_HORA,
@@ -880,3 +880,63 @@ class VerificacionCorreoPruebas(TestCase):
             self.assertLessEqual(respuesta.context["segundos_reenvio"], 30)
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(CodigoVerificacion.objects.count(), 1)
+
+
+# =============================================================================
+# REGISTRO DE EMPRESA SIN CONVENIO (DatosEmpresa)
+# Datos de la empresa para la factura + datos del encargado.
+# =============================================================================
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class RegistroEmpresaPruebas(TestCase):
+    def datos(self, **cambios):
+        """Un registro de empresa válido; cambios reemplaza algunos campos."""
+        datos = {
+            "tipo_cliente": "empresa",
+            "empresa_rut": "76.086.428-5",
+            "empresa_razon_social": "Constructora Andes SpA",
+            "empresa_giro": "Construcción",
+            "empresa_direccion": "Av. Balmaceda 3240, Calama",
+            "empresa_cargo": "Prevencionista de riesgos",
+            "first_name": "Paula",
+            "last_name": "Rojas",
+            "username": "15.234.678-6",
+            "email": "paula@andes.cl",
+            "telefono": "+56912345678",
+            "domicilio": "Calle de prueba 123",
+            "codigo_convenio": "",
+            "password1": "RegistroSeguro2026!",
+            "password2": "RegistroSeguro2026!",
+        }
+        datos.update(cambios)
+        return datos
+
+    def registrar(self, **cambios):
+        return self.client.post(reverse("usuarios:registro"), self.datos(**cambios))
+
+    def test_crea_encargado_con_datos_de_empresa(self):
+        self.assertRedirects(self.registrar(), reverse("usuarios:verificar_correo"))
+        encargado = Usuario.objects.get(username="15.234.678-6")
+        self.assertEqual(encargado.tipo_cliente, "empresa")
+        self.assertEqual(encargado.datos_empresa.razon_social, "Constructora Andes SpA")
+        self.assertEqual(encargado.datos_empresa.cargo, "Prevencionista de riesgos")
+
+    def test_rut_de_empresa_queda_formateado(self):
+        self.registrar(empresa_rut="760864285")
+        self.assertEqual(DatosEmpresa.objects.get().rut, "76.086.428-5")
+
+    def test_faltan_datos_de_empresa(self):
+        respuesta = self.registrar(empresa_razon_social="", empresa_giro="")
+        self.assertContains(respuesta, "Ingresa la razón social.")
+        self.assertContains(respuesta, "Ingresa el giro de la empresa.")
+        self.assertFalse(Usuario.objects.exists())
+
+    def test_rut_de_empresa_invalido(self):
+        self.assertEqual(self.registrar(empresa_rut="76.086.428-1").status_code, 200)
+        self.assertFalse(Usuario.objects.exists())
+        self.assertFalse(DatosEmpresa.objects.exists())
+
+    def test_particular_ignora_datos_de_empresa(self):
+        # Aunque lleguen datos de empresa, un particular no los guarda
+        self.assertRedirects(self.registrar(tipo_cliente="particular"), reverse("usuarios:verificar_correo"))
+        self.assertTrue(Usuario.objects.filter(username="15.234.678-6").exists())
+        self.assertFalse(DatosEmpresa.objects.exists())

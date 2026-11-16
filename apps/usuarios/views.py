@@ -23,7 +23,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from apps.catalogo.models import Armazon
 import math
-from .models import CodigoVerificacion, Usuario
+from .models import CodigoVerificacion, Usuario, DatosEmpresa
 from .servicios import (
     MENSAJE_SOLICITUD_RECUPERACION, 
     ESPERA_REENVIO_SEGUNDOS, MAX_INTENTOS, 
@@ -153,7 +153,8 @@ def ingresar_personal(request):
 @sensitive_post_parameters("password1", "password2")
 @require_http_methods(["GET", "POST"])
 def registro(request):
-    """Crea una cuenta de cliente y solicita verificar su correo."""
+    """Crea una cuenta de cliente (y los datos de su empresa si es
+    "Empresa sin convenio") y solicita verificar su correo."""
 
     # Una cuenta con sesión abierta vuelve a su flujo correspondiente.
     if request.user.is_authenticated:
@@ -175,8 +176,22 @@ def registro(request):
         usuario.correo_verificado_en = None
 
         try:
+            # Se guardan ambos registros o ninguno.
             with transaction.atomic():
                 usuario.save()
+
+                # Empresa sin convenio: sus datos para la factura
+                if usuario.tipo_cliente == "empresa":
+                    datos = formulario.cleaned_data
+
+                    DatosEmpresa.objects.create(
+                        usuario=usuario,
+                        rut=datos["empresa_rut"],
+                        razon_social=datos["empresa_razon_social"],
+                        giro=datos["empresa_giro"],
+                        direccion=datos["empresa_direccion"],
+                        cargo=datos["empresa_cargo"],
+                    )
 
         except IntegrityError:
             formulario.add_error(

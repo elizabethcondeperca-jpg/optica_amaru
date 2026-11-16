@@ -69,6 +69,40 @@ class Usuario(AbstractUser):
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.get_rol_display()})"
 
+
+class DatosEmpresa(models.Model):
+    """Datos de la empresa representada por una cuenta de cliente.
+
+    Solo para "Empresa (sin convenio)": la cuenta (Usuario) es la del
+    encargado, que entra con SU RUT. A estas empresas la óptica les hace
+    factura, por eso se guardan RUT, razón social, giro y dirección
+    (entrevista con la clienta, 12-11-2026).
+    """
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="datos_empresa",
+    )
+    rut = models.CharField(
+        "RUT de la empresa",
+        max_length=12,
+        validators=[validar_rut],
+    )
+    razon_social = models.CharField("razón social", max_length=150)
+    giro = models.CharField(max_length=150)
+    direccion = models.CharField("dirección", max_length=150)
+    cargo = models.CharField("cargo del encargado", max_length=80)
+
+    def save(self, *args, **kwargs):
+        # Guarda el RUT siempre con puntos y guion (76.123.456-7)
+        self.rut = formatear_rut(self.rut)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.razon_social} ({self.rut})"
+
+
 class CodigoVerificacion(models.Model):
     """Código temporal para verificar correo o recuperar contraseña."""
 
