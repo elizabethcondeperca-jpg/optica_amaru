@@ -16,12 +16,15 @@ Pasos:
     2. solicitar/empresa/resumen/  montos, datos de la factura y aceptar
     3. solicitar/enviado/          la misma pantalla de "pedido enviado"
 
+Datos de la empresa para la factura: vienen del registro (modelo
+DatosEmpresa de apps/usuarios, usuario.datos_empresa). En el paso 1 se
+muestran cerrados y se pueden cambiar; si la cuenta se creó antes de que el
+registro los pidiera, se piden ahí la primera vez y se guardan en el modelo.
+
 TEMPORAL (frontend): la lista se guarda en la sesión entre el paso 1 y 2, y
-al aceptar el pedido queda en temporal.py como los demás pedidos. Los datos
-de la empresa para la factura también quedan en temporal.py (se piden en
-el paso 1 la primera vez y después se pueden cambiar).
+al aceptar el pedido queda en temporal.py como los demás pedidos.
 PENDIENTE (backend · Jorge): modelos Pedido y PedidoTrabajador (o líneas
-del pedido), DatosEmpresa (pedirlos en el registro) y la factura.
+del pedido) y la factura.
 """
 
 import re
@@ -36,6 +39,7 @@ from django.utils import timezone
 from apps.catalogo.models import Armazon
 from apps.recetas.forms import RecetaForm
 from apps.recetas.models import un_anio_despues
+from apps.usuarios.models import DatosEmpresa
 from apps.usuarios.validadores import normalizar_rut
 
 from . import opciones, temporal
@@ -92,11 +96,25 @@ CAMPOS_FACTURA = [
 
 
 def datos_factura(usuario):
-    """Datos de la empresa para la factura (TEMPORAL: temporal.py), con los del encargado."""
-    empresa = temporal.datos_empresa(usuario.username)
+    """
+    Datos de la empresa para la factura, con los del encargado.
+
+    Vienen de DatosEmpresa (se guardan al registrarse). Devuelve None si la
+    cuenta aún no los tiene (cuentas creadas antes de que el registro los pidiera).
+    """
+    empresa = DatosEmpresa.objects.filter(usuario=usuario).first()
     if empresa is None:
         return None
-    return dict(empresa, encargado=usuario.get_full_name(), correo=usuario.email)
+    datos = {campo: getattr(empresa, campo) for campo, _ in CAMPOS_FACTURA}
+    return dict(datos, encargado=usuario.get_full_name(), correo=usuario.email)
+
+
+def guardar_factura(usuario, factura):
+    """Guarda en DatosEmpresa los datos que el encargado revisó o cambió en el paso 1."""
+    DatosEmpresa.objects.update_or_create(
+        usuario=usuario,
+        defaults={campo: factura[campo] for campo, _ in CAMPOS_FACTURA},
+    )
 
 
 def leer_factura(request):
@@ -275,7 +293,7 @@ def pedido_empresa(request):
         elif not validar_filas(request, filas, armazones):
             messages.error(request, "Revisa los datos marcados en rojo. Si alguien necesita graduación, vuelve a elegir su receta.")
         else:
-            temporal.guardar_datos_empresa(request.user.username, factura)
+            guardar_factura(request.user, factura)
             guardar_recetas(request.user, filas)
             for fila in filas:
                 fila.pop("errores", None)

@@ -103,11 +103,10 @@
     {# eso se piden RUT, razón social, giro y dirección. Los datos de abajo  #}
     {# pasan a ser los del encargado, que es quien entra y hace los pedidos. #}
     {# Se muestra u oculta con registro.css (data-solo-empresa).             #}
-    {# PENDIENTE (backend · Jorge): agregar a RegistroForm los campos         #}
-    {# empresa_rut, empresa_razon_social, empresa_giro, empresa_direccion y  #}
-    {# empresa_cargo (obligatorios solo con tipo "empresa") y guardarlos en  #}
-    {# un modelo DatosEmpresa. Mientras tanto se piden en el primer pedido   #}
-    {# de la empresa (pedidos/views_empresa.py).                             #}
+    {# RegistroForm valida empresa_rut, empresa_razon_social, empresa_giro,  #}
+    {# empresa_direccion y empresa_cargo (obligatorios solo con tipo         #}
+    {# "empresa") y la vista los guarda en DatosEmpresa. El pedido de la     #}
+    {# empresa los usa para la factura (pedidos/views_empresa.py).           #}
     {# ===================================================================== #}
     <fieldset class="registro__grupo" data-solo-empresa>
       <legend class="registro__subtitulo"><span class="registro__paso"></span> Datos de la empresa</legend>
