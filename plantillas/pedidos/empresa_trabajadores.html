@@ -25,8 +25,9 @@
 {#   filas: trabajadores ya escritos (con sus errores si los hubo).        #}
 {#   armazones: [{pk, modelo, tipo, precio_clp, colores, tallas}].         #}
 {#   cristales: tipos de cristal (para quien necesita graduación).        #}
-{#   factura: datos de la empresa (rut, razon_social, giro, direccion,     #}
-{#     cargo) o None la primera vez. errores_factura: lo que falta.        #}
+{#   factura: datos de la empresa del registro (rut, razon_social, giro,  #}
+{#     direccion, cargo) o None si la cuenta no los tiene.               #}
+{#     errores_factura: lo que falta.                                      #}
 {#   maximo: cuántos trabajadores se pueden agregar.                      #}
 {#                                                                         #}
 {# Campos que envía (POST, con enctype) por cada trabajador N:             #}
@@ -44,10 +45,9 @@
 
     {# ===================================================================== #}
     {# Datos de la empresa para la factura                                   #}
-    {# La primera vez se abren para llenarlos; después se ve solo la razón    #}
-    {# social y se pueden cambiar (<details>).                               #}
-    {# TEMPORAL (frontend): se guardan en temporal.py.                       #}
-    {# PENDIENTE (backend · Jorge): pedirlos en el registro (DatosEmpresa).  #}
+    {# Vienen del registro (DatosEmpresa): se ve solo la razón social y se    #}
+    {# pueden cambiar (<details>). Si la cuenta es antigua y no los tiene,    #}
+    {# se abren para llenarlos una vez. Al continuar se guardan en el modelo.#}
     {# ===================================================================== #}
     <details class="factura-empresa"{% if not factura.razon_social or errores_factura %} open{% endif %}>
       <summary class="factura-empresa__resumen">

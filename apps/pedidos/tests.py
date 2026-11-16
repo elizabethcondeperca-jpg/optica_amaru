@@ -13,6 +13,7 @@ from . import temporal
 
 from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.convenios.models import Convenio
+from apps.usuarios.models import DatosEmpresa
 
 
 class ConDatosTemporales(TestCase):
@@ -396,7 +397,26 @@ class PedidoEmpresaPruebas(ConDatosTemporales):
         datos = dict(self.fila(0, "Juan Pérez", "11.111.111-1"), empresa_razon_social="")
         respuesta = self.client.post(reverse("pedidos:empresa"), datos)
         self.assertContains(respuesta, "Ingresa la razón social.")
-        self.assertIsNone(temporal.datos_empresa(self.encargado.username))
+        self.assertFalse(DatosEmpresa.objects.filter(usuario=self.encargado).exists())
+
+    def test_usa_los_datos_del_registro(self):
+        DatosEmpresa.objects.create(usuario=self.encargado, rut="76.086.428-5", razon_social="Minera Calama SpA",
+                                    giro="Minería", direccion="Av. Granaderos 1500, Calama", cargo="Jefa de bodega")
+        paso1 = self.client.get(reverse("pedidos:empresa"))
+        self.assertContains(paso1, "Minera Calama SpA")
+        self.assertNotContains(paso1, 'class="factura-empresa" open')    # cerrado: ya tiene los datos
+
+    def test_cambiar_los_datos_en_el_pedido_actualiza_el_registro(self):
+        DatosEmpresa.objects.create(usuario=self.encargado, rut="76.086.428-5", razon_social="Nombre antiguo",
+                                    giro="Construcción", direccion="Calama", cargo="Prevencionista")
+        self.client.post(reverse("pedidos:empresa"), self.fila(0, "Juan Pérez", "11.111.111-1"))
+        empresa = DatosEmpresa.objects.get(usuario=self.encargado)
+        self.assertEqual(empresa.razon_social, "Constructora Andes SpA")
+        self.assertEqual(DatosEmpresa.objects.filter(usuario=self.encargado).count(), 1)
+
+    def test_cuenta_sin_datos_los_guarda_en_el_modelo(self):
+        self.client.post(reverse("pedidos:empresa"), self.fila(0, "Juan Pérez", "11.111.111-1"))
+        self.assertEqual(DatosEmpresa.objects.get(usuario=self.encargado).cargo, "Prevencionista")
 
     def test_particular_no_entra_al_pedido_de_empresa(self):
         self.encargado.tipo_cliente = "particular"

@@ -213,22 +213,8 @@ def siguiente_numero(datos):
     return f"OA-{max(numeros, default=0) + 1:04d}"
 
 
-# =============================================================================
-# EMPRESAS SIN CONVENIO: datos para la factura
-# TEMPORAL (frontend): se guardan aquí por RUT del encargado.
-# PENDIENTE (backend · Jorge): modelo DatosEmpresa (OneToOne con Usuario)
-# con rut, razon_social, giro, direccion y cargo_encargado, y pedirlos en
-# RegistroForm (los campos ya están en plantillas/usuarios/registro.html).
-# =============================================================================
-def datos_empresa(rut_encargado):
-    """Los datos de la empresa del encargado, o None si aún no los ingresa."""
-    return leer().get("empresas", {}).get(rut_encargado)
-
-
-def guardar_datos_empresa(rut_encargado, empresa):
-    datos = leer()
-    datos.setdefault("empresas", {})[rut_encargado] = empresa
-    guardar(datos)
+# Los datos de las empresas sin convenio para la factura ya no van aquí:
+# están en el modelo DatosEmpresa (apps/usuarios), que se llena al registrarse.
 
 
 def agregar_pedido(pedido):
