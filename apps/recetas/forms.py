@@ -35,6 +35,26 @@ class BeneficiarioForm(forms.Form):
         return beneficiario
 
 
+class GraduacionForm(forms.ModelForm):
+    """Graduación que el personal copia de la receta (para la orden de trabajo, HU12).
+
+    Todos los campos son opcionales; los rangos se validan en el modelo.
+    """
+
+    class Meta:
+        model = Receta
+        fields = ["od_esfera", "od_cilindro", "od_eje", "od_adicion",
+                  "oi_esfera", "oi_cilindro", "oi_eje", "oi_adicion", "distancia_pupilar"]
+
+    def clean(self):
+        datos = super().clean()
+        # Un cilindro sin eje no se puede fabricar
+        for ojo, nombre in (("od", "derecho"), ("oi", "izquierdo")):
+            if datos.get(f"{ojo}_cilindro") and datos.get(f"{ojo}_eje") is None and f"{ojo}_eje" not in self.errors:
+                self.add_error(f"{ojo}_eje", f"Escribe el eje del ojo {nombre}: tiene cilindro.")
+        return datos
+
+
 TAMANO_MAXIMO_MB = 5
 MENSAJE_ARCHIVO = "Elige una foto (JPG o PNG) o un PDF de tu receta."
 MENSAJE_FECHA = "Escribe la fecha de emisión que aparece en la receta."
