@@ -384,10 +384,7 @@
         {% if receta %}
           <p class="receta-atencion">{% include "iconos/documento.svg" %} {% if receta.url %}<a href="{{ receta.url }}" target="_blank" rel="noopener">{{ receta.archivo }}</a>{% else %}{{ receta.archivo }}{% endif %}</p>
           <p class="tarjeta-atencion__texto">Emitida {{ receta.emitida }} · vence {{ receta.vence }}</p>
-          {% if receta.invitado %}
-            {# Receta de un invitado (sin cuenta): no pasa por "Recetas por revisar" #}
-            <p class="tarjeta-atencion__nota">La subió sin cuenta: revisa la fecha al abrir el archivo.</p>
-          {% elif receta.estado == "por_revisar" %}
+          {% if receta.estado == "por_revisar" %}
             <a href="{% url 'recetas:por_revisar' %}" class="admin__enlace">Revisar su fecha {% include "iconos/flecha_derecha.svg" %}</a>
           {% elif receta.revisada_por %}
             <p class="tarjeta-atencion__nota">La revisó {{ receta.revisada_por }} el {{ receta.revisada_el }}.</p>

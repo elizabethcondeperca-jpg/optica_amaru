@@ -128,12 +128,15 @@ def enviar_aviso_pedido(request, pedido, aviso):
 
 
 def enviar_receta_vencida(request, receta):
-    """Avisa al titular que su receta (o la de su carga) venció y debe agendar un examen."""
-    correo = receta.titular.email
+    """Avisa al titular (o al invitado) que su receta o la de su carga venció y debe agendar un examen."""
+    if receta.invitado:
+        correo, nombre = receta.invitado.correo, receta.invitado.nombres
+    else:
+        correo, nombre = receta.titular.email, receta.titular.first_name or receta.titular.get_full_name()
     if not correo:
         return False
     contexto = {
-        "nombre": receta.titular.first_name or receta.titular.get_full_name(),
+        "nombre": nombre,
         "carga": receta.beneficiario.nombre if receta.beneficiario else "",
         "emitida": f"{receta.fecha_emision:%d/%m/%Y}",
         "url_contacto": request.build_absolute_uri(reverse("contacto:contacto")),

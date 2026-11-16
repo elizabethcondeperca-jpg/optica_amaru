@@ -30,7 +30,6 @@ urlpatterns = [
     path("invitado/pedido/resumen/", views_invitado.resumen_invitado, name="invitado_resumen"),
     path("invitado/pedido/firmar/", views_invitado.firmar_invitado, name="invitado_firmar"),
     path("invitado/pedido/enviado/", views_invitado.enviado_invitado, name="invitado_enviado"),
-    path("invitado/<str:numero>/receta/", views_invitado.receta_invitado, name="invitado_receta"),   # solo personal
 
     # Panel del personal: lista, detalle, acciones y orden de trabajo (HU10-HU12)
     # (van antes de "<str:numero>/" para que "personal" no se lea como un número)
