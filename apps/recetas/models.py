@@ -38,6 +38,42 @@ class Beneficiario(models.Model):
         return f"{self.nombre} ({self.get_parentesco_display()} de {self.titular.get_full_name()})"
 
 
+class ClienteInvitado(models.Model):
+    """Persona que pide sin crear una cuenta (modo invitado, HU32).
+
+    Se crea al firmar el presupuesto, uno por pedido: el RUT lo escribe el
+    invitado y nadie lo comprueba, así que no se reutiliza ni se mezcla con
+    los datos de otro pedido. Está aquí, junto a Beneficiario, porque es el
+    dueño de la receta que sube.
+    PENDIENTE (backend · Jorge): Pedido.invitado apuntando a este modelo.
+    """
+
+    nombres = models.CharField(max_length=60)
+    apellidos = models.CharField(max_length=60)
+    rut = models.CharField("RUT", max_length=12, validators=[validar_rut])
+    correo = models.EmailField()
+    telefono = models.CharField("teléfono", max_length=15)
+    correo_verificado_en = models.DateTimeField("fecha de verificación del correo")
+    # Ley N° 21.719: qué versión del aviso de datos personales leyó y cuándo
+    datos_personales_version = models.CharField("versión del aviso leído", max_length=30)
+    datos_personales_leidos_en = models.DateTimeField("fecha de toma de conocimiento")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "cliente invitado"
+        verbose_name_plural = "clientes invitados"
+
+    def save(self, *args, **kwargs):
+        self.rut = formatear_rut(self.rut)
+        super().save(*args, **kwargs)
+
+    def get_full_name(self):
+        return f"{self.nombres} {self.apellidos}"
+
+    def __str__(self):
+        return f"{self.get_full_name()} ({self.rut}, sin cuenta)"
+
+
 def un_anio_despues(fecha):
     """Fecha en que vence la receta (un año después de la emisión)."""
     try:
@@ -81,7 +117,9 @@ class Receta(models.Model):
         ("vencida", "Vencida"),
     ]
 
-    titular = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recetas")
+    # El dueño es el titular (cliente con cuenta) o un invitado: uno de los dos, nunca ambos
+    titular = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="recetas")
+    invitado = models.ForeignKey(ClienteInvitado, on_delete=models.CASCADE, null=True, blank=True, related_name="recetas")
     # Vacío si la receta es del titular
     beneficiario = models.ForeignKey(Beneficiario, on_delete=models.CASCADE, null=True, blank=True, related_name="recetas")
     archivo = models.FileField(upload_to=ruta_receta, validators=[FileExtensionValidator(["jpg", "jpeg", "png", "pdf"])])
@@ -111,6 +149,14 @@ class Receta(models.Model):
 
     class Meta:
         ordering = ["-subida_en"]          # la más reciente primero
+        constraints = [models.CheckConstraint(
+            condition=models.Q(titular__isnull=False, invitado__isnull=True) | models.Q(titular__isnull=True, invitado__isnull=False),
+            name="receta_de_titular_o_invitado",
+        )]
+
+    def duenio(self):
+        """Quien subió la receta: el Usuario titular o el ClienteInvitado."""
+        return self.titular or self.invitado
 
     def vence(self):
         return un_anio_despues(self.fecha_emision)
@@ -155,7 +201,10 @@ class Receta(models.Model):
         """Los datos que usan las plantillas (fechas como texto), con la misma
         forma que tenían las recetas TEMPORALES de apps/pedidos/temporal.py."""
         persona = self.beneficiario
-        titular = self.titular.get_full_name() or self.titular.username
+        if self.invitado:
+            titular, rut = f"{self.invitado.get_full_name()} (sin cuenta)", self.invitado.rut
+        else:
+            titular, rut = self.titular.get_full_name() or self.titular.username, self.titular.username
         return {
             "pk": self.pk,
             "archivo": self.nombre_original,
@@ -170,10 +219,10 @@ class Receta(models.Model):
             "revisada_el": f"{timezone.localtime(self.revisada_en):%d/%m/%Y}" if self.revisada_en else "",
             # De quién es la receta: el titular o su carga
             "cliente": f"{persona.nombre} (carga de {titular})" if persona else titular,
-            "rut": persona.rut if persona else self.titular.username,
+            "rut": persona.rut if persona else rut,
             "graduacion": self.graduacion(),                    # None si aún no se copia
         }
 
     def __str__(self):
-        persona = self.beneficiario.nombre if self.beneficiario else self.titular.get_full_name()
+        persona = self.beneficiario.nombre if self.beneficiario else self.duenio().get_full_name()
         return f"Receta de {persona} (emitida {self.fecha_emision:%d/%m/%Y})"

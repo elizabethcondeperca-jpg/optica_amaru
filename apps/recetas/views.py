@@ -69,7 +69,7 @@ def mi_receta(request):
 # =============================================================================
 @solo_personal
 def por_revisar(request):
-    recetas = Receta.objects.select_related("titular", "beneficiario", "revisada_por")
+    recetas = Receta.objects.select_related("titular", "invitado", "beneficiario", "revisada_por")
     return render(request, "recetas/por_revisar.html", {
         "pendientes": [r.como_dict() for r in recetas.filter(estado="por_revisar")],
         "revisadas": [r.como_dict() for r in recetas.exclude(estado="por_revisar")],
