@@ -51,4 +51,25 @@ class Convenio(models.Model):
         return self.vigente_hasta >= timezone.localdate()
 
     def __str__(self):
-        return f"{self.empresa} ({self.codigo})"
+        return f"{self.empresa} ({self.codigo})"
+
+
+class AreaConvenio(models.Model):
+    """Área de un sindicato con su propio descuento y cuotas (HU43, RF43).
+    El trabajador elige la suya al pedir; se lee y guarda con apps/convenios/areas.py."""
+
+    convenio = models.ForeignKey(Convenio, on_delete=models.CASCADE, related_name="areas")
+    nombre = models.CharField(max_length=60)
+    tipo_descuento = models.CharField("tipo de descuento", max_length=10, choices=Convenio.TIPOS_DESCUENTO, default="porcentaje")
+    valor_descuento = models.PositiveIntegerField("valor del descuento")
+    cuotas_maximo = models.PositiveSmallIntegerField(
+        "máximo de cuotas", validators=[MinValueValidator(1), MaxValueValidator(12)])
+
+    class Meta:
+        ordering = ["id"]   # el orden en que la gerente las agregó
+        constraints = [
+            models.UniqueConstraint(fields=["convenio", "nombre"], name="area_unica_por_convenio"),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} ({self.convenio.empresa})"

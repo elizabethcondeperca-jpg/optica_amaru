@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.usuarios.decoradores import solo_gerente
 
-from . import areas as areas_convenio   # HU43 · TEMPORAL (frontend)
+from . import areas as areas_convenio   # HU43
 from .forms import ConvenioForm
 from .models import Convenio
 

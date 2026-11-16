@@ -6,41 +6,39 @@ Administración), cada una con su propio descuento (porcentaje o monto fijo) y
 su máximo de cuotas. El trabajador elige su área en el resumen del pedido y
 se usa ese descuento en vez del general del convenio.
 
-TEMPORAL (frontend): las áreas se guardan en apps/pedidos/temporal.py
-(multimedia/temporal/datos_temporales.json), por el pk del convenio.
-PENDIENTE (backend · Guido): modelo AreaConvenio (ForeignKey a Convenio) con
-nombre, tipo_descuento, valor_descuento y cuotas_maximo, y un formset en
-ConvenioForm. Las funciones de abajo devuelven diccionarios con esas mismas
-claves, para que las plantillas no cambien al pasar al modelo.
+Las áreas se guardan en el modelo AreaConvenio. Las funciones de abajo
+reciben y devuelven diccionarios con las claves nombre, tipo_descuento,
+valor_descuento y cuotas_maximo, que es lo que usan las plantillas.
 """
 
-from apps.pedidos import temporal
+from django.db import transaction
+
 from apps.pedidos.opciones import pesos
 
-from .models import Convenio
+from .models import AreaConvenio, Convenio
 
 TIPOS = dict(Convenio.TIPOS_DESCUENTO)   # {"porcentaje": "...", "monto": "..."}
 CUOTAS_MINIMO, CUOTAS_MAXIMO = 1, 12      # los mismos límites del convenio
+CAMPOS = ("nombre", "tipo_descuento", "valor_descuento", "cuotas_maximo")
 
 
 # =============================================================================
-# LEER Y GUARDAR (TEMPORAL)
+# LEER Y GUARDAR
 # =============================================================================
 def areas_de(convenio):
     """Las áreas del convenio, en el orden en que la gerente las agregó."""
-    # Si el archivo temporal aún no existe, no hay áreas (y no se crea solo por leer).
-    if convenio is None or convenio.pk is None or not temporal.ruta_archivo().exists():
+    if convenio is None or convenio.pk is None:
         return []
-    return temporal.leer().get("areas_convenio", {}).get(str(convenio.pk), [])
+    return list(convenio.areas.values(*CAMPOS))
 
 
+@transaction.atomic
 def guardar_areas(convenio, areas):
-    """Guarda las áreas del convenio. Si no hay áreas ni las había, no toca el archivo."""
-    if not areas and not areas_de(convenio):
-        return
-    datos = temporal.leer()
-    datos.setdefault("areas_convenio", {})[str(convenio.pk)] = areas
-    temporal.guardar(datos)
+    """Deja el convenio con exactamente estas áreas (ya validadas)."""
+    # ponytail: borra y vuelve a crear. Sirve mientras nada apunte a AreaConvenio
+    # (el pedido guarda el nombre del área); si aparece una ForeignKey, actualizar por id.
+    convenio.areas.all().delete()
+    AreaConvenio.objects.bulk_create(AreaConvenio(convenio=convenio, **area) for area in areas)
 
 
 def buscar_area(convenio, nombre):

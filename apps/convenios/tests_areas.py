@@ -1,4 +1,5 @@
-"""Pruebas de las áreas del convenio (HU43 · frontend con datos TEMPORALES)."""
+"""Pruebas de las áreas del convenio (HU43). Las áreas van en AreaConvenio;
+el pedido todavía se guarda en los datos TEMPORALES."""
 
 import shutil
 import tempfile
