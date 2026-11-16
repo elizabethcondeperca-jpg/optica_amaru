@@ -27,7 +27,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from apps.catalogo.models import Armazon
-from apps.convenios import areas as areas_convenio   # HU43 · TEMPORAL
+from apps.convenios import areas as areas_convenio   # HU43
 from apps.pagos.models import DatosTransferencia
 from apps.recetas.forms import BeneficiarioForm, RecetaForm
 from apps.recetas.models import un_anio_despues
