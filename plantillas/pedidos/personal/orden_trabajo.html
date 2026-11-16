@@ -22,8 +22,11 @@
 {# abre el diálogo del navegador, donde también se puede guardar en PDF.   #}
 {#                                                                         #}
 {# Lo que necesita (PENDIENTE backend · Jorge): pedido, orden y receta.    #}
-{# PENDIENTE (backend · Guido): graduación de la receta (esfera, cilindro, #}
-{# eje, adición y distancia pupilar) cuando exista el modelo Receta.       #}
+{# receta.graduacion: {od, oi: {esfera, cilindro, eje, adicion}, dp} como  #}
+{# texto, o None si el personal no la ha copiado (la tabla sale en blanco  #}
+{# para llenarla a mano). Se guarda por POST a recetas:graduacion.         #}
+{# PENDIENTE (frontend): formulario para copiar la graduación; mientras    #}
+{# tanto se escribe en /administracion/ > Recetas.                         #}
 {# ======================================================================= #}
 <article class="hoja" aria-labelledby="titulo-orden">
 
@@ -61,13 +64,15 @@
       <tr><th scope="col">Ojo</th><th scope="col">Esfera</th><th scope="col">Cilindro</th><th scope="col">Eje</th><th scope="col">Adición</th></tr>
     </thead>
     <tbody>
-      <tr><th scope="row">Derecho</th><td></td><td></td><td></td><td></td></tr>
-      <tr><th scope="row">Izquierdo</th><td></td><td></td><td></td><td></td></tr>
+      {% with g=receta.graduacion %}
+      <tr><th scope="row">Derecho</th><td>{{ g.od.esfera }}</td><td>{{ g.od.cilindro }}</td><td>{{ g.od.eje }}</td><td>{{ g.od.adicion }}</td></tr>
+      <tr><th scope="row">Izquierdo</th><td>{{ g.oi.esfera }}</td><td>{{ g.oi.cilindro }}</td><td>{{ g.oi.eje }}</td><td>{{ g.oi.adicion }}</td></tr>
+      {% endwith %}
     </tbody>
   </table>
   <p class="hoja__nota">
     Según la receta {% if receta %}{{ receta.archivo }} (emitida {{ receta.emitida }}){% else %}adjunta{% endif %}.
-    Distancia pupilar: ________ mm
+    Distancia pupilar: {{ receta.graduacion.dp|default:"________" }} mm
   </p>
 
   {% if orden.observaciones %}

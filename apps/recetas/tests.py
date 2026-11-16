@@ -117,6 +117,51 @@ class RecetasPorRevisarPruebas(ConDatosTemporales):
         self.assertEqual(self.reciente.estado, "por_revisar")
 
 
+class GraduacionPruebas(RecetasPorRevisarPruebas):
+    """El personal copia la graduación de la receta y sale en la orden de trabajo (HU12)."""
+
+    DATOS = {"od_esfera": "-1.75", "od_cilindro": "-0.50", "od_eje": "90", "oi_esfera": "1.25", "distancia_pupilar": "62"}
+
+    def guardar(self, **cambios):
+        return self.client.post(reverse("recetas:graduacion", args=[self.reciente.pk]), {**self.DATOS, **cambios})
+
+    def test_sin_graduacion_es_none(self):
+        self.assertIsNone(self.reciente.como_dict()["graduacion"])
+
+    def test_guarda_y_la_entrega_como_texto(self):
+        self.assertRedirects(self.guardar(), reverse("recetas:por_revisar"))
+        self.reciente.refresh_from_db()
+        graduacion = self.reciente.como_dict()["graduacion"]
+        self.assertEqual(graduacion["od"], {"esfera": "-1.75", "cilindro": "-0.50", "eje": "90°", "adicion": ""})
+        self.assertEqual(graduacion["oi"]["esfera"], "+1.25")
+        self.assertEqual(graduacion["dp"], "62")
+
+    def test_rechaza_valores_que_no_existen(self):
+        for cambios in ({"od_esfera": "-1.80"}, {"od_eje": "200"}, {"od_eje": ""}, {"distancia_pupilar": "20"}):
+            self.guardar(**cambios)
+            self.reciente.refresh_from_db()
+            self.assertIsNone(self.reciente.graduacion(), cambios)
+
+    def test_el_cliente_no_puede_guardarla(self):
+        self.client.force_login(self.reciente.titular)
+        self.assertEqual(self.guardar().status_code, 403)
+
+    def test_no_redirige_a_otro_sitio(self):
+        self.assertRedirects(self.guardar(volver="https://malo.example/"), reverse("recetas:por_revisar"))
+
+    def test_sale_en_la_orden_de_trabajo(self):
+        from apps.pedidos import temporal
+        self.guardar()
+        datos = temporal.leer()
+        temporal.buscar_pedido(datos, "OA-0003")["receta_id"] = self.reciente.pk
+        temporal.guardar(datos)
+        orden = self.client.get(reverse("pedidos:personal_orden", args=["OA-0003"]))
+        self.assertContains(orden, "<td>-1.75</td>")
+        self.assertContains(orden, "Distancia pupilar: 62 mm")
+        # Sin graduación, la tabla sale en blanco para llenarla a mano
+        self.assertContains(self.client.get(reverse("pedidos:personal_orden", args=["OA-0004"])), "________ mm")
+
+
 class RecetaModeloPruebas(ConDatosTemporales):
     """HU05: modelo Receta (archivo, beneficiario y vencimiento)."""
 

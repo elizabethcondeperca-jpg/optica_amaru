@@ -9,13 +9,15 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 
 from apps.pedidos import correos
 from apps.pedidos.views_personal import panel_de, solo_personal
 
-from .forms import RecetaForm
+from .forms import GraduacionForm, RecetaForm
 from .models import Receta
 
 
@@ -92,6 +94,30 @@ def ver_receta(request, pk):
         raise Http404("No encontramos esa receta.")
     # inline: el navegador la abre (PDF o imagen) en vez de descargarla
     return FileResponse(receta.archivo.open("rb"), filename=receta.nombre_original, as_attachment=False)
+
+
+@solo_personal
+def guardar_graduacion(request, pk):
+    """
+    Guarda la graduación que el personal copia de la receta (sale en la orden
+    de trabajo, HU12). POST con los campos de GraduacionForm: od_esfera,
+    od_cilindro, od_eje, od_adicion, oi_esfera, oi_cilindro, oi_eje,
+    oi_adicion y distancia_pupilar (todos opcionales). "volver" es la
+    dirección a la que regresa (por defecto, Recetas por revisar).
+    """
+    volver = request.POST.get("volver", "")
+    if not url_has_allowed_host_and_scheme(volver, allowed_hosts={request.get_host()}):
+        volver = reverse("recetas:por_revisar")
+    if request.method == "POST":
+        formulario = GraduacionForm(request.POST, instance=get_object_or_404(Receta, pk=pk))
+        if formulario.is_valid():
+            formulario.save()
+            messages.success(request, "Guardamos la graduación de la receta.")
+        else:
+            for campo, errores in formulario.errors.items():
+                etiqueta = formulario.fields[campo].label if campo in formulario.fields else ""
+                messages.error(request, f"{etiqueta}: {errores[0]}" if etiqueta else errores[0])
+    return redirect(volver)
 
 
 @solo_personal

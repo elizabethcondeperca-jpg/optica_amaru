@@ -13,4 +13,5 @@ urlpatterns = [
     # Panel del personal
     path("por-revisar/", views.por_revisar, name="por_revisar"),
     path("por-revisar/<int:pk>/", views.marcar_receta, name="marcar"),
+    path("<int:pk>/graduacion/", views.guardar_graduacion, name="graduacion"),
 ]
