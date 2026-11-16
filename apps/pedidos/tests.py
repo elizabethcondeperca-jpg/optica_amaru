@@ -241,6 +241,25 @@ class PanelPersonalPruebas(ConDatosTemporales):
         self.assertEqual(pedido["orden"]["responsable"], "Luis Flores")
         self.assertIn("Reasignada a Luis Flores", [p["texto"] for p in pedido["orden"]["historial"]])
 
+    def test_listo_avisa_al_cliente_por_correo(self):
+        """HU19: al quedar listo, el cliente recibe dónde y cuándo retirar."""
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0003"]), {"accion": "listo"})
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ["jorge.mamani@correo.cl"])
+        self.assertIn("OA-0003", correo.subject)
+        self.assertIn("cédula de identidad", correo.body)
+        self.assertIn(reverse("pedidos:detalle", args=["OA-0003"]), correo.body)
+        self.assertNotIn("saldo", correo.body)                 # con convenio no hay pago 50/50
+
+    def test_si_el_correo_falla_el_pedido_queda_listo_y_se_anota(self):
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+                               EMAIL_HOST="localhost", EMAIL_PORT=1, EMAIL_TIMEOUT=1):
+            self.client.post(reverse("pedidos:personal_accion", args=["OA-0003"]), {"accion": "listo"})
+        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0003")
+        self.assertEqual(pedido["estado"], "listo")
+        self.assertIn("No se pudo enviar el correo de aviso", pedido["historial"][-1]["texto"])
+
     def test_accion_que_no_corresponde_no_cambia_nada(self):
         self.client.post(reverse("pedidos:personal_accion", args=["OA-0001"]), {"accion": "listo"})
         self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0001")["estado"], "retirado")

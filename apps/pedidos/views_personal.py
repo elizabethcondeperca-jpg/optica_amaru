@@ -20,7 +20,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from . import opciones, temporal
+from . import correos, opciones, temporal
 from apps.recetas.models import Receta, un_anio_despues
 
 
@@ -195,8 +195,10 @@ def accion_pedido(request, numero):
         if pedido.get("orden"):
             pedido["orden"]["historial"].append({"texto": "Recibida del laboratorio: lentes listos",
                                                  "fecha": temporal.ahora(), "responsable": responsable})
-        # PENDIENTE (backend · Guido): avisar al cliente por correo (HU19)
-        messages.success(request, f"El pedido {numero} quedó listo para retiro.")
+        # El cliente se entera por correo (HU19)
+        avisado = correos.enviar_aviso_pedido(request, pedido, "listo")
+        messages.success(request, f"El pedido {numero} quedó listo para retiro. "
+                         + ("Avisamos al cliente por correo." if avisado else "No pudimos avisarle por correo: llámalo."))
 
     # ----- Cancelar (solo antes de fabricar) -----
     elif accion == "cancelar" and estado in ("recibido", "por_autorizar"):
