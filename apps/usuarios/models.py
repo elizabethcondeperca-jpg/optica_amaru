@@ -109,6 +109,7 @@ class CodigoVerificacion(models.Model):
     PROPOSITOS = [
         ("verificar_correo", "Verificar correo"),
         ("recuperar_contrasena", "Recuperar contraseña"),
+        ("firmar_presupuesto", "Firmar presupuesto"),
     ]
 
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="codigos_verificacion",)

@@ -1,100 +1,219 @@
 /* =============================================================================
-   FIRMA DEL PRESUPUESTO · Óptica Amaru (pedidos/firmar_presupuesto.html · HU24)
-   1. Recuadro para dibujar la firma con el dedo o el mouse (canvas).
-   2. "Borrar firma" limpia el recuadro.
-   3. Guarda el dibujo como imagen en el campo oculto name="firma".
-   4. Activa "Firmar y enviar pedido" solo con la casilla marcada y la
-      firma dibujada (o el código de 6 dígitos completo).
-   Las pestañas "Dibujar firma" / "Código por correo" son solo CSS (:has).
+   FIRMA DEL PRESUPUESTO · Óptica Amaru
+
+   - Permite elegir firma dibujada o código por correo.
+   - Guarda el dibujo como PNG en el campo oculto.
+   - Permite borrar la firma.
+   - Activa el envío cuando se acepta el presupuesto y:
+       * existe una firma dibujada, o
+       * hay seis dígitos y el código no está marcado como vencido.
+
+   El envío del correo y los contadores se gestionan por separado.
+   La validación definitiva siempre corresponde al servidor.
    ============================================================================= */
 
-const formularioFirma = document.querySelector("[data-firma]");
+(function iniciarFirmaPresupuesto() {
+  "use strict";
 
-if (formularioFirma) {
-  const lienzo = formularioFirma.querySelector("[data-firma-lienzo]");
-  const pincel = lienzo.getContext("2d");
-  const campoImagen = formularioFirma.querySelector("[data-firma-imagen]");
-  const botonBorrar = formularioFirma.querySelector("[data-firma-borrar]");
-  const casillaAcepto = formularioFirma.querySelector("[data-firma-acepto]");
-  const botonEnviar = formularioFirma.querySelector("[data-firma-enviar]");
-  const campoCodigo = formularioFirma.querySelector("[data-codigo-valor]");
+  const formulario = document.querySelector("[data-firma]");
+  if (!formulario) return;
+
+  const lienzo = formulario.querySelector("[data-firma-lienzo]");
+  const campoImagen = formulario.querySelector("[data-firma-imagen]");
+  const botonBorrar = formulario.querySelector("[data-firma-borrar]");
+  const casillaAcepto = formulario.querySelector("[data-firma-acepto]");
+  const botonEnviar = formulario.querySelector("[data-firma-enviar]");
+  const campoCodigo = formulario.querySelector("[data-codigo-valor]");
+  const bloqueCodigo = formulario.querySelector("[data-codigo]");
+  const opcionesMetodo = formulario.querySelectorAll("[data-firma-metodo]");
+
+  if (!casillaAcepto || !botonEnviar) return;
+
+  const pincel = lienzo ? lienzo.getContext("2d") : null;
 
   let dibujando = false;
   let hayFirma = false;
+  let punteroActivo = null;
 
-  // Trazo negro, redondeado y un poco grueso para que se vea bien
-  pincel.lineWidth = 4;
-  pincel.lineCap = "round";
-  pincel.lineJoin = "round";
-  pincel.strokeStyle = "#1A1A1A";
-
-  /* ---------- 1. Dibujar ---------- */
-  // Convierte la posición del dedo o mouse a coordenadas del canvas
-  // (el canvas mide 600 x 260 pero en pantalla se ve más chico).
-  function posicion(evento) {
-    const medidas = lienzo.getBoundingClientRect();
-    return {
-      x: (evento.clientX - medidas.left) * (lienzo.width / medidas.width),
-      y: (evento.clientY - medidas.top) * (lienzo.height / medidas.height),
-    };
-  }
-
-  lienzo.addEventListener("pointerdown", function (evento) {
-    dibujando = true;
-    lienzo.setPointerCapture(evento.pointerId);
-    const punto = posicion(evento);
-    pincel.beginPath();
-    pincel.moveTo(punto.x, punto.y);
-  });
-
-  lienzo.addEventListener("pointermove", function (evento) {
-    if (!dibujando) return;
-    const punto = posicion(evento);
-    pincel.lineTo(punto.x, punto.y);
-    pincel.stroke();
-    hayFirma = true;
-  });
-
-  function terminarTrazo() {
-    if (!dibujando) return;
-    dibujando = false;
-    // 3. Guarda la firma como imagen PNG para enviarla al backend
-    if (hayFirma) {
-      campoImagen.value = lienzo.toDataURL("image/png");
-    }
-    revisarBoton();
-  }
-
-  lienzo.addEventListener("pointerup", terminarTrazo);
-  lienzo.addEventListener("pointerleave", terminarTrazo);
-
-  /* ---------- 2. Borrar ---------- */
-  botonBorrar.addEventListener("click", function () {
-    pincel.clearRect(0, 0, lienzo.width, lienzo.height);
-    hayFirma = false;
-    campoImagen.value = "";
-    revisarBoton();
-  });
-
-  /* ---------- 4. Activar el botón de enviar ---------- */
   function metodoElegido() {
-    return formularioFirma.querySelector("[data-firma-metodo]:checked").value;
+    const seleccionado = formulario.querySelector(
+      "[data-firma-metodo]:checked"
+    );
+
+    return seleccionado ? seleccionado.value : "";
   }
 
   function revisarBoton() {
-    let firmado;
-    if (metodoElegido() === "dibujo") {
-      firmado = hayFirma;
-    } else {
-      firmado = campoCodigo && campoCodigo.value.length === 6;
+    const metodo = metodoElegido();
+    let firmado = false;
+
+    if (metodo === "dibujo") {
+      firmado = Boolean(
+        hayFirma &&
+        campoImagen &&
+        campoImagen.value
+      );
+    } else if (metodo === "codigo") {
+      firmado = Boolean(
+        campoCodigo &&
+        bloqueCodigo &&
+        /^[0-9]{6}$/.test(campoCodigo.value) &&
+        bloqueCodigo.dataset.vencido !== "1"
+      );
     }
+
     botonEnviar.disabled = !(firmado && casillaAcepto.checked);
   }
 
+  /* ---------- Dibujo de la firma ---------- */
+
+  if (lienzo && pincel && campoImagen) {
+    // Evita desplazar la página mientras se firma con el dedo.
+    lienzo.style.touchAction = "none";
+
+    pincel.lineWidth = 4;
+    pincel.lineCap = "round";
+    pincel.lineJoin = "round";
+    pincel.strokeStyle = "#1A1A1A";
+
+    function posicion(evento) {
+      const medidas = lienzo.getBoundingClientRect();
+
+      if (!medidas.width || !medidas.height) return null;
+
+      return {
+        x: (evento.clientX - medidas.left) *
+          (lienzo.width / medidas.width),
+        y: (evento.clientY - medidas.top) *
+          (lienzo.height / medidas.height),
+      };
+    }
+
+    lienzo.addEventListener("pointerdown", function (evento) {
+      if (metodoElegido() !== "dibujo") return;
+      if (dibujando || !evento.isPrimary) return;
+      if (evento.pointerType === "mouse" && evento.button !== 0) return;
+
+      const punto = posicion(evento);
+      if (!punto) return;
+
+      evento.preventDefault();
+
+      dibujando = true;
+      punteroActivo = evento.pointerId;
+
+      lienzo.setPointerCapture(evento.pointerId);
+      pincel.beginPath();
+      pincel.moveTo(punto.x, punto.y);
+    });
+
+    lienzo.addEventListener("pointermove", function (evento) {
+      if (!dibujando || evento.pointerId !== punteroActivo) return;
+
+      const punto = posicion(evento);
+      if (!punto) return;
+
+      evento.preventDefault();
+
+      pincel.lineTo(punto.x, punto.y);
+      pincel.stroke();
+      hayFirma = true;
+    });
+
+    function terminarTrazo(evento) {
+      if (!dibujando) return;
+
+      if (evento && evento.pointerId !== punteroActivo) return;
+
+      const identificador = punteroActivo;
+
+      dibujando = false;
+      punteroActivo = null;
+
+      if (
+        identificador !== null &&
+        lienzo.hasPointerCapture(identificador)
+      ) {
+        lienzo.releasePointerCapture(identificador);
+      }
+
+      if (hayFirma) {
+        campoImagen.value = lienzo.toDataURL("image/png");
+      }
+
+      revisarBoton();
+    }
+
+    lienzo.addEventListener("pointerup", terminarTrazo);
+    lienzo.addEventListener("pointercancel", terminarTrazo);
+    lienzo.addEventListener("lostpointercapture", terminarTrazo);
+
+    if (botonBorrar) {
+      botonBorrar.addEventListener("click", function () {
+        terminarTrazo();
+
+        pincel.clearRect(0, 0, lienzo.width, lienzo.height);
+        pincel.beginPath();
+
+        hayFirma = false;
+        campoImagen.value = "";
+
+        revisarBoton();
+      });
+    }
+
+    opcionesMetodo.forEach(function (opcion) {
+      opcion.addEventListener("change", function () {
+        terminarTrazo();
+        revisarBoton();
+      });
+    });
+  } else {
+    opcionesMetodo.forEach(function (opcion) {
+      opcion.addEventListener("change", revisarBoton);
+    });
+  }
+
+  /* ---------- Aceptación y escritura del código ---------- */
+
   casillaAcepto.addEventListener("change", revisarBoton);
-  formularioFirma.querySelectorAll("[data-firma-metodo]").forEach(function (opcion) {
-    opcion.addEventListener("change", revisarBoton);
+
+  formulario.addEventListener("input", function () {
+    // Espera a que codigo_verificacion.js actualice el campo oculto.
+    queueMicrotask(revisarBoton);
   });
-  // Cada vez que se escribe un dígito del código
-  formularioFirma.addEventListener("input", revisarBoton);
-}
+
+  /* ---------- Vencimiento del código ---------- */
+
+  if (bloqueCodigo) {
+    const observadorCodigo = new MutationObserver(revisarBoton);
+
+    observadorCodigo.observe(bloqueCodigo, {
+      attributes: true,
+      attributeFilter: ["data-vencido"],
+    });
+  }
+
+  /* ---------- Comprobación antes de enviar ---------- */
+
+  formulario.addEventListener("submit", function (evento) {
+    const botonPulsado = evento.submitter;
+
+    // Solicitar un código no requiere firma ni aceptación.
+    if (
+      botonPulsado &&
+      botonPulsado.name === "accion" &&
+      botonPulsado.value === "reenviar"
+    ) {
+      return;
+    }
+
+    revisarBoton();
+
+    if (botonEnviar.disabled) {
+      evento.preventDefault();
+    }
+  });
+
+  revisarBoton();
+})();
