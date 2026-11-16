@@ -1,8 +1,8 @@
 -- =============================================================================
 -- ÓPTICA AMARU · DATOS FICTICIOS (solo los datos de los modelos del proyecto)
--- Actualizado el 16-11-2026 con el código de main (commit de3651d: áreas del
+-- Actualizado el 16-11-2026 con el código de main (commit 9ae1fcb: áreas del
 -- convenio, empresa sin convenio, pago 50/50, modo invitado, graduación de la
--- receta y firma del presupuesto).
+-- receta, firma del presupuesto y datos de muestra del Ciclo 3).
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -18,8 +18,8 @@
 -- DESPUÉS DE IMPORTAR:
 --   entorno\Scripts\python.exe manage.py reiniciar_datos_temporales
 --   Los pedidos todavía NO están en la base de datos (van en un archivo temporal);
---   este comando los deja como los pedidos de ejemplo, para que no apunten a
---   recetas que ya no existen.
+--   este comando deja los pedidos de muestra de las cuentas de prueba
+--   (apps/pedidos/datos_muestra.py), que usan las recetas 1, 3, 7 y 8 de aquí.
 --
 -- ATENCIÓN: primero BORRA los datos que haya en estas tablas (usuarios, datos de
 -- empresa, convenios y sus áreas, catálogo, contacto, cuentas para transferencia,
@@ -27,7 +27,7 @@
 -- Las sesiones abiertas también se borran: hay que volver a iniciar sesión.
 --
 -- Los PDF de las recetas NO van aquí: copiar la carpeta multimedia\recetas\
--- al proyecto (multimedia\recetas\ junto a manage.py). Ahora son 7 archivos.
+-- al proyecto (multimedia\recetas\ junto a manage.py). Ahora son 8 archivos.
 --
 -- CUENTAS (todas con la misma contraseña de siempre; se entra con el RUT):
 --   11.111.111-1  gerente               22.222.222-2  trabajador
@@ -126,8 +126,12 @@ INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision
 INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision`, `subida_en`, `estado`, `revisada_en`, `beneficiario_id`, `revisada_por_id`, `titular_id`) VALUES (6,'recetas/705baff5d9e34e0d915c05d5d12a27af.pdf','receta_rosa_pinto_2024.pdf','2025-07-02','2026-11-14 21:50:35.998414','vencida',NULL,4,NULL,5);
 -- Receta de la invitada (sin titular)
 INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision`, `subida_en`, `estado`, `revisada_en`, `beneficiario_id`, `revisada_por_id`, `titular_id`, `invitado_id`) VALUES (7,'recetas/4e1f0a9c7b2d4c6e8a3f5d7b9c1e2a40.pdf','receta_rosa_mamani.pdf','2026-09-20','2026-11-16 18:00:00.000000','por_revisar',NULL,NULL,NULL,NULL,1);
--- Graduación de la receta 1 (ya revisada): sale en la orden de trabajo (HU12)
+-- Receta de la cuenta con áreas (77.777.777-7), ya revisada: la usan sus pedidos
+-- de muestra OA-0002 y OA-0012 (datos_muestra.py, RECETA_AREAS)
+INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision`, `subida_en`, `estado`, `revisada_en`, `beneficiario_id`, `revisada_por_id`, `titular_id`, `invitado_id`) VALUES (8,'recetas/8a3c5e7f9b1d4f2a6c8e0b2d4f6a8c11.pdf','receta_cliente_areas.pdf','2026-04-10','2026-11-16 18:00:00.000000','revisada','2026-11-16 18:00:00.000000',NULL,2,7,NULL);
+-- Graduación de las recetas 1 y 8 (ya revisadas): sale en la orden de trabajo (HU12)
 UPDATE `recetas_receta` SET `od_esfera` = -1.75, `od_cilindro` = -0.50, `od_eje` = 90, `oi_esfera` = -1.25, `oi_cilindro` = -0.75, `oi_eje` = 85, `distancia_pupilar` = 62.0 WHERE `id` = 1;
+UPDATE `recetas_receta` SET `od_esfera` = -0.75, `od_cilindro` = -0.25, `od_eje` = 180, `oi_esfera` = -1.00, `oi_cilindro` = NULL, `oi_eje` = NULL, `distancia_pupilar` = 64.0 WHERE `id` = 8;
 
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;
