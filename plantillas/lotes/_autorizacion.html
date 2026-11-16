@@ -30,6 +30,7 @@
     <div><dt>RUT</dt><dd>{{ pedido.cliente.rut }}</dd></div>
     <div class="hoja__datos-ancho"><dt>Domicilio</dt><dd>{{ pedido.cliente.domicilio|default:"________________________________" }}</dd></div>
     <div><dt>Empresa</dt><dd>{{ pedido.empresa }}</dd></div>
+    {% if pedido.area %}<div><dt>Área</dt><dd>{{ pedido.area }}</dd></div>{% endif %}   {# HU43 #}
     <div><dt>Carga atendida</dt><dd>{{ pedido.beneficiario }}</dd></div>
   </dl>
 

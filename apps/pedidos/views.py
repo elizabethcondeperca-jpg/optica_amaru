@@ -27,6 +27,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from apps.catalogo.models import Armazon
+from apps.convenios import areas as areas_convenio   # HU43 · TEMPORAL
 from apps.pagos.models import DatosTransferencia
 from apps.recetas.forms import BeneficiarioForm, RecetaForm
 from apps.recetas.models import un_anio_despues
@@ -116,6 +117,16 @@ def armar_resumen(request):
     # Cobertura (porcentaje o monto fijo) y cuotas del convenio: los define la gerente
     cubre = usuario.convenio.cobertura(total) if con_convenio else 0
     cuotas_maximo = usuario.convenio.cuotas_maximo if con_convenio else 1
+    descuento = usuario.convenio.descuento_texto() if con_convenio else ""   # "50 %" o "$30.000"
+
+    # Áreas del sindicato (HU43): si el convenio las tiene, el trabajador elige
+    # la suya y se usan su descuento y sus cuotas. Mientras no elija, falta_area.
+    areas = areas_convenio.con_textos(areas_convenio.areas_de(usuario.convenio)) if con_convenio else []
+    area = next((a for a in areas if a["nombre"] == solicitud.get("area")), None)
+    if area:
+        cubre = areas_convenio.cobertura(area, total)
+        cuotas_maximo = area["cuotas_maximo"]
+        descuento = f"{area['nombre']} · {area['descuento_texto']}"
     paga = total - cubre
 
     return {
@@ -124,7 +135,10 @@ def armar_resumen(request):
         "empresa": usuario.convenio.empresa if con_convenio else "",
         "lineas": [(texto, opciones.pesos(monto)) for texto, monto in lineas],
         "total_clp": opciones.pesos(total),
-        "descuento_texto": usuario.convenio.descuento_texto() if con_convenio else "",   # "50 %" o "$30.000"
+        "descuento_texto": descuento,          # "50 %", "$30.000" o "Mantención · 60 %"
+        "areas": areas,                        # HU43: áreas del convenio (puede venir vacía)
+        "area": area["nombre"] if area else "",
+        "falta_area": bool(areas) and not area,
         "cubre": cubre,
         "cubre_clp": opciones.pesos(cubre),
         "paga": paga,
@@ -275,6 +289,17 @@ def solicitar_resumen(request):
         return redirect("pedidos:solicitar_lente")
 
     if request.method == "POST":
+        # HU43: elegir o cambiar el área vuelve al resumen con su descuento.
+        # También si la cambió sin JavaScript y tocó "Aceptar": así ve el
+        # monto correcto antes de firmar.
+        area_elegida = request.POST.get("area", "")
+        if pedido["areas"] and (request.POST.get("accion") == "area" or area_elegida != pedido["area"]):
+            if any(area["nombre"] == area_elegida for area in pedido["areas"]):
+                guardar_solicitud(request, {"area": area_elegida})
+            elif request.POST.get("accion") != "area":
+                messages.error(request, "Elige tu área para ver tu descuento.")
+            return redirect("pedidos:solicitar_resumen")
+
         guardar_solicitud(request, {
             "cuotas": request.POST.get("cuotas", "1"),
             "mes_inicio": request.POST.get("mes_inicio", ""),
@@ -295,6 +320,9 @@ def firmar_presupuesto(request):
     pedido = armar_resumen(request)
     if pedido is None:
         return redirect("pedidos:solicitar_lente")
+    if pedido["falta_area"]:                  # HU43: primero elige su área
+        messages.error(request, "Elige tu área para ver tu descuento.")
+        return redirect("pedidos:solicitar_resumen")
 
     if request.method == "POST":
         if request.POST.get("accion") == "reenviar":
@@ -327,6 +355,7 @@ def firmar_presupuesto(request):
             "con_convenio": pedido["con_convenio"],
             "empresa": pedido["empresa"],
             "sindicato": f"Sindicato de Trabajadores {pedido['empresa']}" if pedido["con_convenio"] else "",
+            "area": pedido["area"],              # HU43: área del sindicato ("" si no tiene)
             "plazo": pedido["plazo"],
             "lineas": pedido["lineas"],
             "total_clp": pedido["total_clp"],
