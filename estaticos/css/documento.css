@@ -332,3 +332,22 @@
 .hoja__texto + .hoja__tabla {
   margin-top: 1rem;
 }
+
+
+/* Resumen del pedido (cliente): la descripción a la izquierda y el monto a la derecha */
+.hoja__tabla--detalle td:first-child,
+.hoja__tabla--detalle th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.hoja__tabla--detalle td:last-child,
+.hoja__tabla--detalle th:last-child {
+  width: 9rem;
+  text-align: right;
+}
+
+.hoja__tabla--detalle .hoja__fila-destacada th,
+.hoja__tabla--detalle .hoja__fila-destacada td {
+  font-weight: 700;
+}

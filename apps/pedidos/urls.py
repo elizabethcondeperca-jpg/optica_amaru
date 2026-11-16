@@ -29,4 +29,9 @@ urlpatterns = [
     path("", views.mis_pedidos, name="mis_pedidos"),
     path("<str:numero>/", views.detalle_pedido, name="detalle"),
     path("<str:numero>/decidir/", views.decidir_rechazado, name="decidir"),
+    path("<str:numero>/imprimir/", views.imprimir_pedido, name="imprimir"),
+
+    # Seña del 50 %: pagar en la óptica o subir el comprobante de transferencia
+    path("<str:numero>/pago/", views.elegir_pago, name="pago"),
+    path("<str:numero>/comprobante/", views.ver_comprobante, name="comprobante"),
 ]

@@ -38,11 +38,15 @@
               <span class="tarjeta-pedido__numero">{{ pedido.numero }}</span>
               <span class="estado-pedido estado-pedido--{{ pedido.estado }}">{{ pedido.estado_texto }}</span>
             </span>
+            {# Seña del 50 % pendiente: recordatorio que no se quita hasta pagarla #}
+            {% if pedido.pago.estado == "falta_adelanto" and pedido.estado == "recibido" %}
+              <span class="tarjeta-pedido__pendiente">{% include "iconos/reloj.svg" %} Seña pendiente · hasta el {{ pedido.pago.limite }}</span>
+            {% endif %}
             <span class="tarjeta-pedido__detalle">{{ pedido.descripcion }}</span>
             <span class="tarjeta-pedido__fila tarjeta-pedido__fila--pie">
               <span class="tarjeta-pedido__fecha">{% include "iconos/calendario.svg" %} {{ pedido.fecha }}</span>
               <span class="tarjeta-pedido__ver">
-                {% if pedido.estado == "rechazado" %}Decide cómo seguir{% else %}Ver estado{% endif %}
+                {% if pedido.estado == "rechazado" %}Decide cómo seguir{% elif pedido.pago.estado == "falta_adelanto" and pedido.estado == "recibido" %}Paga la seña{% else %}Ver estado{% endif %}
                 {% include "iconos/flecha_derecha.svg" %}
               </span>
             </span>

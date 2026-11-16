@@ -1152,6 +1152,53 @@ html.filtro-luz-azul body::after {
 .estado-receta--por_revisar    { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .estado-receta--vencida        { background: var(--color-error-fondo); color: var(--color-error); }
 
+/* Estado del pago 50 % / 50 % (particular y empresa sin convenio) */
+.estado-pago {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.estado-pago--falta_adelanto  { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
+.estado-pago--falta_saldo     { background: var(--color-aviso-fondo); color: var(--color-aviso); }
+.estado-pago--pagado          { background: var(--color-exito-fondo); color: var(--color-exito); }
+
 .estado-lote--por_revisar      { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .estado-lote--enviado          { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
 .estado-lote--respondido       { background: var(--color-exito-fondo); color: var(--color-exito); }
+
+
+/* =============================================================================
+   CONTADOR DE SEÑA PENDIENTE (tarjeta "Mis pedidos" y menú lateral)
+   ============================================================================= */
+.tarjeta--con-contador {
+  position: relative;
+}
+
+.tarjeta__contador,
+.menu-lateral__contador {
+  display: grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--color-naranja-boton);
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.tarjeta__contador {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+}
+
+.menu-lateral__contador {
+  margin-left: auto;
+}

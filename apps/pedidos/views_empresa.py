@@ -237,7 +237,11 @@ def armar_pedido_empresa(filas, armazones):
 
     # Los precios incluyen IVA: la factura lo muestra separado
     neto = round(total / 1.19)
+    adelanto = -(-total * opciones.PORCENTAJE_ADELANTO // 100)
     return {
+        # 50 % de adelanto y 50 % al retirar
+        "adelanto_clp": opciones.pesos(adelanto),
+        "saldo_clp": opciones.pesos(total - adelanto),
         "trabajadores": trabajadores,
         "cantidad": len(trabajadores),
         "total": total,

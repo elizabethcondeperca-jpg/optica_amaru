@@ -314,6 +314,19 @@
   font-size: 0.92rem;
 }
 
+/* Agotado: "Consultar llegada" abre WhatsApp con el mensaje ya escrito */
+.producto__consultar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.producto__consultar .icono {
+  width: 18px;
+  height: 18px;
+}
+
 /* ---------- Chips de colores y tallas ---------- */
 .chips {
   display: flex;
@@ -324,13 +337,14 @@
   list-style: none;
 }
 
-/* Color: chip blanco con borde gris oscuro (se distingue del fondo) */
+/* Color: chip blanco con borde y letra naranja oscuro (combina con la
+   talla, que es naranja relleno, y no se ve pálido sobre el fondo) */
 .chip {
   padding: 0.15rem 0.6rem;
-  border: 1.5px solid var(--color-texto-suave);
+  border: 1.5px solid var(--color-naranja-oscuro);
   border-radius: 999px;
   background: var(--color-pantalla);
-  color: var(--color-texto);
+  color: var(--color-naranja-oscuro);
   font-size: 0.78rem;
   font-weight: 700;
 }

@@ -125,6 +125,30 @@
       <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
+    {# Pago 50 % / 50 %: pedidos de particulares y empresas sin convenio     #}
+    {# con el adelanto o el saldo pendiente, y el monto total por cobrar.    #}
+    <a href="{% url 'pedidos:personal_lista' %}?estado=por_cobrar" class="modulo">
+      <span class="modulo__icono">{% include "iconos/documento.svg" %}</span>
+      {% if pendientes.por_cobrar.cantidad %}<span class="modulo__contador">{{ pendientes.por_cobrar.cantidad }} por cobrar</span>{% endif %}
+      <span class="modulo__titulo">Pagos por cobrar</span>
+      <span class="modulo__detalle">
+        {% if pendientes.por_cobrar.cantidad %}
+          {{ pendientes.por_cobrar.monto_clp }} por cobrar · {{ pendientes.por_cobrar.sin_adelanto }} sin seña.
+        {% else %}
+          No hay pagos pendientes de particulares ni empresas sin convenio.
+        {% endif %}
+      </span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
+
+    {# Cuentas donde los clientes transfieren la seña (apps/pagos) #}
+    <a href="{% url 'pagos:cuentas' %}" class="modulo">
+      <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>
+      <span class="modulo__titulo">Cuentas para transferencias</span>
+      <span class="modulo__detalle">Las cuentas que ven los clientes al pagar la seña. Puedes tener varias.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
+
     <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU29 · Ciclo 3 #}
       <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>
       <span class="modulo__titulo">Historial e informe</span>

@@ -182,7 +182,7 @@ def accion(request, numero):
             pedido["estado"] = "rechazado"
             temporal.registrar(pedido, f"{lote['empresa']} no autorizó el descuento", responsable, "rechazado")
             # PENDIENTE (backend · Guido): avisar al cliente por correo (HU19)
-            messages.info(request, f"{pedido['numero']}: rechazado. El cliente elegirá en su app si paga el 100 % o cancela.")
+            messages.info(request, f"{pedido['numero']}: no autorizado. El cliente elegirá en su app si paga el 100 % o cancela.")
 
         # Con todas las respuestas, el lote queda respondido
         if all(p.get("respuesta_empresa") for p in pedidos_del_lote(datos, lote)):

@@ -17,7 +17,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 
-from . import temporal
+from . import opciones, temporal
 from apps.recetas.models import Receta
 
 
@@ -63,7 +63,8 @@ FILTROS = [
     ("por_autorizar", "Por autorizar"),
     ("en_laboratorio", "En laboratorio"),
     ("listo", "Listos"),
-    ("rechazado", "Rechazados"),
+    ("rechazado", "No autorizados"),
+    ("por_cobrar", "Por cobrar"),            # pago 50/50 pendiente
     ("cerrados", "Cerrados"),
     ("todos", "Todos"),
 ]
@@ -74,6 +75,8 @@ def filtrar(pedidos, filtro, busqueda):
         pedidos = [p for p in pedidos if p["estado"] in temporal.ESTADOS_ABIERTOS]
     elif filtro == "cerrados":
         pedidos = [p for p in pedidos if p["estado"] in ("retirado", "cancelado")]
+    elif filtro == "por_cobrar":
+        pedidos = [p for p in pedidos if p.get("pago") and p["pago"]["estado"] != "pagado"]
     elif filtro in temporal.ESTADOS:
         pedidos = [p for p in pedidos if p["estado"] == filtro]
 
@@ -124,6 +127,7 @@ def detalle_pedido(request, numero):
         "receta": receta_del_pedido(datos, pedido),
         "lote": temporal.buscar_lote(datos, pedido["lote"]) if pedido.get("lote") else None,
         "laboratorios": temporal.LABORATORIOS,
+        "medios_pago": opciones.MEDIOS_PAGO,
         "personal": nombres_del_personal(orden["responsable"] if orden else ""),
         # El historial se muestra del más nuevo al más antiguo
         "historial": list(reversed(pedido["historial"])),
@@ -148,6 +152,10 @@ def accion_pedido(request, numero):
 
     # ----- Crear la orden de trabajo y enviar a laboratorio (HU11, HU12) -----
     if accion == "enviar_laboratorio" and estado == "recibido":
+        # Particular y empresa sin convenio: se fabrica después del adelanto (50 %)
+        if pedido.get("pago") and pedido["pago"]["estado"] == "falta_adelanto":
+            messages.error(request, "Primero registra la seña del 50 %.")
+            return redirect("pedidos:personal_detalle", numero=numero)
         laboratorio = request.POST.get("laboratorio", "")
         if laboratorio not in temporal.LABORATORIOS:
             messages.error(request, "Elige el laboratorio que fabricará los lentes.")
@@ -195,6 +203,23 @@ def accion_pedido(request, numero):
             messages.success(request, "Guardamos los cambios de la orden de trabajo.")
         else:
             messages.info(request, "No hubo cambios en la orden de trabajo.")
+
+    # ----- Pago 50 % / 50 %: registrar el adelanto o el saldo -----
+    elif accion in ("pago_adelanto", "pago_saldo") and pedido.get("pago"):
+        pago = pedido["pago"]
+        medio = request.POST.get("medio", "")
+        if medio not in opciones.MEDIOS_PAGO:
+            messages.error(request, "Elige cómo pagó el cliente.")
+        elif accion == "pago_adelanto" and not pago["adelanto_pagado"]:
+            pago["adelanto_pagado"] = f"{temporal.ahora()} · {medio}"
+            temporal.registrar(pedido, f"Seña de {pago['adelanto_clp']} recibida ({medio.lower()})", responsable, "pago_adelanto")
+            messages.success(request, f"Registraste la seña de {pago['adelanto_clp']}. Ya puedes enviarlo a fabricar.")
+        elif accion == "pago_saldo" and pago["adelanto_pagado"] and not pago["saldo_pagado"]:
+            pago["saldo_pagado"] = f"{temporal.ahora()} · {medio}"
+            temporal.registrar(pedido, f"Saldo de {pago['saldo_clp']} recibido ({medio.lower()})", responsable, "pago_saldo")
+            messages.success(request, f"Registraste el saldo de {pago['saldo_clp']}. El pedido quedó pagado.")
+        else:
+            messages.error(request, "Ese pago ya está registrado.")
 
     # ----- Datos del pedido: N° de boleta y nota interna (HU10) -----
     elif accion == "datos":

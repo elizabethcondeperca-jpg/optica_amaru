@@ -39,6 +39,29 @@ PARENTESCOS = [
     ("otro", "Otra persona"),
 ]
 
+# =============================================================================
+# PAGO 50 % / 50 % (particular y empresa sin convenio)
+# Entrevista con la clienta, 12-11-2026: el cliente paga la mitad por
+# adelantado (seña) y la otra mitad al retirar sus lentes.
+# Las cuentas para transferir las administra la gerente en "Cuentas para
+# transferencias" (modelo DatosTransferencia, apps/pagos).
+# =============================================================================
+PORCENTAJE_ADELANTO = 50
+DIAS_HABILES_SENA = 5          # plazo para pagar la seña; si no, el pedido no se inicia
+
+# Comprobante de transferencia que sube el cliente
+EXTENSIONES_COMPROBANTE = ["jpg", "jpeg", "png", "pdf"]
+TAMANO_COMPROBANTE_MB = 5
+
+# Cómo pagó el cliente (lo elige el personal al registrar el pago)
+MEDIOS_PAGO = ["Transferencia", "Efectivo", "Tarjeta"]
+
+
+def pesos_a_numero(texto):
+    """"$25.000" -> 25000."""
+    return int(str(texto).replace("$", "").replace(".", "").strip() or 0)
+
+
 # Cobertura y cuotas de los pedidos de ejemplo (temporal.py)
 PORCENTAJE_COBERTURA = 50
 CUOTAS_MAXIMO = 6

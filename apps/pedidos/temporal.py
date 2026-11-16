@@ -18,7 +18,7 @@ modelos y BORRAR este archivo y la carpeta multimedia/temporal.
 """
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -35,7 +35,7 @@ ESTADOS = {
     "en_laboratorio": "En laboratorio",
     "listo": "Listo para retiro",
     "retirado": "Retirado",
-    "rechazado": "Rechazado",
+    "rechazado": "No autorizado",          # la empresa no autorizó el descuento (se muestra así)
     "cancelado": "Cancelado",
 }
 
@@ -108,9 +108,85 @@ def nombre_de(usuario):
 # =============================================================================
 # PEDIDOS
 # =============================================================================
+# =============================================================================
+# PAGO 50 % / 50 % (particular y empresa sin convenio)
+# El pedido guarda en "pago" cuándo y cómo se pagó cada mitad.
+# Con convenio no hay pago 50/50: se descuenta por planilla.
+# PENDIENTE (backend · Jorge): modelo Pago (pedido, tipo adelanto/saldo,
+# monto, medio, fecha y usuario que lo registró).
+# =============================================================================
+ESTADOS_PAGO = {
+    "falta_adelanto": "Seña pendiente",
+    "falta_saldo": "Saldo al retirar",
+    "pagado": "Pagado",
+}
+
+
+def sumar_dias_habiles(fecha, dias):
+    """La fecha después de "dias" días hábiles (sin sábados ni domingos).
+    PENDIENTE: descontar también los feriados (librería holidays, Jorge)."""
+    while dias > 0:
+        fecha += timedelta(days=1)
+        if fecha.weekday() < 5:
+            dias -= 1
+    return fecha
+
+
+def con_pago(pedido):
+    """Agrega pedido["pago"] con los montos y el estado del pago, o None si no corresponde."""
+    if pedido.get("con_convenio") or pedido["estado"] == "cancelado":
+        pedido["pago"] = None
+        return
+    pago = pedido.get("pago") or {}
+    total = opciones.pesos_a_numero(pedido.get("paga_clp") or pedido.get("total_clp"))
+    adelanto = -(-total * opciones.PORCENTAJE_ADELANTO // 100)       # redondea hacia arriba
+    # Pedidos de ejemplo que ya avanzaron: el adelanto (y al retirar, el saldo) ya se pagó
+    if "adelanto_pagado" not in pago:
+        pago["adelanto_pagado"] = "Registrado" if pedido["estado"] in ("en_laboratorio", "listo", "retirado") else ""
+        pago["saldo_pagado"] = "Registrado" if pedido["estado"] == "retirado" else ""
+    # Cómo pagará la seña: "" (aún no elige), "presencial" o "transferencia"
+    pago.setdefault("metodo", "")
+    pago.setdefault("comprobante", "")
+    # Plazo de la seña: 5 días hábiles desde el día del pedido
+    if not pago.get("limite"):
+        dia = datetime.strptime(pedido["fecha"], "%d/%m/%Y").date()
+        pago["limite"] = sumar_dias_habiles(dia, opciones.DIAS_HABILES_SENA).strftime("%d/%m/%Y")
+    pago.update(
+        total=total, adelanto=adelanto, saldo=total - adelanto,
+        total_clp=opciones.pesos(total), adelanto_clp=opciones.pesos(adelanto), saldo_clp=opciones.pesos(total - adelanto),
+    )
+    if not pago["adelanto_pagado"]:
+        pago["estado"] = "falta_adelanto"
+    elif not pago["saldo_pagado"]:
+        pago["estado"] = "falta_saldo"
+    else:
+        pago["estado"] = "pagado"
+    pago["estado_texto"] = ESTADOS_PAGO[pago["estado"]]
+    # Pasó el plazo sin seña: el pedido no se inicia (lo decide la óptica)
+    pago["vencido"] = pago["estado"] == "falta_adelanto" and \
+        timezone.localdate() > datetime.strptime(pago["limite"], "%d/%m/%Y").date()
+    pedido["pago"] = pago
+
+
+def senas_pendientes(rut):
+    """Cuántos pedidos del cliente esperan la seña (aviso en Inicio y en el menú)."""
+    return sum(1 for p in pedidos_del_cliente(rut)
+               if p.get("pago") and p["pago"]["estado"] == "falta_adelanto" and p["estado"] == "recibido")
+
+
+def por_cobrar(pedidos):
+    """Pedidos con algo por cobrar y el monto total (panel de la gerente)."""
+    pendientes = [p for p in pedidos if p.get("pago") and p["pago"]["estado"] != "pagado"]
+    monto = sum(p["pago"]["adelanto"] if p["pago"]["estado"] == "falta_adelanto" else 0 for p in pendientes) \
+        + sum(p["pago"]["saldo"] for p in pendientes)
+    return {"cantidad": len(pendientes), "monto_clp": opciones.pesos(monto),
+            "sin_adelanto": sum(1 for p in pendientes if p["pago"]["estado"] == "falta_adelanto")}
+
+
 def con_textos(pedido):
     """Agrega los textos que muestran las plantillas."""
     pedido["estado_texto"] = ESTADOS.get(pedido["estado"], pedido["estado"])
+    con_pago(pedido)
     # Descuento del convenio: "50 %" o "$30.000". Los pedidos de ejemplo solo traen el porcentaje.
     pedido.setdefault("descuento_texto", f"{pedido.get('porcentaje', 0)} %")
     return pedido

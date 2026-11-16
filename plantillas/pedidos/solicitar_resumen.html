@@ -123,10 +123,8 @@
         <span>La cobertura se aplica cuando {{ pedido.empresa }} autorice el pedido. Si no lo autoriza, podrás pagar el 100 % o cancelar.</span>
       </p>
     {% else %}
-      <p class="aviso-pedido">
-        {% include "iconos/info.svg" %}
-        <span>El pago se coordina en la óptica. Después de firmar, preparamos tu pedido.</span>
-      </p>
+      {# Sin convenio: 50 % de adelanto y 50 % al retirar #}
+      {% include "pedidos/_forma_pago.html" with adelanto=pedido.adelanto_clp saldo=pedido.saldo_clp %}
     {% endif %}
 
 

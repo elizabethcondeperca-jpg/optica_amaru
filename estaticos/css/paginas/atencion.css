@@ -1120,3 +1120,110 @@
   font-weight: 500;
   color: var(--color-texto-suave);
 }
+
+/* =============================================================================
+   PAGO 50 % / 50 % en el detalle del pedido (personal)
+   ============================================================================= */
+.pagos-atencion {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagos-atencion__linea {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0;
+}
+
+.pagos-atencion__linea + .pagos-atencion__linea {
+  border-top: 1px dashed var(--color-borde);
+}
+
+.pagos-atencion__texto {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  color: var(--color-texto-suave);
+}
+
+.pagos-atencion__texto strong {
+  font-size: 0.95rem;
+  color: var(--color-texto);
+}
+
+/* Pago ya recibido: en verde */
+.pagos-atencion__linea--pagada .pagos-atencion__texto span {
+  color: var(--color-exito);
+  font-weight: 600;
+}
+
+.pagos-atencion__monto {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.formulario-pago {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.formulario-pago .formulario__campo {
+  flex: 1;
+  min-width: 10rem;
+}
+
+/* Aviso: falta el adelanto antes de fabricar */
+.aviso-pago {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radio-campo);
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.aviso-pago .icono {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+
+/* Lo que eligió el cliente para la seña (y si venció el plazo) */
+.pago-cliente {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radio-campo);
+  background: var(--color-naranja-suave);
+  font-size: 0.88rem;
+}
+
+.pago-cliente .icono {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: var(--color-naranja-oscuro);
+}
+
+.pago-cliente--vencido {
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+}
+
+.pago-cliente--vencido .icono {
+  color: var(--color-error);
+}

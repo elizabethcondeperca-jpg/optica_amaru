@@ -29,7 +29,8 @@
 {#     (apps/pedidos/views.py, linea_de_tiempo).                           #}
 {#   volver_url: dirección de "Mis pedidos".                               #}
 {#                                                                         #}
-{# Si el estado es "rechazado", el cliente decide: pagar el 100 % o        #}
+{# Si la empresa no autorizó (estado "rechazado"), el cliente decide:     #}
+{# pagar el 100 % o                                                        #}
 {# cancelar (POST a pedidos:decidir con decision = pagar_total | cancelar).#}
 {# ======================================================================= #}
 <section class="detalle-pedido" aria-labelledby="titulo-estado">
@@ -68,7 +69,7 @@
   </div>
 
   {# ===================================================================== #}
-  {# Rechazado: decidir cómo seguir (HU11)                                  #}
+  {# No autorizado por la empresa: decidir cómo seguir (HU11)              #}
   {# ===================================================================== #}
   {% if pedido.estado == "rechazado" %}
     <div class="montos">
@@ -86,6 +87,13 @@
   {% endif %}
 
   {# ===================================================================== #}
+  {# Por pagar: 50 % de adelanto y 50 % al retirar (sin convenio)           #}
+  {# ===================================================================== #}
+  {% if pedido.pago %}
+    {% include "pedidos/_por_pagar.html" %}
+  {% endif %}
+
+  {# ===================================================================== #}
   {# Línea de tiempo con las etapas del pedido                              #}
   {# ===================================================================== #}
   {% if pedido.estado != "cancelado" %}
@@ -94,7 +102,7 @@
         <li class="linea-tiempo__etapa linea-tiempo__etapa--{{ etapa.estado }}"
             {% if etapa.estado == "actual" %}aria-current="step"{% endif %}>
           <span class="linea-tiempo__punto" aria-hidden="true">
-            {% if etapa.estado == "hecha" %}{% include "iconos/check.svg" %}{% endif %}
+            {% if etapa.estado == "hecha" %}{% include "iconos/check.svg" %}{% elif etapa.estado == "no_autorizada" %}{% include "iconos/cerrar.svg" %}{% endif %}
           </span>
           <span class="linea-tiempo__texto">
             <span class="linea-tiempo__nombre">{{ etapa.texto }}</span>
@@ -108,39 +116,88 @@
   {% endif %}
 
   {# ===================================================================== #}
-  {# Resumen del pedido                                                     #}
+  {# Resumen del pedido con forma de comprobante (ticket)                  #}
+  {# Se puede descargar o imprimir (pedidos:imprimir). No es la boleta ni  #}
+  {# la factura: esas las emite la óptica al pagar.                         #}
   {# ===================================================================== #}
   <details class="resumen-pedido">
-    <summary class="resumen-pedido__titulo">Detalle del pedido</summary>
-    <dl class="ficha-pedido">
-      <div><dt>Para</dt><dd>{{ pedido.beneficiario }}</dd></div>
-      <div><dt>Firma</dt><dd>{{ pedido.metodo_firma }}</dd></div>
-    </dl>
-    <ul class="montos__lineas">
-      {% for texto, monto in pedido.lineas %}
-        <li class="montos__linea"><span>{{ texto }}</span><span>{{ monto }}</span></li>
-      {% endfor %}
-      <li class="montos__linea montos__linea--total"><span>Total</span><span>{{ pedido.total_clp }}</span></li>
-      {% if pedido.con_convenio %}
-        <li class="montos__linea montos__linea--cobertura"><span>Cubre {{ pedido.empresa }} ({{ pedido.descuento_texto }})</span><span>− {{ pedido.cubre_clp }}</span></li>
-        <li class="montos__linea montos__linea--total"><span>Tú pagas</span><span>{{ pedido.paga_clp }}</span></li>
-        {% if pedido.cuotas %}
-          <li class="montos__linea"><span>Descuento por planilla</span><span>{{ pedido.cuotas }} × {{ pedido.valor_cuota_clp }}</span></li>
-          <li class="montos__linea"><span>Primer descuento</span><span>{{ pedido.mes_inicio }}</span></li>
+    <summary class="resumen-pedido__titulo">
+      <span class="resumen-pedido__icono">{% include "iconos/documento.svg" %}</span>
+      <span class="resumen-pedido__textos">
+        <span>Detalle del pedido</span>
+        <span class="resumen-pedido__sub">N° {{ pedido.numero }} · {{ pedido.fecha }}</span>
+      </span>
+      <span class="resumen-pedido__total">{{ pedido.total_clp }}</span>
+    </summary>
+
+    <div class="ticket">
+      <dl class="ticket__datos">
+        <div><dt>Para</dt><dd>{{ pedido.beneficiario }}</dd></div>
+        <div><dt>Firma</dt><dd>{{ pedido.metodo_firma }}</dd></div>
+        {% if pedido.grupal and pedido.factura %}
+          <div><dt>Factura</dt><dd>{{ pedido.factura.razon_social }} · RUT {{ pedido.factura.rut }}</dd></div>
         {% endif %}
-      {% endif %}
-    </ul>
-    {# Empresa sin convenio: a quién se factura #}
-    {% if pedido.grupal and pedido.factura %}
-      <dl class="ficha-pedido">
-        <div><dt>Factura</dt><dd>{{ pedido.factura.razon_social }} · RUT {{ pedido.factura.rut }}</dd></div>
-        <div><dt>Neto</dt><dd>{{ pedido.factura.neto_clp }} + IVA {{ pedido.factura.iva_clp }}</dd></div>
       </dl>
-    {% endif %}
+
+      <ul class="ticket__lineas">
+        {% for texto, monto in pedido.lineas %}
+          <li><span>{{ texto }}</span><span>{{ monto }}</span></li>
+        {% endfor %}
+      </ul>
+
+      <p class="ticket__total"><span>Total</span><strong>{{ pedido.total_clp }}</strong></p>
+      {% if pedido.grupal and pedido.factura %}
+        <p class="ticket__nota">Neto {{ pedido.factura.neto_clp }} + IVA {{ pedido.factura.iva_clp }}</p>
+      {% endif %}
+
+      {# Con convenio: lo que cubre la empresa y las cuotas #}
+      {% if pedido.con_convenio %}
+        <ul class="ticket__lineas ticket__lineas--pago">
+          <li class="ticket__cubre"><span>Cubre {{ pedido.empresa }} ({{ pedido.descuento_texto }})</span><span>− {{ pedido.cubre_clp }}</span></li>
+          <li><strong>Tú pagas</strong><strong>{{ pedido.paga_clp }}</strong></li>
+          {% if pedido.cuotas %}
+            <li><span>Descuento por planilla</span><span>{{ pedido.cuotas }} × {{ pedido.valor_cuota_clp }}</span></li>
+            <li><span>Primer descuento</span><span>{{ pedido.mes_inicio }}</span></li>
+          {% endif %}
+        </ul>
+      {% endif %}
+
+      {# Sin convenio: seña del 50 % y saldo al retirar #}
+      {% if pedido.pago %}
+        <ul class="ticket__lineas ticket__lineas--pago">
+          <li>
+            <span>Seña 50 % ·
+              {% if pedido.pago.adelanto_pagado %}pagada
+              {% elif pedido.pago.comprobante %}comprobante enviado
+              {% elif pedido.pago.metodo == "presencial" %}en la óptica
+              {% else %}pendiente{% endif %}
+            </span>
+            <span>{{ pedido.pago.adelanto_clp }}</span>
+          </li>
+          <li>
+            <span>Saldo 50 % · {% if pedido.pago.saldo_pagado %}pagado{% else %}al retirar{% endif %}</span>
+            <span>{{ pedido.pago.saldo_clp }}</span>
+          </li>
+        </ul>
+      {% endif %}
+
+      <a href="{% url 'pedidos:imprimir' pedido.numero %}" class="boton boton--secundario ticket__descargar">
+        {% include "iconos/subir.svg" %} Descargar o imprimir
+      </a>
+      <p class="ticket__nota">No reemplaza la boleta o factura: la óptica te la entrega al pagar.</p>
+    </div>
   </details>
 
-  <a href="{% url 'contacto:contacto' %}" class="boton boton--secundario">¿Dudas? Contáctanos</a>
+  {# Terminar: volver al inicio (por ejemplo, después de subir el comprobante) #}
+  <div class="detalle-pedido__botones">
+    <a href="{% url 'usuarios:inicio_cliente' %}" class="boton boton--principal">Listo, volver al inicio</a>
+    <a href="{% url 'contacto:contacto' %}" class="boton boton--secundario">¿Dudas? Contáctanos</a>
+  </div>
 </section>
 {% endblock %}
 
 {% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/archivo_elegido.js' %}?v={{ version }}"></script>
+{% endblock %}

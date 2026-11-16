@@ -114,7 +114,7 @@
             {% else %}
               <p class="fila-lote__respuestas">
                 {% if lote.autorizados %}<span class="respuesta respuesta--autorizado">{{ lote.autorizados }} autorizado{{ lote.autorizados|pluralize }}</span>{% endif %}
-                {% if lote.rechazados %}<span class="respuesta respuesta--rechazado">{{ lote.rechazados }} rechazado{{ lote.rechazados|pluralize }}</span>{% endif %}
+                {% if lote.rechazados %}<span class="respuesta respuesta--rechazado">{{ lote.rechazados }} no autorizado{{ lote.rechazados|pluralize }}</span>{% endif %}
               </p>
             {% endif %}
           </a>
