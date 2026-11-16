@@ -11,7 +11,8 @@
         multimedia/temporal/datos_temporales.json
 
     La primera vez se crea con datos de ejemplo para mostrar el panel.
-    Para volver a los datos de ejemplo:  python manage.py reiniciar_datos_temporales
+    Para dejar los datos de muestra de las cuentas de prueba (datos_muestra.py):
+        python manage.py reiniciar_datos_temporales
 
 PENDIENTE (backend · Jorge y Guido): reemplazar estas funciones por los
 modelos y BORRAR este archivo y la carpeta multimedia/temporal.
@@ -88,8 +89,12 @@ def guardar(datos):
 
 
 def reiniciar():
-    """Vuelve a los datos de ejemplo (comando reiniciar_datos_temporales)."""
-    guardar(datos_de_ejemplo())
+    """
+    Deja los datos de MUESTRA de las cuentas de prueba (comando
+    reiniciar_datos_temporales). Las pruebas siguen con datos_de_ejemplo().
+    """
+    from .datos_muestra import datos_de_muestra
+    guardar(datos_de_muestra())
 
 
 def ahora():
