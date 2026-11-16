@@ -27,6 +27,13 @@
 {#     - vigente_hasta con forms.DateInput(attrs={"type": "date"},         #}
 {#       format="%Y-%m-%d") para que salga el calendario.                  #}
 {#     - codigo en mayúsculas y sin espacios (ya lo hace Convenio.clean).  #}
+{#   areas (HU43): lista de áreas con nombre, tipo_descuento,              #}
+{#     valor_descuento y cuotas_maximo (apps/convenios/areas.py).          #}
+{#   errores_areas: textos de error de las áreas.                          #}
+{#   tipos_descuento: pares (valor, texto) para el select de cada área.    #}
+{# Cada área envía area_nombre, area_tipo, area_valor y area_cuotas (una   #}
+{# vez por fila). js/areas_convenio.js agrega y quita filas copiando el    #}
+{# <template data-area-plantilla>.                                         #}
 {# ======================================================================= #}
 <section class="admin admin--formulario" aria-labelledby="titulo-convenio">
 
@@ -72,6 +79,47 @@
         El resto se descuenta al trabajador en hasta 6 cuotas. Un monto fijo nunca cubre más que el total del pedido.</p>
     </fieldset>
 
+    {# ===================================================================== #}
+    {# 3. Áreas del convenio (HU43): opcionales                              #}
+    {# Cada área tiene su propio descuento y cuotas. El trabajador elige la  #}
+    {# suya al pedir; sin áreas se usa el descuento de arriba.               #}
+    {# ===================================================================== #}
+    <hr class="tarjeta-formulario__separador">
+
+    <fieldset class="tarjeta-formulario__grupo" data-areas>
+      <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">3</span> Áreas del sindicato <span class="tarjeta-formulario__opcional">(opcional)</span></legend>
+      <p class="formulario__ayuda">Si el sindicato tiene áreas con distinto descuento (ej.: Mantención 60 %, Operaciones 50 %), agrégalas aquí. El trabajador elige su área al pedir. Sin áreas, todos usan el descuento del paso 2.</p>
+
+      {# Errores de las áreas #}
+      {% if errores_areas %}
+        <div class="alerta-formulario" role="alert">
+          <span class="alerta-formulario__icono">{% include "iconos/alerta.svg" %}</span>
+          <div class="alerta-formulario__texto">
+            <p class="alerta-formulario__titulo">Revisa las áreas</p>
+            <ul class="alerta-formulario__detalle areas__errores">
+              {% for error in errores_areas %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          </div>
+        </div>
+      {% endif %}
+
+      {# Filas de las áreas guardadas (o lo que se escribió si hubo errores) #}
+      <ol class="areas" data-areas-lista>
+        {% for area in areas %}
+          {% include "convenios/_fila_area.html" with area=area %}
+        {% endfor %}
+      </ol>
+
+      <button type="button" class="boton-agregar-area" data-area-agregar>
+        {% include "iconos/mas.svg" %} Agregar área
+      </button>
+
+      {# Fila vacía que copia js/areas_convenio.js al tocar "Agregar área" #}
+      <template data-area-plantilla>
+        {% include "convenios/_fila_area.html" with area=None %}
+      </template>
+    </fieldset>
+
     <div class="tarjeta-formulario__botones">
       <a href="{% url 'convenios:listado' %}" class="boton boton--secundario">Cancelar</a>
       <button type="submit" class="boton boton--principal">{% if convenio %}Guardar cambios{% else %}Crear convenio{% endif %}</button>
@@ -84,4 +132,5 @@
 
 {% block scripts %}
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/areas_convenio.js' %}?v={{ version }}"></script>
 {% endblock %}

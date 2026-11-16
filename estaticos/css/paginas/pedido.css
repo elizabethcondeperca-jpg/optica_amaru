@@ -1911,3 +1911,58 @@
   font-size: 0.82rem;
   font-weight: 600;
 }
+
+
+/* =========================================================================
+   ÁREA DEL SINDICATO EN EL RESUMEN (pedidos/solicitar_resumen.html · HU43)
+   Mientras falta elegirla, el bloque se marca en naranja para que se note.
+   ========================================================================= */
+.area-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-borde);
+  border-top: 4px solid var(--color-naranja-logo);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+}
+
+.area-pedido--falta {
+  border-color: var(--color-naranja-logo);
+  background: var(--color-naranja-suave);
+}
+
+.area-pedido__titulo {
+  float: left;                       /* que el título quede dentro del borde */
+  width: 100%;
+  padding: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.area-pedido__fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  clear: both;
+}
+
+.area-pedido__fila .formulario__control {
+  flex: 1 1 14rem;
+}
+
+/* Con JS se oculta: el área se aplica sola al elegirla (js/area_pedido.js) */
+.area-pedido__boton[hidden] {
+  display: none;
+}
+
+/* "Cubre la empresa: Elige tu área" mientras falta el área */
+.montos__linea--pendiente {
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+

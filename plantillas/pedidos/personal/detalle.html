@@ -47,7 +47,7 @@
     </div>
     <p class="admin__intro">
       Recibido el {{ pedido.fecha }} ·
-      {% if pedido.con_convenio %}Convenio {{ pedido.empresa }}{% elif pedido.grupal %}Empresa {{ pedido.empresa }} (factura){% else %}Cliente particular{% endif %}
+      {% if pedido.con_convenio %}Convenio {{ pedido.empresa }}{% if pedido.area %} · Área {{ pedido.area }}{% endif %}{% elif pedido.grupal %}Empresa {{ pedido.empresa }} (factura){% else %}Cliente particular{% endif %}
       · Plazo {{ pedido.plazo }}
     </p>
   </div>

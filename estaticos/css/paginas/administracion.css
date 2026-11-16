@@ -1268,3 +1268,103 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   display: none;
 }
 
+
+/* =========================================================================
+   ÁREAS DEL CONVENIO (convenios/formulario.html · HU43)
+   Una tarjeta por área: nombre arriba, y tipo, descuento y cuotas abajo.
+   ========================================================================= */
+.tarjeta-formulario__opcional {
+  font-family: var(--fuente-texto);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-texto-suave);
+}
+
+.areas {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.areas:empty {
+  display: none;                      /* sin áreas no deja un espacio vacío */
+}
+
+.area {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1.5px solid var(--color-borde);
+  border-left: 5px solid var(--color-naranja-logo);
+  border-radius: var(--radio-campo);
+  background: var(--color-naranja-suave);
+}
+
+.area__quitar {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.35rem;
+  padding: 0.4rem 0.8rem;
+  border: 1.5px solid var(--color-error);
+  border-radius: 10px;
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.area__quitar svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.boton-agregar-area {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.4rem;
+  width: fit-content;
+  min-height: 2.6rem;                 /* fácil de tocar con el dedo */
+  padding: 0.45rem 1rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-naranja-oscuro);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.boton-agregar-area:hover {
+  background: var(--color-naranja-suave);
+}
+
+.boton-agregar-area svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.areas__errores {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+/* Pantallas medianas: nombre a todo el ancho y los otros tres en fila */
+@media (min-width: 700px) {
+  .area {
+    grid-template-columns: repeat(3, 1fr);
+    align-items: end;
+  }
+
+  .area__nombre {
+    grid-column: 1 / -1;
+  }
+}
+

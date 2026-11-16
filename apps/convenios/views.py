@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.usuarios.decoradores import solo_gerente
 
+from . import areas as areas_convenio   # HU43 · TEMPORAL (frontend)
 from .forms import ConvenioForm
 from .models import Convenio
 
@@ -34,13 +35,27 @@ def listado(request):
 
 @solo_gerente
 def formulario(request, pk=None):
-    """Crear o editar un convenio. No se borra: vence con la fecha "vigente hasta"."""
+    """Crear o editar un convenio con sus áreas (HU43). No se borra: vence con la fecha "vigente hasta"."""
     convenio = get_object_or_404(Convenio, pk=pk) if pk else None
     form = ConvenioForm(request.POST or None, instance=convenio)
 
-    if form.is_valid():
-        form.save()
+    # Áreas del convenio (HU43): opcionales, se guardan junto con el convenio.
+    if request.method == "POST":
+        areas, errores_areas = areas_convenio.leer_del_formulario(request.POST)
+    else:
+        areas, errores_areas = areas_convenio.areas_de(convenio), []
+
+    if form.is_valid() and not errores_areas:
+        guardado = form.save()
+        areas_convenio.guardar_areas(guardado, areas)
         messages.success(request, "El convenio se guardó correctamente.")
         return redirect("convenios:listado")
 
-    return render(request, "convenios/formulario.html", {"form": form, "convenio": convenio})
+    contexto = {
+        "form": form,
+        "convenio": convenio,
+        "areas": areas,
+        "errores_areas": errores_areas,
+        "tipos_descuento": Convenio.TIPOS_DESCUENTO,
+    }
+    return render(request, "convenios/formulario.html", contexto)
