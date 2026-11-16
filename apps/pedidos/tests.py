@@ -5,6 +5,7 @@ import tempfile
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -85,6 +86,14 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         r = self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
         self.assertRedirects(r, reverse("pedidos:enviado"))
         self.assertContains(self.client.get(reverse("pedidos:enviado")), "Por autorizar")
+
+        # El N° del pedido y su detalle llegan al correo del cliente (todos los pedidos)
+        pedido = temporal.pedidos_del_cliente(self.cliente.username)[0]
+        correo = mail.outbox[-1]
+        self.assertEqual(correo.to, ["carlos@correo.cl"])
+        self.assertIn(pedido["numero"], correo.subject)
+        self.assertIn("Cubre Minera Norte", correo.body)
+        self.assertIn(reverse("pedidos:detalle", args=[pedido["numero"]]), correo.body)
 
     def test_usa_el_descuento_del_convenio(self):
         self.convenio.valor_descuento = 100
@@ -373,6 +382,7 @@ class PedidoEmpresaPruebas(ConDatosTemporales):
 
         self.assertRedirects(self.client.post(reverse("pedidos:empresa_resumen"), {"acepto": "1"}), reverse("pedidos:enviado"))
         pedido = temporal.pedidos_del_cliente(self.encargado.username)[0]
+        self.assertIn(pedido["numero"], mail.outbox[-1].subject)        # también le llega por correo
         self.assertTrue(pedido["grupal"])
         self.assertEqual(len(pedido["trabajadores"]), 2)
         self.assertEqual(pedido["factura"]["rut"], "76.086.428-5")

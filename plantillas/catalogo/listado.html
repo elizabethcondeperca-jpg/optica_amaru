@@ -12,7 +12,8 @@
 {# ========================================================================= #}
 {# Encabezado: volver, logo y Aa+                                            #}
 {# Volver: la gerencia, a su administración; el trabajador, a su panel;   #}
-{# el cliente, a su inicio; y el visitante (sin sesión), al ingreso.       #}
+{# el cliente, a su inicio; el invitado, a su inicio; y el visitante (sin  #}
+{# sesión), al ingreso.                                                    #}
 {# ========================================================================= #}
 {% block encabezado %}
 <header class="cabecera-catalogo">
@@ -22,6 +23,9 @@
     <a href="{% url 'usuarios:inicio_trabajador' %}" class="boton-icono" aria-label="Volver al panel del trabajador">
   {% elif user.is_authenticated %}
     <a href="{% url 'usuarios:inicio_cliente' %}" class="boton-icono" aria-label="Volver al inicio">
+  {% elif request.session.modo_invitado %}
+    {# Llegó desde "Entrar como invitado" (HU32) #}
+    <a href="{% url 'pedidos:invitado' %}" class="boton-icono" aria-label="Volver">
   {% else %}
     <a href="{% url 'usuarios:ingresar' %}" class="boton-icono" aria-label="Volver al ingreso">
   {% endif %}
@@ -158,9 +162,12 @@
 
             <p class="producto__precio">{{ armazon.precio_clp }}</p>
 
-            {# Pedir este modelo (HU09): solo clientes con sesión y si hay stock #}
+            {# Pedir este modelo (HU09): clientes con sesión y si hay stock.  #}
+            {# Sin sesión pide como invitado (HU32): tus datos y receta.     #}
             {% if user.is_authenticated and user.rol == "cliente" and armazon.tiene_stock %}
               <a href="{% url 'pedidos:solicitar' %}?armazon={{ armazon.pk }}" class="boton boton--naranja producto__pedir">Pedir este modelo</a>
+            {% elif not user.is_authenticated and armazon.tiene_stock %}
+              <a href="{% url 'pedidos:invitado_pedido' %}?armazon={{ armazon.pk }}" class="boton boton--naranja producto__pedir">Pedir este modelo</a>
             {% elif not armazon.tiene_stock %}
               {# Agotado: se sigue mostrando y se puede preguntar cuándo vuelve #}
               {# (WhatsApp de la óptica con el mensaje ya escrito)              #}

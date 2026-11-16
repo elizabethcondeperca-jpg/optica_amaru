@@ -11,8 +11,9 @@
 {% block clase_cuerpo %}pagina-pedido{% endblock %}
 
 {% block encabezado %}
-  {% url 'usuarios:inicio_cliente' as url_inicio %}
-  {% include "parciales/_cabecera_cuenta.html" with titulo="Pedido enviado" volver_url=url_inicio %}
+  {# El invitado (sin cuenta) vuelve a su propio inicio: la vista envía url_inicio #}
+  {% url 'usuarios:inicio_cliente' as url_inicio_cliente %}
+  {% include "parciales/_cabecera_cuenta.html" with titulo="Pedido enviado" volver_url=url_inicio|default:url_inicio_cliente %}
 {% endblock %}
 
 {% block contenido %}
@@ -23,6 +24,9 @@
 {# Lo que necesita esta plantilla (PENDIENTE backend · Jorge):             #}
 {#   pedido: numero, con_convenio, empresa y plazo (tiempo de entrega).    #}
 {#   url_estado: dirección del detalle del pedido (HU13, módulo 2).        #}
+{#   invitado (HU32): pedido sin cuenta. Se destaca el N° de seguimiento  #}
+{#     y se invita a crear la cuenta. url_inicio y url_pago llevan a sus  #}
+{#     propias páginas (views_invitado.py).                                #}
 {# Con convenio el pedido queda "por autorizar"; sin convenio, "recibido". #}
 {# ======================================================================= #}
 <section class="enviado" aria-labelledby="titulo-enviado">
@@ -46,6 +50,14 @@
     <p class="enviado__plazo">{% include "iconos/reloj.svg" %} Listo en {{ pedido.plazo }} desde que se aprueba</p>
   </div>
 
+  {# Invitado: sin cuenta, el N° y su RUT son la forma de seguir el pedido #}
+  {% if invitado %}
+    <div class="aviso-pedido aviso-pedido--seguimiento">
+      {% include "iconos/info.svg" %}
+      <p><strong>Guarda tu N° de pedido: {{ pedido.numero }}.</strong> Con él y tu RUT revisas el estado en "Entrar como invitado". También te lo enviamos a tu correo.</p>
+    </div>
+  {% endif %}
+
   {# Sin convenio: cuánto transferir ahora y a dónde #}
   {% if pedido.pago %}
     {% include "pedidos/_por_pagar.html" %}
@@ -68,8 +80,13 @@
 
 
   <div class="enviado__botones">
+    {% url 'usuarios:inicio_cliente' as url_inicio_cliente %}
     <a href="{{ url_estado|default:'#' }}" class="boton boton--principal">Ver estado del pedido</a>
-    <a href="{% url 'usuarios:inicio_cliente' %}" class="boton boton--secundario">Volver al inicio</a>
+    {% if invitado %}
+      {# Crear la cuenta para guardar la receta y ver todos sus pedidos #}
+      <a href="{% url 'usuarios:registro' %}" class="boton boton--naranja">Crear mi cuenta</a>
+    {% endif %}
+    <a href="{{ url_inicio|default:url_inicio_cliente }}" class="boton boton--secundario">Volver al inicio</a>
   </div>
 </section>
 {% endblock %}

@@ -75,7 +75,7 @@
               <span class="fila-pedido__numero">{{ pedido.numero }}</span>
               <span class="estado-pedido estado-pedido--{{ pedido.estado }}">{{ pedido.estado_texto }}</span>
             </div>
-            <p class="fila-pedido__cliente">{{ pedido.cliente.nombre }} <span>· {{ pedido.cliente.rut }}</span></p>
+            <p class="fila-pedido__cliente">{{ pedido.cliente.nombre }} <span>· {{ pedido.cliente.rut }}{% if pedido.invitado %} · sin cuenta{% endif %}</span></p>
             <p class="fila-pedido__detalle">{{ pedido.descripcion }}</p>
             <div class="fila-pedido__pie">
               <span>{% include "iconos/calendario.svg" %} {{ pedido.fecha }}</span>

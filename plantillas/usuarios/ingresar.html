@@ -112,7 +112,8 @@
   <div class="ingreso__opciones">
     <p class="separador">¿Primera vez?</p>
     <a href="{% url 'usuarios:registro' %}" class="boton boton--naranja">Crear cuenta</a>
-    <a href="#" class="boton boton--secundario">Entrar como invitado</a> {# Ciclo 3 (HU32) #}
+    {# Sin cuenta: pedir o revisar el estado de un pedido (HU32, HU39) #}
+    <a href="{% url 'pedidos:invitado' %}" class="boton boton--secundario">Entrar como invitado</a>
   </div>
 
   <nav class="ingreso__enlaces" aria-label="Más información">

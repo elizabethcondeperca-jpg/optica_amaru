@@ -47,7 +47,7 @@
     </div>
     <p class="admin__intro">
       Recibido el {{ pedido.fecha }} ·
-      {% if pedido.con_convenio %}Convenio {{ pedido.empresa }}{% if pedido.area %} · Área {{ pedido.area }}{% endif %}{% elif pedido.grupal %}Empresa {{ pedido.empresa }} (factura){% else %}Cliente particular{% endif %}
+      {% if pedido.con_convenio %}Convenio {{ pedido.empresa }}{% if pedido.area %} · Área {{ pedido.area }}{% endif %}{% elif pedido.grupal %}Empresa {{ pedido.empresa }} (factura){% elif pedido.invitado %}Cliente particular sin cuenta (invitado){% else %}Cliente particular{% endif %}
       · Plazo {{ pedido.plazo }}
     </p>
   </div>
@@ -384,7 +384,10 @@
         {% if receta %}
           <p class="receta-atencion">{% include "iconos/documento.svg" %} {% if receta.url %}<a href="{{ receta.url }}" target="_blank" rel="noopener">{{ receta.archivo }}</a>{% else %}{{ receta.archivo }}{% endif %}</p>
           <p class="tarjeta-atencion__texto">Emitida {{ receta.emitida }} · vence {{ receta.vence }}</p>
-          {% if receta.estado == "por_revisar" %}
+          {% if receta.invitado %}
+            {# Receta de un invitado (sin cuenta): no pasa por "Recetas por revisar" #}
+            <p class="tarjeta-atencion__nota">La subió sin cuenta: revisa la fecha al abrir el archivo.</p>
+          {% elif receta.estado == "por_revisar" %}
             <a href="{% url 'recetas:por_revisar' %}" class="admin__enlace">Revisar su fecha {% include "iconos/flecha_derecha.svg" %}</a>
           {% elif receta.revisada_por %}
             <p class="tarjeta-atencion__nota">La revisó {{ receta.revisada_por }} el {{ receta.revisada_el }}.</p>
