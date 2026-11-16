@@ -10,35 +10,64 @@ from .validadores import normalizar_rut
 
 
 class RegistroForm(BaseUserCreationForm):
-    """
-    Valida los datos del registro de clientes.
-
-    BaseUserCreationForm aporta password1 y password2,
-    comprueba las contraseñas y prepara su hash al guardar.
-    """
+    """Valida el registro y exige datos empresariales cuando corresponde."""
 
     tipo_cliente = forms.ChoiceField(
         label="¿Cómo compras tus lentes?",
         choices=Usuario.TIPOS_CLIENTE,
-        required=True,
         error_messages={
             "required": "Selecciona un tipo de cliente.",
             "invalid_choice": "Selecciona un tipo de cliente válido.",
         },
     )
 
-    # Es un campo del formulario, no una columna del modelo Usuario.
     codigo_convenio = forms.CharField(
         label="Código de convenio",
         max_length=30,
         required=False,
     )
 
+    empresa_rut = forms.CharField(
+        label="RUT de la empresa",
+        max_length=12,
+        required=False,
+        error_messages={"required": "Ingresa el RUT de la empresa."},
+    )
+    empresa_razon_social = forms.CharField(
+        label="Razón social",
+        max_length=150,
+        required=False,
+        error_messages={"required": "Ingresa la razón social."},
+    )
+    empresa_giro = forms.CharField(
+        label="Giro",
+        max_length=150,
+        required=False,
+        error_messages={"required": "Ingresa el giro de la empresa."},
+    )
+    empresa_direccion = forms.CharField(
+        label="Dirección de la empresa",
+        max_length=150,
+        required=False,
+        error_messages={"required": "Ingresa la dirección de la empresa."},
+    )
+    empresa_cargo = forms.CharField(
+        label="Cargo del encargado",
+        max_length=80,
+        required=False,
+        error_messages={"required": "Ingresa tu cargo en la empresa."},
+    )
+
+    CAMPOS_EMPRESA = (
+        "empresa_rut",
+        "empresa_razon_social",
+        "empresa_giro",
+        "empresa_direccion",
+        "empresa_cargo",
+    )
+
     class Meta:
         model = Usuario
-
-        # Solo estos campos del modelo se aceptan desde el formulario.
-        # password1 y password2 ya vienen del formulario heredado.
         fields = [
             "tipo_cliente",
             "first_name",
@@ -48,7 +77,6 @@ class RegistroForm(BaseUserCreationForm):
             "domicilio",
             "email",
         ]
-
         error_messages = {
             "username": {
                 "required": "Ingresa tu RUT.",
@@ -64,7 +92,6 @@ class RegistroForm(BaseUserCreationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Estos datos son obligatorios en el registro de clientes.
         for campo in (
             "first_name",
             "last_name",
@@ -74,36 +101,49 @@ class RegistroForm(BaseUserCreationForm):
         ):
             self.fields[campo].required = True
 
+        if self.is_bound:
+            es_empresa = (
+                self.data.get(self.add_prefix("tipo_cliente")) == "empresa"
+            )
+
+            for nombre in self.CAMPOS_EMPRESA:
+                self.fields[nombre].required = es_empresa
+
+                # Ignora datos empresariales enviados para otros tipos.
+                self.fields[nombre].disabled = not es_empresa
+
     def clean_username(self):
-        """Valida y formatea el RUT antes de comprobar duplicados."""
-        rut = self.cleaned_data["username"]
+        return normalizar_rut(self.cleaned_data["username"])
+
+    def clean_empresa_rut(self):
+        rut = self.cleaned_data.get("empresa_rut", "")
+
+        if not rut:
+            return ""
+
+        if not rut.isascii():
+            raise forms.ValidationError("Ingresa un RUT de empresa válido.")
+
+        # Comprueba el RUT y devuelve su formato normalizado.
         return normalizar_rut(rut)
 
     def clean_codigo_convenio(self):
-        """Quita espacios de los extremos y convierte el código a mayúsculas."""
         return self.cleaned_data["codigo_convenio"].strip().upper()
 
-
     def clean(self):
-        """Comprueba el convenio según el tipo de cliente."""
         datos = super().clean()
-
         tipo_cliente = datos.get("tipo_cliente")
         codigo = datos.get("codigo_convenio")
 
-        # Prepara al usuario sin convenio.
-        # Esta asignación todavía no escribe en la base de datos.
         self.instance.convenio = None
 
         if tipo_cliente in ("empresa", "particular"):
             datos["codigo_convenio"] = ""
             return datos
 
-        # Si el tipo falta o es inválido, su campo ya tendrá un error.
         if tipo_cliente != "convenio":
             return datos
 
-        # Conserva errores previos, como superar los 30 caracteres.
         if self.has_error("codigo_convenio"):
             return datos
 
@@ -114,8 +154,6 @@ class RegistroForm(BaseUserCreationForm):
             )
             return datos
 
-        # Busca un convenio con ese código.
-        # Si no encuentra ninguno, devuelve None.
         convenio = Convenio.objects.filter(codigo=codigo).first()
 
         if convenio is None or not convenio.esta_vigente():
@@ -125,9 +163,7 @@ class RegistroForm(BaseUserCreationForm):
             )
             return datos
 
-        # Asocia el convenio encontrado al usuario que prepara el formulario.
         self.instance.convenio = convenio
-
         return datos
 
 class IngresoClienteForm(AuthenticationForm):

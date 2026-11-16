@@ -23,7 +23,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from apps.catalogo.models import Armazon
 import math
-from .models import CodigoVerificacion, Usuario
+from .models import CodigoVerificacion, Usuario, DatosEmpresa
 from .servicios import (
     MENSAJE_SOLICITUD_RECUPERACION, 
     ESPERA_REENVIO_SEGUNDOS, MAX_INTENTOS, 
@@ -153,9 +153,8 @@ def ingresar_personal(request):
 @sensitive_post_parameters("password1", "password2")
 @require_http_methods(["GET", "POST"])
 def registro(request):
-    """Crea una cuenta de cliente y solicita verificar su correo."""
+    """Crea el cliente y sus datos empresariales cuando corresponda."""
 
-    # Una cuenta con sesión abierta vuelve a su flujo correspondiente.
     if request.user.is_authenticated:
         if request.user.rol == "cliente":
             return redirect(destino_cliente(request.user))
@@ -169,14 +168,25 @@ def registro(request):
     if request.method == "POST" and formulario.is_valid():
         usuario = formulario.save(commit=False)
         usuario.rol = "cliente"
-
-        # Activa y verificada son condiciones distintas.
         usuario.is_active = True
         usuario.correo_verificado_en = None
 
         try:
+            # Se guardan ambos registros o ninguno.
             with transaction.atomic():
                 usuario.save()
+
+                if usuario.tipo_cliente == "empresa":
+                    datos = formulario.cleaned_data
+
+                    DatosEmpresa.objects.create(
+                        usuario=usuario,
+                        rut=datos["empresa_rut"],
+                        razon_social=datos["empresa_razon_social"],
+                        giro=datos["empresa_giro"],
+                        direccion=datos["empresa_direccion"],
+                        cargo=datos["empresa_cargo"],
+                    )
 
         except IntegrityError:
             formulario.add_error(
@@ -186,12 +196,9 @@ def registro(request):
             )
 
         else:
-            # Renueva el identificador de sesión.
-            # No inicia sesión como usuario autenticado.
             request.session.cycle_key()
             request.session["usuario_por_verificar_id"] = usuario.pk
 
-            # Se ejecuta después de confirmar el guardado de la cuenta.
             enviado, mensaje = enviar_codigo_verificacion(usuario.pk)
 
             if enviado:
