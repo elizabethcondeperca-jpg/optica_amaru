@@ -14,9 +14,9 @@ beneficiario y la firma; asignar el número del pedido.
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
@@ -27,7 +27,15 @@ from apps.recetas.forms import BeneficiarioForm, RecetaForm
 from apps.recetas.models import un_anio_despues
 from apps.usuarios.views import enmascarar_correo
 
+import base64
+import binascii
+import re
+
+from io import BytesIO
+from PIL import Image, UnidentifiedImageError
+from .firma import (comprobar_codigo_firma, enviar_codigo_firma, huella_presupuesto, estado_codigo_firma,)
 from . import opciones, temporal
+from .archivos_firma import carpeta_firmas
 
 
 # =============================================================================
@@ -282,43 +290,217 @@ def solicitar_resumen(request):
 # =============================================================================
 # FIRMAR EL PRESUPUESTO (HU24)
 # =============================================================================
+
+def validar_firma_dibujada(valor):
+    """Valida el PNG del canvas y devuelve una imagen normalizada."""
+    prefijo = "data:image/png;base64,"
+
+    if not isinstance(valor, str) or not valor.startswith(prefijo):
+        raise ValidationError("Dibuja tu firma antes de continuar.")
+
+    if len(valor) > 500_000:
+        raise ValidationError("La imagen de la firma es demasiado grande.")
+
+    try:
+        contenido = base64.b64decode(
+            valor[len(prefijo):],
+            validate=True,
+        )
+
+        with Image.open(BytesIO(contenido)) as imagen:
+            if imagen.format != "PNG" or imagen.size != (600, 260):
+                raise ValidationError("La imagen de la firma no es válida.")
+
+            imagen.load()
+            rgba = imagen.convert("RGBA")
+
+            # El canvas vacío es transparente. También rechazamos
+            # imágenes blancas o con una cantidad insignificante de tinta.
+            pixeles_visibles = sum(
+                1
+                for rojo, verde, azul, alfa in rgba.getdata()
+                if alfa > 30 and min(rojo, verde, azul) < 230
+            )
+
+            if pixeles_visibles < 20:
+                raise ValidationError(
+                    "El recuadro está vacío o el trazo es demasiado pequeño."
+                )
+
+            salida = BytesIO()
+            rgba.save(salida, format="PNG")
+
+    except (
+        binascii.Error,
+        ValueError,
+        OSError,
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+    ) as error:
+        raise ValidationError(
+            "No pudimos leer tu firma. Bórrala y vuelve a dibujarla."
+        ) from error
+
+    return prefijo + base64.b64encode(
+        salida.getvalue()
+    ).decode("ascii")
+
 @solo_clientes
 def firmar_presupuesto(request):
+    """Acepta el presupuesto mediante dibujo o código por correo."""
     pedido = armar_resumen(request)
+
     if pedido is None:
         return redirect("pedidos:solicitar_lente")
 
+    huella = huella_presupuesto(request, pedido)
+    pendiente = request.session.get("firma_presupuesto", {})
+
+    # Un código solicitado para otro presupuesto no sirve para este.
+    if pendiente.get("huella") != huella:
+        request.session.pop("firma_presupuesto", None)
+        pendiente = {}
+
     if request.method == "POST":
-        if request.POST.get("accion") == "reenviar":
-            # PENDIENTE (backend): enviar un código nuevo al correo
-            messages.info(request, "Te enviamos un código nuevo.")
-            return redirect("pedidos:firmar")
-        if not request.POST.get("acepto"):
-            messages.error(request, "Marca la casilla para aceptar el presupuesto.")
+        accion = request.POST.get("accion", "confirmar")
+        metodo_elegido = request.POST.get("metodo", "")
+        url_codigo = reverse("pedidos:firmar") + "?metodo=codigo"
+
+        # Solicitar un código no acepta ni crea el pedido.
+        if accion == "reenviar":
+            enviado, mensaje, registro_id = enviar_codigo_firma(
+                request.user.pk,
+                huella,
+            )
+
+            if enviado:
+                request.session["firma_presupuesto"] = {
+                    "registro_id": registro_id,
+                    "huella": huella,
+                }
+                messages.success(request, mensaje)
+            else:
+                messages.error(request, mensaje)
+
+            return redirect(url_codigo)
+
+        if accion != "confirmar":
+            messages.error(request, "La acción indicada no es válida.")
             return redirect("pedidos:firmar")
 
-        # TEMPORAL (frontend): el pedido se guarda en temporal.py para verlo
-        # en "Mis pedidos" y en el panel del trabajador. No se guarda la firma.
-        # PENDIENTE (backend · Jorge): crear el pedido "recibido" o "por
-        # autorizar" (con convenio), asignar su número y registrar método,
-        # fecha, hora y usuario de la firma.
+        if metodo_elegido not in ("dibujo", "codigo"):
+            messages.error(request, "Selecciona cómo quieres firmar.")
+            return redirect("pedidos:firmar")
+
+        destino_error = (
+            url_codigo
+            if metodo_elegido == "codigo"
+            else reverse("pedidos:firmar")
+        )
+
+        if request.POST.get("acepto") not in ("on", "1"):
+            messages.error(
+                request,
+                "Marca la casilla para aceptar el presupuesto.",
+            )
+            return redirect(destino_error)
+
         solicitud = leer_solicitud(request)
         usuario = request.user
-        # Sin monto por pagar (cobertura de 100 %) no hay cuotas
-        cuotas = min(int(solicitud.get("cuotas", 1)), pedido["cuotas_maximo"]) if pedido["con_convenio"] and pedido["paga"] else 0
-        metodo = "firma dibujada" if request.POST.get("metodo") == "dibujo" else "código por correo"
-        receta = usuario.recetas.filter(pk=solicitud.get("receta_id")).first()   # la elegida en el paso 1
+
+        # Prepara las cuotas antes de consumir el código.
+        cuotas = 0
+
+        if pedido["con_convenio"] and pedido["paga"]:
+            try:
+                cuotas = int(solicitud.get("cuotas", 1))
+            except (TypeError, ValueError):
+                messages.error(
+                    request,
+                    "Selecciona una cantidad de cuotas válida.",
+                )
+                return redirect("pedidos:solicitar_resumen")
+
+            if not 1 <= cuotas <= pedido["cuotas_maximo"]:
+                messages.error(
+                    request,
+                    "Selecciona una cantidad de cuotas válida.",
+                )
+                return redirect("pedidos:solicitar_resumen")
+
+        firma_imagen = ""
+        codigo_firma_id = None
+
+        # Alternativa 1: firma dibujada.
+        if metodo_elegido == "dibujo":
+            try:
+                firma_imagen = validar_firma_dibujada(
+                    request.POST.get("firma", "")
+                )
+            except ValidationError as error:
+                messages.error(request, " ".join(error.messages))
+                return redirect(destino_error)
+
+            metodo = "firma dibujada"
+
+        # Alternativa 2: código enviado al correo.
+        else:
+            if not pendiente.get("registro_id"):
+                messages.error(
+                    request,
+                    "Solicita un código para este presupuesto.",
+                )
+                return redirect(url_codigo)
+
+            correcto, mensaje = comprobar_codigo_firma(
+                usuario_id=usuario.pk,
+                registro_id=pendiente["registro_id"],
+                huella=huella,
+                codigo=request.POST.get("codigo", ""),
+            )
+
+            if not correcto:
+                messages.error(request, mensaje)
+                return redirect(url_codigo)
+
+            codigo_firma_id = pendiente["registro_id"]
+            metodo = "código por correo"
+
+        receta = usuario.recetas.filter(
+            pk=solicitud.get("receta_id")
+        ).first()
+
         nombre = usuario.get_full_name() or usuario.username
+
+        # Guarda el pedido temporal. Si se eligió dibujo,
+        # temporal.agregar_pedido() guarda la imagen como archivo PNG.
         nuevo = temporal.agregar_pedido({
             "fecha": temporal.hoy(),
-            "cliente": {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
-                        "domicilio": usuario.domicilio, "telefono": usuario.telefono},
+            "cliente": {
+                "nombre": nombre,
+                "rut": usuario.username,
+                "correo": usuario.email,
+                "domicilio": usuario.domicilio,
+                "telefono": usuario.telefono,
+            },
             "beneficiario": pedido["beneficiario"],
-            "estado": "por_autorizar" if pedido["con_convenio"] else "recibido",
-            "descripcion": pedido["lineas"][0][0].replace("Armazón ", "") + " · " + pedido["lineas"][1][0],
+            "estado": (
+                "por_autorizar"
+                if pedido["con_convenio"]
+                else "recibido"
+            ),
+            "descripcion": (
+                pedido["lineas"][0][0].replace("Armazón ", "")
+                + " · "
+                + pedido["lineas"][1][0]
+            ),
             "con_convenio": pedido["con_convenio"],
             "empresa": pedido["empresa"],
-            "sindicato": f"Sindicato de Trabajadores {pedido['empresa']}" if pedido["con_convenio"] else "",
+            "sindicato": (
+                f"Sindicato de Trabajadores {pedido['empresa']}"
+                if pedido["con_convenio"]
+                else ""
+            ),
             "plazo": pedido["plazo"],
             "lineas": pedido["lineas"],
             "total_clp": pedido["total_clp"],
@@ -327,14 +509,37 @@ def firmar_presupuesto(request):
             "cubre_clp": pedido["cubre_clp"],
             "paga_clp": pedido["paga_clp"],
             "cuotas": cuotas,
-            "valor_cuota_clp": opciones.pesos(-(-pedido["paga"] // cuotas)) if cuotas else "",
-            "mes_inicio": solicitud.get("mes_inicio", "") if cuotas else "",
+            "valor_cuota_clp": (
+                opciones.pesos(-(-pedido["paga"] // cuotas))
+                if cuotas
+                else ""
+            ),
+            "mes_inicio": (
+                solicitud.get("mes_inicio", "")
+                if cuotas
+                else ""
+            ),
             "metodo_firma": metodo.capitalize(),
+            "firma_imagen": firma_imagen,
+            "codigo_firma_id": codigo_firma_id,
+            "aceptado_en": timezone.now().isoformat(),
+            "aceptado_por_id": usuario.pk,
+            "presupuesto_huella": huella,
             "receta": receta.nombre_original if receta else "",
-            "receta_id": receta.pk if receta else None,       # HU05: la receta real (apps.recetas)
+            "receta_id": receta.pk if receta else None,
             "historial": [
-                {"estado": "recibido", "texto": "Pedido recibido desde la app", "fecha": temporal.ahora(), "responsable": nombre},
-                {"estado": "firmado", "texto": f"Presupuesto aceptado con {metodo}", "fecha": temporal.ahora(), "responsable": nombre},
+                {
+                    "estado": "recibido",
+                    "texto": "Pedido recibido desde la app",
+                    "fecha": temporal.ahora(),
+                    "responsable": nombre,
+                },
+                {
+                    "estado": "firmado",
+                    "texto": f"Presupuesto aceptado con {metodo}",
+                    "fecha": temporal.ahora(),
+                    "responsable": nombre,
+                },
             ],
             "orden": None,
             "lote": "",
@@ -342,15 +547,40 @@ def firmar_presupuesto(request):
             "boleta": "",
             "notas": "",
         })
+
         request.session["pedido_enviado"] = nuevo
         request.session.pop("solicitud", None)
+        request.session.pop("firma_presupuesto", None)
+
         return redirect("pedidos:enviado")
 
-    return render(request, "pedidos/firmar_presupuesto.html", {
-        "pedido": pedido,
-        "titular": {"rut": request.user.username, "correo_enmascarado": enmascarar_correo(request.user.email)},
-        "paso_anterior": reverse("pedidos:solicitar_resumen"),
-    })
+    # Al abrir o recargar, consulta los tiempos reales del servidor.
+    estado_codigo = estado_codigo_firma(
+        usuario=request.user,
+        pendiente=pendiente,
+        huella=huella,
+    )
+
+    return render(
+        request,
+        "pedidos/firmar_presupuesto.html",
+        {
+            "pedido": pedido,
+            "titular": {
+                "rut": request.user.username,
+                "correo_enmascarado": enmascarar_correo(
+                    request.user.email
+                ),
+            },
+            "paso_anterior": reverse("pedidos:solicitar_resumen"),
+            "metodo_seleccionado": (
+                "codigo"
+                if request.GET.get("metodo") == "codigo"
+                else "dibujo"
+            ),
+            **estado_codigo,
+        },
+    )
 
 
 # =============================================================================
@@ -481,3 +711,39 @@ def decidir_rechazado(request, numero):
         messages.info(request, "Cancelamos tu pedido.")
     temporal.guardar(datos)
     return redirect("pedidos:detalle", numero=numero)
+
+@never_cache
+@login_required(login_url="usuarios:ingresar_personal")
+def ver_firma_pedido(request, numero):
+    """Muestra la imagen únicamente a personal activo de la óptica."""
+    if (
+        not request.user.is_active
+        or request.user.rol not in ("trabajador", "gerente")
+    ):
+        raise PermissionDenied
+
+    pedido = temporal.buscar_pedido(temporal.leer(), numero)
+
+    if pedido is None:
+        raise Http404("No encontramos ese pedido.")
+
+    nombre = pedido.get("firma_archivo", "")
+
+    # Solo permite nombres generados por guardar_imagen_firma.
+    if not re.fullmatch(r"[0-9a-f]{32}\.png", nombre):
+        raise Http404("Este pedido no tiene una firma dibujada guardada.")
+
+    ruta = carpeta_firmas() / nombre
+
+    try:
+        archivo = ruta.open("rb")
+    except FileNotFoundError:
+        raise Http404("No encontramos la imagen de la firma.")
+
+    respuesta = FileResponse(
+        archivo,
+        content_type="image/png",
+    )
+    respuesta["Cache-Control"] = "private, no-store"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta

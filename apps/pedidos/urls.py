@@ -24,6 +24,7 @@ urlpatterns = [
     path("personal/<str:numero>/", views_personal.detalle_pedido, name="personal_detalle"),
     path("personal/<str:numero>/accion/", views_personal.accion_pedido, name="personal_accion"),
     path("personal/<str:numero>/orden/", views_personal.imprimir_orden, name="personal_orden"),
+    path("personal/<str:numero>/firma/",views.ver_firma_pedido,name="personal_firma"),
 
     # Mis pedidos y estado de cada uno (HU13); decidir si la empresa rechaza (HU11)
     path("", views.mis_pedidos, name="mis_pedidos"),
