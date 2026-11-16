@@ -153,8 +153,10 @@ def ingresar_personal(request):
 @sensitive_post_parameters("password1", "password2")
 @require_http_methods(["GET", "POST"])
 def registro(request):
-    """Crea el cliente y sus datos empresariales cuando corresponda."""
+    """Crea una cuenta de cliente (y los datos de su empresa si es
+    "Empresa sin convenio") y solicita verificar su correo."""
 
+    # Una cuenta con sesión abierta vuelve a su flujo correspondiente.
     if request.user.is_authenticated:
         if request.user.rol == "cliente":
             return redirect(destino_cliente(request.user))
@@ -168,6 +170,8 @@ def registro(request):
     if request.method == "POST" and formulario.is_valid():
         usuario = formulario.save(commit=False)
         usuario.rol = "cliente"
+
+        # Activa y verificada son condiciones distintas.
         usuario.is_active = True
         usuario.correo_verificado_en = None
 
@@ -176,6 +180,7 @@ def registro(request):
             with transaction.atomic():
                 usuario.save()
 
+                # Empresa sin convenio: sus datos para la factura
                 if usuario.tipo_cliente == "empresa":
                     datos = formulario.cleaned_data
 
@@ -196,9 +201,12 @@ def registro(request):
             )
 
         else:
+            # Renueva el identificador de sesión.
+            # No inicia sesión como usuario autenticado.
             request.session.cycle_key()
             request.session["usuario_por_verificar_id"] = usuario.pk
 
+            # Se ejecuta después de confirmar el guardado de la cuenta.
             enviado, mensaje = enviar_codigo_verificacion(usuario.pk)
 
             if enviado:
