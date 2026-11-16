@@ -4,7 +4,8 @@
    2. "Borrar firma" limpia el recuadro.
    3. Guarda el dibujo como imagen en el campo oculto name="firma".
    4. Activa "Firmar y enviar pedido" solo con la casilla marcada y la
-      firma dibujada (o el código de 6 dígitos completo).
+      firma dibujada (o el código de 6 dígitos completo, o el QR de la
+      cédula en el retiro: pedidos/personal/retiro.html).
    Las pestañas "Dibujar firma" / "Código por correo" son solo CSS (:has).
    ============================================================================= */
 
@@ -85,6 +86,10 @@ if (formularioFirma) {
     let firmado;
     if (metodoElegido() === "dibujo") {
       firmado = hayFirma;
+    } else if (metodoElegido() === "qr") {
+      // Retiro con el QR de la cédula (js/retiro.js llena este campo)
+      const campoQr = formularioFirma.querySelector("[data-qr-texto]");
+      firmado = campoQr && campoQr.value.includes("RUN=");
     } else {
       firmado = campoCodigo && campoCodigo.value.length === 6;
     }

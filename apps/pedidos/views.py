@@ -326,13 +326,10 @@ def firmar_presupuesto(request):
         return redirect("pedidos:solicitar_resumen")
 
     if request.method == "POST":
-        if request.POST.get("accion") == "reenviar":
-            # PENDIENTE (backend): enviar un código nuevo al correo
-            messages.info(request, "Te enviamos un código nuevo.")
-            return redirect("pedidos:firmar")
-        if not request.POST.get("acepto"):
-            messages.error(request, "Marca la casilla para aceptar el presupuesto.")
-            return redirect("pedidos:firmar")
+        # Código por correo (HU31): enviarlo o comprobarlo antes de guardar
+        problema = revisar_firma(request, request.user.email, reverse("pedidos:firmar"))
+        if problema:
+            return problema
 
         # TEMPORAL (frontend): el pedido se guarda en temporal.py para verlo
         # en "Mis pedidos" y en el panel del trabajador. No se guarda la firma.
@@ -360,7 +357,47 @@ def firmar_presupuesto(request):
         "pedido": pedido,
         "titular": {"rut": request.user.username, "correo_enmascarado": enmascarar_correo(request.user.email)},
         "paso_anterior": reverse("pedidos:solicitar_resumen"),
+        **datos_codigo_firma(request),
     })
+
+
+# Firmar con código por correo (HU31): el código se guarda en la sesión con esta clave
+CODIGO_FIRMA = "codigo_firma"
+
+
+def revisar_firma(request, correo, volver):
+    """
+    Lo que se revisa al enviar el formulario de la firma (cliente e invitado).
+
+    - "Enviarme el código" / "Reenviar": envía un código de 6 dígitos al correo.
+    - Firmar con código: comprueba el código (5 minutos, 3 intentos).
+    - Siempre: la casilla "Acepto" marcada.
+    Devuelve una redirección si hay que volver a la firma, o None si todo está bien.
+    """
+    con_codigo = f"{volver}?metodo=codigo"
+    if request.POST.get("accion") in ("enviar_codigo", "reenviar"):
+        enviado, mensaje = correos.enviar_codigo(request, CODIGO_FIRMA, correo, "firmar tu presupuesto")
+        (messages.success if enviado else messages.error)(request, mensaje)
+        return redirect(con_codigo)
+    if not request.POST.get("acepto"):
+        messages.error(request, "Marca la casilla para aceptar el presupuesto.")
+        return redirect(volver)
+    if request.POST.get("metodo") == "codigo":
+        correcto, error = correos.comprobar_codigo(request, CODIGO_FIRMA, request.POST.get("codigo", ""))
+        if not correcto:
+            messages.error(request, error)
+            return redirect(con_codigo)
+    return None
+
+
+def datos_codigo_firma(request):
+    """Para la plantilla de la firma: qué pestaña abrir y si el código ya se envió."""
+    return {
+        "metodo": "codigo" if request.GET.get("metodo") == "codigo" else "dibujo",
+        "codigo_enviado": correos.codigo_enviado(request, CODIGO_FIRMA),
+        "segundos_restantes": correos.segundos_restantes(request, CODIGO_FIRMA),
+        "segundos_reenvio": correos.segundos_para_reenviar(request, CODIGO_FIRMA),
+    }
 
 
 def datos_pedido_nuevo(request, pedido, solicitud, cliente, receta="", receta_id=None, **extra):

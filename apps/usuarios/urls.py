@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views
+from . import views, views_cuenta
 
 app_name = "usuarios"
 
@@ -23,6 +23,7 @@ urlpatterns = [
 
     # Inicio según el rol
     path("cliente/inicio/", views.inicio_cliente, name="inicio_cliente"),
+    path("cliente/cuenta/", views_cuenta.mi_cuenta, name="mi_cuenta"),     # Mi cuenta (menú del cliente)
     path("trabajador/inicio/", views.inicio_trabajador, name="inicio_trabajador"),
     path("gerencia/inicio/", views.inicio_gerencia, name="inicio_gerencia"),
 ]

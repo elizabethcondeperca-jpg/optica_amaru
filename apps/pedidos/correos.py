@@ -5,18 +5,17 @@
         del pedido, el detalle (la orden), los montos, cómo pagar la seña y
         el enlace para ver el estado. Se llama al aceptar el presupuesto.
 
-    enviar_codigo_invitado(request, correo) / comprobar_codigo_invitado(request, codigo)
-        Verificar el correo del invitado (modo invitado, HU32) antes de
-        seguir con su pedido. Mismas reglas que la verificación de la cuenta
-        (apps/usuarios/servicios.py): 6 dígitos, vence en 5 minutos,
-        3 intentos y 60 segundos para pedir otro.
+    enviar_codigo(request, clave, correo, motivo) / comprobar_codigo(request, clave, codigo)
+        Códigos de 6 dígitos para: verificar el correo del invitado (HU32),
+        firmar el presupuesto con código (HU31) y la conformidad del retiro
+        (HU25). Mismas reglas que la verificación de la cuenta
+        (apps/usuarios/servicios.py): vence en 5 minutos, 3 intentos y
+        60 segundos para pedir otro.
 
 Los correos salen por Gmail con EMAIL_HOST_USER y EMAIL_HOST_PASSWORD del
 archivo .env. Si no están, se muestran en la consola de runserver
 (configuracion/settings.py).
-TEMPORAL: el código del invitado se guarda (cifrado) en la sesión porque el
-invitado no tiene cuenta. PENDIENTE (backend · Guido): guardarlo con el
-modelo del cliente invitado.
+Los códigos se guardan (cifrados) en la sesión de quien los pide.
 """
 
 import math
@@ -82,70 +81,97 @@ def enviar_pedido_recibido(request, pedido, url_estado):
 
 
 # =============================================================================
-# CÓDIGO PARA VERIFICAR EL CORREO DEL INVITADO
+# CÓDIGOS DE 6 DÍGITOS POR CORREO
+# Se usan para: verificar el correo del invitado, firmar el presupuesto con
+# código (HU31) y la conformidad del retiro con código (HU25). Cada uso
+# guarda su código en la sesión con su propia "clave".
 # =============================================================================
+CODIGO_INVITADO = "codigo_invitado"
+
+
 def _ahora():
     return timezone.now()
 
 
-def segundos_para_reenviar(request):
+def segundos_para_reenviar(request, clave=CODIGO_INVITADO):
     """Cuánto falta para poder pedir otro código (0 si ya puede)."""
-    codigo = request.session.get("codigo_invitado")
+    codigo = request.session.get(clave)
     if not codigo:
         return 0
     transcurrido = (_ahora() - datetime.fromisoformat(codigo["enviado_en"])).total_seconds()
     return max(0, math.ceil(ESPERA_REENVIO_SEGUNDOS - transcurrido))
 
 
-def segundos_restantes(request):
+def segundos_restantes(request, clave=CODIGO_INVITADO):
     """Cuánto le queda al código vigente (para la cuenta regresiva de la página)."""
-    codigo = request.session.get("codigo_invitado")
+    codigo = request.session.get(clave)
     if not codigo:
         return 0
     return max(0, int((datetime.fromisoformat(codigo["expira_en"]) - _ahora()).total_seconds()))
 
 
-def enviar_codigo_invitado(request, correo):
+def codigo_enviado(request, clave):
+    """True si hay un código vigente para esa clave (ya se envió)."""
+    return segundos_restantes(request, clave) > 0
+
+
+def enviar_codigo(request, clave, correo, motivo):
     """
-    Genera un código de 6 dígitos y lo envía al correo del invitado.
+    Genera un código de 6 dígitos, lo guarda cifrado en la sesión y lo envía.
+    motivo: para qué es (aparece en el correo), por ejemplo "firmar tu presupuesto".
     Devuelve (True, mensaje) o (False, mensaje).
     """
-    espera = segundos_para_reenviar(request)
+    espera = segundos_para_reenviar(request, clave)
     if espera:
         return False, f"Espera {espera} segundos para pedir otro código."
 
     codigo = f"{secrets.randbelow(1_000_000):06d}"
     ahora = _ahora()
     # Solo se guarda cifrado (como una contraseña), nunca el código
-    request.session["codigo_invitado"] = {
+    request.session[clave] = {
         "correo": correo,
         "hash": make_password(codigo),
         "enviado_en": ahora.isoformat(),
         "expira_en": (ahora + timedelta(minutes=VIGENCIA_MINUTOS)).isoformat(),
         "intentos": 0,
     }
-    enviado = enviar("Tu código para pedir sin cuenta · Óptica Amaru", "correos/codigo_invitado.txt",
-                     {"codigo": codigo, "minutos": VIGENCIA_MINUTOS}, correo)
+    enviado = enviar(f"Tu código para {motivo} · Óptica Amaru", "correos/codigo.txt",
+                     {"codigo": codigo, "minutos": VIGENCIA_MINUTOS, "motivo": motivo}, correo)
     if not enviado:
-        request.session.pop("codigo_invitado", None)
+        request.session.pop(clave, None)
         return False, "No pudimos enviar el correo. Revisa que esté bien escrito o inténtalo en un minuto."
-    return True, "Te enviamos un código a tu correo."
+    return True, f"Enviamos un código a {correo_corto(correo)}."
 
 
-def comprobar_codigo_invitado(request, codigo):
+def comprobar_codigo(request, clave, codigo):
     """Devuelve (True, "") si el código es correcto, o (False, mensaje de error)."""
-    guardado = request.session.get("codigo_invitado")
+    guardado = request.session.get(clave)
     if not guardado:
-        return False, "Pide un código nuevo."
+        return False, "Primero pide el código."
     if _ahora() > datetime.fromisoformat(guardado["expira_en"]):
         return False, "El código venció. Pide uno nuevo."
     if guardado["intentos"] >= MAX_INTENTOS:
         return False, "Hiciste demasiados intentos. Pide un código nuevo."
     if not check_password(str(codigo).strip(), guardado["hash"]):
         guardado["intentos"] += 1
-        request.session["codigo_invitado"] = guardado
+        request.session[clave] = guardado
         quedan = MAX_INTENTOS - guardado["intentos"]
         return False, f"El código no es correcto. Te quedan {quedan} intento{'s' if quedan != 1 else ''}." if quedan \
             else "El código no es correcto. Pide un código nuevo."
-    request.session.pop("codigo_invitado", None)
+    request.session.pop(clave, None)
     return True, ""
+
+
+def correo_corto(correo):
+    """ro**@correo.cl: para mostrar a dónde se envió sin mostrarlo completo."""
+    usuario, _, dominio = correo.partition("@")
+    return f"{usuario[:2]}{'*' * max(len(usuario) - 2, 2)}@{dominio}"
+
+
+# Verificar el correo del invitado (modo invitado, HU32)
+def enviar_codigo_invitado(request, correo):
+    return enviar_codigo(request, CODIGO_INVITADO, correo, "pedir sin cuenta")
+
+
+def comprobar_codigo_invitado(request, codigo):
+    return comprobar_codigo(request, CODIGO_INVITADO, codigo)

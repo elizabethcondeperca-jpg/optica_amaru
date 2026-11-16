@@ -19,8 +19,8 @@
 {# Panel del trabajador de la óptica                                       #}
 {# Mismo diseño que el panel de gerencia (css/paginas/panel_personal.css). #}
 {# Los módulos del Ciclo 2 ya son enlaces y muestran cuántos pendientes   #}
-{# hay (etiqueta pendientes_personal, TEMPORAL). El retiro llega en el    #}
-{# Ciclo 3 y sigue como "Próximamente".                                    #}
+{# hay (etiqueta pendientes_personal, TEMPORAL). "Registrar retiro" lleva #}
+{# a los pedidos listos (Ciclo 3, views_retiro.py).                        #}
 {# ======================================================================= #}
 {% pendientes_personal as pendientes %}
 <section class="panel-inicio" aria-labelledby="saludo-panel">
@@ -88,12 +88,31 @@
       <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
-    <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU16, HU25, HU26 · Ciclo 3 #}
+    <a href="{% url 'pedidos:personal_garantias' %}" class="modulo">          {# HU17, HU38 · Ciclo 3 #}
+      <span class="modulo__icono">{% include "iconos/escudo.svg" %}</span>
+      {% if pendientes.garantias %}<span class="modulo__contador">{{ pendientes.garantias }} abierta{{ pendientes.garantias|pluralize }}</span>{% endif %}
+      <span class="modulo__titulo">Garantías</span>
+      <span class="modulo__detalle">Reclamos de los clientes y su seguimiento con el laboratorio.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
+
+    <a href="{% url 'pedidos:agenda' %}" class="modulo">                     {# HU07 · Ciclo 3 #}
+      <span class="modulo__icono">{% include "iconos/calendario.svg" %}</span>
+      {% citas_de_hoy as citas_hoy %}
+      {% if citas_hoy %}<span class="modulo__contador">{{ citas_hoy }} hoy</span>{% endif %}
+      <span class="modulo__titulo">Agenda de citas</span>
+      <span class="modulo__detalle">Exámenes visuales que agendaron los clientes desde la app.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
+
+    {# Los pedidos listos: al abrir uno, "Registrar retiro" (views_retiro.py) #}
+    <a href="{% url 'pedidos:personal_lista' %}?estado=listo" class="modulo">  {# HU16, HU25, HU26, HU30 · Ciclo 3 #}
       <span class="modulo__icono">{% include "iconos/usuario_check.svg" %}</span>
+      {% if pendientes.listos %}<span class="modulo__contador">{{ pendientes.listos }} por entregar</span>{% endif %}
       <span class="modulo__titulo">Registrar retiro</span>
-      <span class="modulo__detalle">Entrega los lentes con la firma de conformidad del titular o de un tercero.</span>
-      <span class="etiqueta-proximamente">Próximamente</span>
-    </div>
+      <span class="modulo__detalle">Entrega los lentes con la conformidad del titular o de otra persona.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
   </nav>
 </section>
 {% endblock %}

@@ -5,6 +5,7 @@
 {# Uso:  {% include "parciales/_menu_lateral_personal.html" with panel="gerencia" activa="inicio" %} #}
 {# Valores de "panel":  gerencia, trabajador                                 #}
 {# Valores de "activa": inicio, cuentas, catalogo, convenios, contacto,     #}
+{#   garantias, historial, citas                                           #}
 {#                      pedidos, recetas, lotes                              #}
 {# ========================================================================= #}
 
@@ -50,6 +51,24 @@
           <a href="{% url 'lotes:lista' %}" class="menu-lateral__enlace"
              {% if activa == "lotes" %}aria-current="page"{% endif %}>               {# HU28 #}
             {% include "iconos/sobre.svg" %} Lotes por revisar
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'pedidos:personal_garantias' %}" class="menu-lateral__enlace"
+             {% if activa == "garantias" %}aria-current="page"{% endif %}>           {# HU17, HU38 #}
+            {% include "iconos/escudo.svg" %} Garantías
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'pedidos:agenda' %}" class="menu-lateral__enlace"
+             {% if activa == "citas" %}aria-current="page"{% endif %}>               {# HU07 #}
+            {% include "iconos/calendario.svg" %} Agenda de citas
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'pedidos:historial' %}" class="menu-lateral__enlace"
+             {% if activa == "historial" %}aria-current="page"{% endif %}>           {# HU29 #}
+            {% include "iconos/reloj.svg" %} Historial e informe
           </a>
         </li>
         <li>
@@ -99,6 +118,18 @@
           <a href="{% url 'lotes:lista' %}" class="menu-lateral__enlace"
              {% if activa == "lotes" %}aria-current="page"{% endif %}>               {# HU28, HU37 #}
             {% include "iconos/sobre.svg" %} Lotes de autorización
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'pedidos:personal_garantias' %}" class="menu-lateral__enlace"
+             {% if activa == "garantias" %}aria-current="page"{% endif %}>           {# HU17, HU38 #}
+            {% include "iconos/escudo.svg" %} Garantías
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'pedidos:agenda' %}" class="menu-lateral__enlace"
+             {% if activa == "citas" %}aria-current="page"{% endif %}>               {# HU07 #}
+            {% include "iconos/calendario.svg" %} Agenda de citas
           </a>
         </li>
         <li>

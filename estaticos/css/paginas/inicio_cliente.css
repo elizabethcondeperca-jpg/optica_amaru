@@ -179,6 +179,14 @@
   color: var(--color-texto-suave);
 }
 
+/* "y 2 pedidos más en curso" */
+.pedido-actual__mas {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+
 /* Sin pedidos: ícono a la izquierda y texto a la derecha */
 .pedido-actual--vacio {
   flex-direction: row;
@@ -560,4 +568,33 @@ html.modo-nocturno .carrusel {
 .aviso-receta__cerrar .icono {
   width: 16px;
   height: 16px;
+}
+
+
+/* ---------- Campana de notificaciones (HU19) ---------- */
+.campana {
+  position: relative;
+  margin-right: 0.5rem;
+  color: var(--color-naranja-oscuro);
+}
+
+/* Con la campana, el logo queda centrado en el espacio que sobra */
+.cabecera-cliente:has(.campana) .cabecera-cliente__logo {
+  margin-inline: auto;
+}
+
+.campana__numero {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.2rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--color-error);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 700;
 }

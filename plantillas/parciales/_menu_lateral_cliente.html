@@ -24,7 +24,6 @@
   </div>
 
   {# ----- Opciones ----- #}
-  {# PENDIENTE: reemplazar los "#" por {% url ... %} cuando existan las vistas #}
   <nav aria-label="Opciones de la cuenta">
     <ul class="menu-lateral__lista">
       <li>
@@ -49,13 +48,31 @@
         </a>
       </li>
       <li>
-        <a href="#" class="menu-lateral__enlace"
+        <a href="{% url 'pedidos:mis_citas' %}" class="menu-lateral__enlace"
+           {% if activa == "citas" %}aria-current="page"{% endif %}>                  {# HU07 · Ciclo 3 #}
+          {% include "iconos/calendario.svg" %} Mis citas
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'pedidos:historial_cliente' %}" class="menu-lateral__enlace"
+           {% if activa == "historial" %}aria-current="page"{% endif %}>              {# HU18 · Ciclo 3 #}
+          {% include "iconos/reloj.svg" %} Mi historial
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'pedidos:notificaciones' %}" class="menu-lateral__enlace"
+           {% if activa == "notificaciones" %}aria-current="page"{% endif %}>         {# HU19 · Ciclo 3 #}
+          {% include "iconos/campana.svg" %} Notificaciones
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'pedidos:mis_garantias' %}" class="menu-lateral__enlace"
            {% if activa == "garantia" %}aria-current="page"{% endif %}>               {# HU17 · Ciclo 3 #}
           {% include "iconos/escudo.svg" %} Garantía
         </a>
       </li>
       <li>
-        <a href="#" class="menu-lateral__enlace"
+        <a href="{% url 'usuarios:mi_cuenta' %}" class="menu-lateral__enlace"
            {% if activa == "cuenta" %}aria-current="page"{% endif %}>                 {# Datos del cliente #}
           {% include "iconos/usuario.svg" %} Mi cuenta
         </a>

@@ -53,8 +53,8 @@ from apps.usuarios.validadores import normalizar_rut
 from apps.usuarios.views import enmascarar_correo
 
 from . import correos, opciones, temporal
-from .views import (armar_resumen, armazon_elegido, datos_armazon, datos_pedido_nuevo,
-                    guardar_solicitud, leer_solicitud, linea_de_tiempo, registrar_pago)
+from .views import (armar_resumen, armazon_elegido, datos_armazon, datos_codigo_firma, datos_pedido_nuevo,
+                    guardar_solicitud, leer_solicitud, linea_de_tiempo, registrar_pago, revisar_firma)
 
 
 # =============================================================================
@@ -379,13 +379,10 @@ def firmar_invitado(request):
         return redirect("pedidos:invitado_lente")
 
     if request.method == "POST":
-        if request.POST.get("accion") == "reenviar":
-            # PENDIENTE (backend): enviar un código nuevo al correo
-            messages.info(request, "Te enviamos un código nuevo.")
-            return redirect("pedidos:invitado_firmar")
-        if not request.POST.get("acepto"):
-            messages.error(request, "Marca la casilla para aceptar el presupuesto.")
-            return redirect("pedidos:invitado_firmar")
+        # Código por correo (HU31): enviarlo o comprobarlo antes de guardar
+        problema = revisar_firma(request, invitado["correo"], reverse("pedidos:invitado_firmar"))
+        if problema:
+            return problema
 
         nombre = f"{invitado['nombres']} {invitado['apellidos']}"
         cliente = {"nombre": nombre, "rut": invitado["rut"], "correo": invitado["correo"],
@@ -410,6 +407,7 @@ def firmar_invitado(request):
         "pedido": pedido,
         "titular": {"rut": invitado["rut"], "correo_enmascarado": enmascarar_correo(invitado["correo"])},
         "paso_anterior": reverse("pedidos:invitado_resumen"),
+        **datos_codigo_firma(request),
     })
 
 

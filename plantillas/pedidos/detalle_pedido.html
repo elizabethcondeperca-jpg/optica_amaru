@@ -56,8 +56,16 @@
       <h2 id="titulo-estado" class="estado-actual__titulo">¡Tus lentes están listos!</h2>
       <p class="estado-actual__texto">Ya puedes retirarlos en la óptica con tu cédula de identidad.</p>
     {% elif pedido.estado == "retirado" %}
-      <h2 id="titulo-estado" class="estado-actual__titulo">Retiraste tus lentes</h2>
-      <p class="estado-actual__texto">Si tienes algún problema con ellos, puedes pedir la garantía.</p>
+      {% if pedido.retiro.quien == "tercero" %}
+        <h2 id="titulo-estado" class="estado-actual__titulo">{{ pedido.retiro.nombre }} retiró tus lentes</h2>
+        <p class="estado-actual__texto">El {{ pedido.retiro.fecha }}. Si tienes algún problema con ellos, puedes pedir la garantía.</p>
+      {% else %}
+        <h2 id="titulo-estado" class="estado-actual__titulo">Retiraste tus lentes</h2>
+        <p class="estado-actual__texto">Si tienes algún problema con ellos, puedes pedir la garantía.</p>
+      {% endif %}
+      {% if not invitado %}
+        <a href="{% url 'pedidos:nueva_garantia' %}?pedido={{ pedido.numero }}" class="boton boton--secundario estado-actual__boton">{% include "iconos/escudo.svg" %} Pedir garantía</a>
+      {% endif %}
     {% elif pedido.estado == "recibido" and pedido.respuesta_empresa == "autorizado" %}
       <h2 id="titulo-estado" class="estado-actual__titulo">¡{{ pedido.empresa }} autorizó tu pedido!</h2>
       <p class="estado-actual__texto">Ahora lo enviamos a fabricar. Estará listo en {{ pedido.plazo }}.</p>

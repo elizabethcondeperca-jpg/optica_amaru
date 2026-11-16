@@ -151,11 +151,11 @@
         </span>
       </label>
 
-      {# Sin receta: por ahora se agenda por WhatsApp (agendar hora es HU07, Ciclo 3) #}
+      {# Sin receta: agenda su examen visual en la app (HU07, views_citas.py) #}
       <div class="opcion-extra opcion-extra--sin-receta">
         <div class="aviso-pedido">
           {% include "iconos/calendario.svg" %}
-          <p>Agenda tu examen visual escribiéndonos por <a href="{% url 'contacto:contacto' %}">WhatsApp</a>. Con tu receta nueva vuelves a solicitar tus lentes.</p>
+          <p>Primero necesitas un examen visual. <a href="{% url 'pedidos:nueva_cita' %}">Agenda tu cita aquí</a> y, con tu receta nueva, vuelves a solicitar tus lentes.</p>
         </div>
       </div>
     </fieldset>

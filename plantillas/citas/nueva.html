@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Agendar cita · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/cuenta.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/pedido.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/citas.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-pedido{% endblock %}
+
+{% block encabezado %}
+  {% url 'pedidos:mis_citas' as url_citas %}
+  {% include "parciales/_cabecera_cuenta.html" with titulo="Agendar cita" volver_url=url_citas %}
+{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# AGENDAR CITA (HU07) · views_citas.nueva_cita                            #}
+{#   dias: días hábiles con horas libres (valor, texto, corto, horas).     #}
+{#   cargas: las personas a cargo del cliente (Beneficiario).              #}
+{# Campos (POST): dia, hora y para (titular o el id de la carga).          #}
+{# Las horas de cada día se ven al elegir el día (CSS :has); js/citas.js   #}
+{# desmarca la hora al cambiar de día.                                     #}
+{# ======================================================================= #}
+<section class="pedido" aria-labelledby="titulo-cita">
+  <h2 id="titulo-cita" class="solo-lector">Agendar cita</h2>
+
+  <form method="post" class="pedido__formulario agendar" novalidate data-agendar>
+    {% csrf_token %}
+
+    {% if errores %}
+      <div class="alerta-formulario" role="alert">
+        <span class="alerta-formulario__icono">{% include "iconos/alerta.svg" %}</span>
+        <div class="alerta-formulario__texto">
+          <p class="alerta-formulario__titulo">Revisa la cita</p>
+          <ul class="alerta-formulario__detalle citas__errores">{% for error in errores %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+    {% endif %}
+
+    {# ----- 1. Para quién ----- #}
+    <fieldset class="grupo-pedido">
+      <legend class="grupo-pedido__titulo">¿Para quién es el examen?</legend>
+      <div class="fichas fichas--envolver">
+        <label class="ficha">
+          <input type="radio" name="para" value="titular" class="ficha__control" {% if not datos.para or datos.para == "titular" %}checked{% endif %}>
+          <span class="ficha__texto">Para mí</span>
+        </label>
+        {% for carga in cargas %}
+          <label class="ficha">
+            <input type="radio" name="para" value="{{ carga.pk }}" class="ficha__control" {% if datos.para == carga.pk|stringformat:"s" %}checked{% endif %}>
+            <span class="ficha__texto">{{ carga.nombre }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    {# ----- 2. Día ----- #}
+    <fieldset class="grupo-pedido">
+      <legend class="grupo-pedido__titulo">Día</legend>
+      <div class="dias" role="radiogroup">
+        {% for dia in dias %}
+          <label class="dia">
+            <input type="radio" name="dia" value="{{ dia.valor }}" id="dia-{{ dia.valor }}" class="ficha__control" {% if datos.dia == dia.valor %}checked{% endif %} data-dia>
+            <span class="dia__texto">{{ dia.corto }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    {# ----- 3. Hora: las horas libres del día elegido ----- #}
+    <fieldset class="grupo-pedido">
+      <legend class="grupo-pedido__titulo">Hora</legend>
+      <p class="formulario__ayuda horas__ayuda">Primero elige el día.</p>
+      {% for dia in dias %}
+        <div class="horas" data-horas-de="{{ dia.valor }}">
+          <p class="horas__dia">{{ dia.texto|capfirst }}</p>
+          <div class="fichas fichas--envolver">
+            {% for hora in dia.horas %}
+              <label class="ficha">
+                <input type="radio" name="hora" value="{{ hora }}" class="ficha__control" {% if datos.dia == dia.valor and datos.hora == hora %}checked{% endif %}>
+                <span class="ficha__texto">{{ hora }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+
+    <p class="pedido__privacidad">
+      {% include "iconos/reloj.svg" %}
+      <span>El examen dura unos 30 minutos. Trae tu cédula y, si tienes, tus lentes actuales.</span>
+    </p>
+
+    <div class="barra-pedido">
+      <button type="submit" class="boton boton--principal">Agendar</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/citas.js' %}?v={{ version }}"></script>
+{% endblock %}
