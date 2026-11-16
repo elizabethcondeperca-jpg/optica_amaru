@@ -23,6 +23,10 @@
 {# form: first_name, last_name, email, telefono y rol. Al crear trae       #}
 {#   además username (RUT), password1 y password2.                         #}
 {# El RUT no se edita: al editar se muestra como texto.                    #}
+{# form_clave (solo al editar, HU42): new_password1 y new_password2 con    #}
+{#   prefijo "clave". Van dentro de un <details> cerrado; si se dejan      #}
+{#   vacíos, la contraseña no cambia. cambia_clave: se escribió una nueva  #}
+{#   (si hubo errores, el <details> vuelve abierto).                       #}
 {# Cada campo usa parciales/_campo_formulario.html (etiqueta, ayuda y      #}
 {# errores).                                                               #}
 {# ======================================================================= #}
@@ -87,6 +91,39 @@
         {% include "parciales/_campo_formulario.html" with campo=form.password2 %}
       {% endif %}
     </fieldset>
+
+    {# ===================================================================== #}
+    {# 3. Contraseña (solo al editar, HU42)                                  #}
+    {# El personal no la recupera por correo: se la pide a la gerente.       #}
+    {# ===================================================================== #}
+    {% if form_clave %}
+      <hr class="tarjeta-formulario__separador">
+
+      <fieldset class="tarjeta-formulario__grupo">
+        <legend class="tarjeta-formulario__subtitulo"><span class="tarjeta-formulario__paso">3</span> Contraseña</legend>
+
+        <details class="cambiar-clave"{% if cambia_clave %} open{% endif %}>
+          <summary class="cambiar-clave__boton">
+            {% include "iconos/candado.svg" %}
+            <span>Cambiar contraseña</span>
+          </summary>
+
+          <div class="cambiar-clave__campos">
+            {% include "parciales/_campo_formulario.html" with campo=form_clave.new_password1 %}
+            {% include "parciales/_campo_formulario.html" with campo=form_clave.new_password2 %}
+            <p class="formulario__ayuda">
+              {% if cuenta == user %}
+                Tu sesión sigue abierta. La próxima vez entra con la nueva contraseña.
+              {% else %}
+                Si la cuenta tiene una sesión abierta, se cerrará. Entrégale la nueva contraseña en persona.
+              {% endif %}
+            </p>
+          </div>
+        </details>
+
+        <p class="formulario__ayuda">Déjalo cerrado si no quieres cambiarla.</p>
+      </fieldset>
+    {% endif %}
 
     <div class="tarjeta-formulario__botones">
       <a href="{% url 'personal:listado' %}" class="boton boton--secundario">Cancelar</a>
