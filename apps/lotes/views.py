@@ -23,7 +23,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from apps.pedidos import opciones, temporal
+from apps.pedidos import correos, opciones, temporal
 from apps.pedidos.views_personal import panel_de, solo_personal
 
 
@@ -181,8 +181,10 @@ def accion(request, numero):
         else:
             pedido["estado"] = "rechazado"
             temporal.registrar(pedido, f"{lote['empresa']} no autorizó el descuento", responsable, "rechazado")
-            # PENDIENTE (backend · Guido): avisar al cliente por correo (HU19)
-            messages.info(request, f"{pedido['numero']}: no autorizado. El cliente elegirá en su app si paga el 100 % o cancela.")
+            # El cliente se entera por correo (HU19)
+            avisado = correos.enviar_aviso_pedido(request, pedido, "no_autorizado")
+            messages.info(request, f"{pedido['numero']}: no autorizado. El cliente elegirá en su app si paga el 100 % o cancela. "
+                          + ("Le avisamos por correo." if avisado else "No pudimos avisarle por correo: llámalo."))
 
         # Con todas las respuestas, el lote queda respondido
         if all(p.get("respuesta_empresa") for p in pedidos_del_lote(datos, lote)):

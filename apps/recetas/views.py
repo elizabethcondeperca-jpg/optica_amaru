@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
+from apps.pedidos import correos
 from apps.pedidos.views_personal import panel_de, solo_personal
 
 from .forms import RecetaForm
@@ -108,6 +109,7 @@ def marcar_receta(request, pk):
         messages.error(request, "Esta receta tiene más de un año: márcala como vencida.")
         return redirect("recetas:por_revisar")
 
+    ya_vencida = receta.estado == "vencida"      # para no avisar dos veces por correo
     receta.estado = estado
     receta.revisada_por = request.user
     receta.revisada_en = timezone.now()
@@ -117,6 +119,8 @@ def marcar_receta(request, pk):
     if estado == "revisada":
         messages.success(request, f"La receta de {nombre} quedó revisada.")
     else:
-        # PENDIENTE (backend · Guido): avisar al cliente por correo para que agende (HU07, HU19)
-        messages.info(request, f"La receta de {nombre} quedó vencida. El cliente verá el aviso para agendar.")
+        # El cliente se entera por correo y en su inicio (HU19)
+        avisado = not ya_vencida and correos.enviar_receta_vencida(request, receta)
+        messages.info(request, f"La receta de {nombre} quedó vencida. El cliente verá el aviso para agendar"
+                      + (" y le avisamos por correo." if avisado else ", pero no pudimos avisarle por correo."))
     return redirect("recetas:por_revisar")

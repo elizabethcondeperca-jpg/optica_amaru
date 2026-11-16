@@ -1,6 +1,7 @@
 """Pruebas de los lotes y la autorización de descuento (HU28, HU37)."""
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.urls import reverse
 
 from apps.pedidos import temporal
@@ -60,6 +61,12 @@ class LotesPruebas(ConDatosTemporales):
         self.assertEqual(temporal.buscar_pedido(datos, "OA-0007")["estado"], "recibido")
         self.assertEqual(temporal.buscar_pedido(datos, "OA-0006")["estado"], "rechazado")
         self.assertEqual(temporal.buscar_lote(datos, "L-0003")["estado"], "respondido")
+        # HU19: solo el no autorizado recibe correo, con el enlace para decidir
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["camila.flores@correo.cl"])
+        self.assertIn("OA-0006", mail.outbox[0].subject)
+        self.assertIn("Minera Norte no autorizó", mail.outbox[0].body)
+        self.assertIn(reverse("pedidos:detalle", args=["OA-0006"]), mail.outbox[0].body)
 
     def test_pdf_y_autorizacion(self):
         self.armar_lote_minera()

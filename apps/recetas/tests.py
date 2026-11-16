@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
@@ -82,6 +83,27 @@ class RecetasPorRevisarPruebas(ConDatosTemporales):
         self.assertEqual(self.reciente.estado, "revisada")
         self.assertEqual(self.reciente.revisada_por, self.trabajador)
         self.assertIsNotNone(self.reciente.revisada_en)
+
+    def test_marcar_vencida_avisa_al_titular_por_correo(self):
+        """HU19: un solo correo, aunque la marquen dos veces."""
+        url = reverse("recetas:marcar", args=[self.antigua.pk])
+        self.client.post(url, {"estado": "vencida"})
+        self.client.post(url, {"estado": "vencida"})
+        self.antigua.refresh_from_db()
+        self.assertEqual(self.antigua.estado, "vencida")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["a@correo.cl"])
+        self.assertIn("tu receta", mail.outbox[0].body)
+        self.assertIn("wa.me", mail.outbox[0].body)
+
+    def test_receta_vencida_de_una_carga_la_nombra(self):
+        Receta.objects.filter(pk=self.reciente.pk).update(fecha_emision=date.today() - timedelta(days=400))
+        self.client.post(reverse("recetas:marcar", args=[self.reciente.pk]), {"estado": "vencida"})
+        self.assertIn("la receta de Sofía Gutiérrez", mail.outbox[0].body)
+
+    def test_marcar_revisada_no_envia_correo(self):
+        self.client.post(reverse("recetas:marcar", args=[self.reciente.pk]), {"estado": "revisada"})
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_no_se_puede_dar_por_revisada_una_vencida(self):
         self.client.post(reverse("recetas:marcar", args=[self.antigua.pk]), {"estado": "revisada"})
