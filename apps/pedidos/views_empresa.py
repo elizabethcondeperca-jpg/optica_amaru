@@ -42,7 +42,7 @@ from apps.recetas.models import un_anio_despues
 from apps.usuarios.models import DatosEmpresa
 from apps.usuarios.validadores import normalizar_rut
 
-from . import opciones, temporal
+from . import correos, opciones, temporal
 from .views import solo_clientes
 
 # Máximo de trabajadores en un pedido (para que el formulario no se desborde)
@@ -378,6 +378,8 @@ def resumen_empresa(request):
             "boleta": "",
             "notas": "",
         })
+        # El N° del pedido y su detalle llegan al correo del encargado
+        correos.enviar_pedido_recibido(request, nuevo, reverse("pedidos:detalle", args=[nuevo["numero"]]))
         request.session["pedido_enviado"] = nuevo
         request.session.pop("pedido_empresa", None)
         return redirect("pedidos:enviado")

@@ -14,17 +14,39 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
+from datetime import datetime
+
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from . import opciones, temporal
-from apps.recetas.models import Receta
+from apps.recetas.models import Receta, un_anio_despues
 
 
 def receta_del_pedido(datos, pedido):
     """La receta real (HU05) si el pedido la tiene; si no, la de los datos de ejemplo (TEMPORAL)."""
+    if pedido.get("receta_invitado"):
+        return receta_invitado(pedido)
     receta = Receta.objects.filter(pk=pedido.get("receta_id")).first()
     return receta.como_dict() if receta else datos["recetas"].get(pedido["cliente"]["rut"])
+
+
+def receta_invitado(pedido):
+    """
+    La receta que subió un invitado (sin cuenta, views_invitado.py), con la
+    misma forma que Receta.como_dict(). TEMPORAL: el archivo está en
+    multimedia/temporal/recetas_invitado/ y no pasa por "Recetas por revisar".
+    """
+    emitida = datetime.strptime(pedido["receta_fecha"], "%d/%m/%Y").date()
+    return {
+        "archivo": pedido["receta"],
+        "url": reverse("pedidos:invitado_receta", args=[pedido["numero"]]),
+        "emitida": pedido["receta_fecha"],
+        "vence": f"{un_anio_despues(emitida):%d/%m/%Y}",
+        "estado": "por_revisar",
+        "invitado": True,
+    }
 
 
 # =============================================================================

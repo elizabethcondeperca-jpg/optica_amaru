@@ -28,6 +28,8 @@
 {#   etapas: lista con texto, estado (hecha, actual, pendiente) y fecha    #}
 {#     (apps/pedidos/views.py, linea_de_tiempo).                           #}
 {#   volver_url: dirección de "Mis pedidos".                               #}
+{#   invitado (HU39): pedido visto sin cuenta. url_inicio y url_pago      #}
+{#     llevan a las páginas del invitado y no se muestra "Descargar".     #}
 {#                                                                         #}
 {# Si la empresa no autorizó (estado "rechazado"), el cliente decide:     #}
 {# pagar el 100 % o                                                        #}
@@ -181,16 +183,19 @@
         </ul>
       {% endif %}
 
-      <a href="{% url 'pedidos:imprimir' pedido.numero %}" class="boton boton--secundario ticket__descargar">
-        {% include "iconos/subir.svg" %} Descargar o imprimir
-      </a>
+      {% if not invitado %}
+        <a href="{% url 'pedidos:imprimir' pedido.numero %}" class="boton boton--secundario ticket__descargar">
+          {% include "iconos/subir.svg" %} Descargar o imprimir
+        </a>
+      {% endif %}
       <p class="ticket__nota">No reemplaza la boleta o factura: la óptica te la entrega al pagar.</p>
     </div>
   </details>
 
   {# Terminar: volver al inicio (por ejemplo, después de subir el comprobante) #}
   <div class="detalle-pedido__botones">
-    <a href="{% url 'usuarios:inicio_cliente' %}" class="boton boton--principal">Listo, volver al inicio</a>
+    {% url 'usuarios:inicio_cliente' as url_inicio_cliente %}
+    <a href="{{ url_inicio|default:url_inicio_cliente }}" class="boton boton--principal">Listo, volver al inicio</a>
     <a href="{% url 'contacto:contacto' %}" class="boton boton--secundario">¿Dudas? Contáctanos</a>
   </div>
 </section>

@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import views, views_empresa, views_personal
+from . import views, views_empresa, views_invitado, views_personal
 
 app_name = "pedidos"
 
@@ -17,6 +17,20 @@ urlpatterns = [
     # Empresa sin convenio: un pedido con varios trabajadores y factura a la empresa
     path("solicitar/empresa/", views_empresa.pedido_empresa, name="empresa"),
     path("solicitar/empresa/resumen/", views_empresa.resumen_empresa, name="empresa_resumen"),
+
+    # Modo invitado: pedir o revisar el estado sin crear una cuenta (HU32, HU39)
+    # (van antes de "<str:numero>/" para que "invitado" no se lea como un número)
+    path("invitado/", views_invitado.inicio_invitado, name="invitado"),
+    path("invitado/estado/", views_invitado.consultar_estado, name="invitado_estado"),
+    path("invitado/estado/<str:numero>/", views_invitado.estado_pedido, name="invitado_estado_pedido"),
+    path("invitado/estado/<str:numero>/pago/", views_invitado.pago_invitado, name="invitado_pago"),
+    path("invitado/pedido/", views_invitado.datos_pedido, name="invitado_pedido"),
+    path("invitado/pedido/verificar/", views_invitado.verificar_correo, name="invitado_verificar"),
+    path("invitado/pedido/lente/", views_invitado.lente_invitado, name="invitado_lente"),
+    path("invitado/pedido/resumen/", views_invitado.resumen_invitado, name="invitado_resumen"),
+    path("invitado/pedido/firmar/", views_invitado.firmar_invitado, name="invitado_firmar"),
+    path("invitado/pedido/enviado/", views_invitado.enviado_invitado, name="invitado_enviado"),
+    path("invitado/<str:numero>/receta/", views_invitado.receta_invitado, name="invitado_receta"),   # solo personal
 
     # Panel del personal: lista, detalle, acciones y orden de trabajo (HU10-HU12)
     # (van antes de "<str:numero>/" para que "personal" no se lea como un número)

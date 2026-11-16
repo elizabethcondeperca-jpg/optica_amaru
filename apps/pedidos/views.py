@@ -33,7 +33,7 @@ from apps.recetas.forms import BeneficiarioForm, RecetaForm
 from apps.recetas.models import un_anio_despues
 from apps.usuarios.views import enmascarar_correo
 
-from . import opciones, temporal
+from . import correos, opciones, temporal
 
 
 # =============================================================================
@@ -112,8 +112,9 @@ def armar_resumen(request):
             lineas.append((tratamiento["nombre"], tratamiento["precio"]))
 
     total = sum(monto for _, monto in lineas)
-    usuario = request.user
-    con_convenio = usuario.tipo_cliente == "convenio" and usuario.convenio is not None
+    # Sin sesión es un invitado (views_invitado.py): pedido particular, sin convenio
+    usuario = request.user if request.user.is_authenticated else None
+    con_convenio = bool(usuario) and usuario.tipo_cliente == "convenio" and usuario.convenio is not None
     # Cobertura (porcentaje o monto fijo) y cuotas del convenio: los define la gerente
     cubre = usuario.convenio.cobertura(total) if con_convenio else 0
     cuotas_maximo = usuario.convenio.cuotas_maximo if con_convenio else 1
@@ -151,7 +152,7 @@ def armar_resumen(request):
         "cuotas": min(int(solicitud.get("cuotas", 3)), cuotas_maximo),
         "meses_inicio": opciones.meses_inicio(),
         "plazo": cristal["plazo"],
-        "beneficiario": solicitud.get("beneficiario_texto", usuario.get_full_name()),
+        "beneficiario": solicitud.get("beneficiario_texto", usuario.get_full_name() if usuario else ""),
         "receta": solicitud.get("receta_texto", "Receta por revisar"),
     }
 
@@ -340,45 +341,17 @@ def firmar_presupuesto(request):
         # fecha, hora y usuario de la firma.
         solicitud = leer_solicitud(request)
         usuario = request.user
-        # Sin monto por pagar (cobertura de 100 %) no hay cuotas
-        cuotas = min(int(solicitud.get("cuotas", 1)), pedido["cuotas_maximo"]) if pedido["con_convenio"] and pedido["paga"] else 0
-        metodo = "firma dibujada" if request.POST.get("metodo") == "dibujo" else "código por correo"
         receta = usuario.recetas.filter(pk=solicitud.get("receta_id")).first()   # la elegida en el paso 1
         nombre = usuario.get_full_name() or usuario.username
-        nuevo = temporal.agregar_pedido({
-            "fecha": temporal.hoy(),
-            "cliente": {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
-                        "domicilio": usuario.domicilio, "telefono": usuario.telefono},
-            "beneficiario": pedido["beneficiario"],
-            "estado": "por_autorizar" if pedido["con_convenio"] else "recibido",
-            "descripcion": pedido["lineas"][0][0].replace("Armazón ", "") + " · " + pedido["lineas"][1][0],
-            "con_convenio": pedido["con_convenio"],
-            "empresa": pedido["empresa"],
-            "sindicato": f"Sindicato de Trabajadores {pedido['empresa']}" if pedido["con_convenio"] else "",
-            "area": pedido["area"],              # HU43: área del sindicato ("" si no tiene)
-            "plazo": pedido["plazo"],
-            "lineas": pedido["lineas"],
-            "total_clp": pedido["total_clp"],
-            "descuento_texto": pedido["descuento_texto"],
-            "cubre": pedido["cubre"],
-            "cubre_clp": pedido["cubre_clp"],
-            "paga_clp": pedido["paga_clp"],
-            "cuotas": cuotas,
-            "valor_cuota_clp": opciones.pesos(-(-pedido["paga"] // cuotas)) if cuotas else "",
-            "mes_inicio": solicitud.get("mes_inicio", "") if cuotas else "",
-            "metodo_firma": metodo.capitalize(),
-            "receta": receta.nombre_original if receta else "",
-            "receta_id": receta.pk if receta else None,       # HU05: la receta real (apps.recetas)
-            "historial": [
-                {"estado": "recibido", "texto": "Pedido recibido desde la app", "fecha": temporal.ahora(), "responsable": nombre},
-                {"estado": "firmado", "texto": f"Presupuesto aceptado con {metodo}", "fecha": temporal.ahora(), "responsable": nombre},
-            ],
-            "orden": None,
-            "lote": "",
-            "respuesta_empresa": "",
-            "boleta": "",
-            "notas": "",
-        })
+        cliente = {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
+                   "domicilio": usuario.domicilio, "telefono": usuario.telefono}
+        nuevo = temporal.agregar_pedido(datos_pedido_nuevo(
+            request, pedido, solicitud, cliente,
+            receta=receta.nombre_original if receta else "",
+            receta_id=receta.pk if receta else None,
+        ))
+        # El N° del pedido y su detalle llegan al correo del cliente
+        correos.enviar_pedido_recibido(request, nuevo, reverse("pedidos:detalle", args=[nuevo["numero"]]))
         request.session["pedido_enviado"] = nuevo
         request.session.pop("solicitud", None)
         return redirect("pedidos:enviado")
@@ -388,6 +361,55 @@ def firmar_presupuesto(request):
         "titular": {"rut": request.user.username, "correo_enmascarado": enmascarar_correo(request.user.email)},
         "paso_anterior": reverse("pedidos:solicitar_resumen"),
     })
+
+
+def datos_pedido_nuevo(request, pedido, solicitud, cliente, receta="", receta_id=None, **extra):
+    """
+    El pedido que se guarda al firmar el presupuesto (TEMPORAL: temporal.py).
+
+    Lo usan el cliente con cuenta (firmar_presupuesto) y el invitado
+    (views_invitado.firmar_invitado). cliente: nombre, rut, correo,
+    domicilio y teléfono de quien pide. extra: datos que se agregan tal cual
+    (por ejemplo, invitado=True).
+    """
+    nombre = cliente["nombre"]
+    # Sin monto por pagar (cobertura de 100 %) no hay cuotas
+    cuotas = min(int(solicitud.get("cuotas", 1)), pedido["cuotas_maximo"]) if pedido["con_convenio"] and pedido["paga"] else 0
+    metodo = "firma dibujada" if request.POST.get("metodo") == "dibujo" else "código por correo"
+    return {
+        "fecha": temporal.hoy(),
+        "cliente": cliente,
+        "beneficiario": pedido["beneficiario"],
+        "estado": "por_autorizar" if pedido["con_convenio"] else "recibido",
+        "descripcion": pedido["lineas"][0][0].replace("Armazón ", "") + " · " + pedido["lineas"][1][0],
+        "con_convenio": pedido["con_convenio"],
+        "empresa": pedido["empresa"],
+        "sindicato": f"Sindicato de Trabajadores {pedido['empresa']}" if pedido["con_convenio"] else "",
+        "area": pedido["area"],              # HU43: área del sindicato ("" si no tiene)
+        "plazo": pedido["plazo"],
+        "lineas": pedido["lineas"],
+        "total_clp": pedido["total_clp"],
+        "descuento_texto": pedido["descuento_texto"],
+        "cubre": pedido["cubre"],
+        "cubre_clp": pedido["cubre_clp"],
+        "paga_clp": pedido["paga_clp"],
+        "cuotas": cuotas,
+        "valor_cuota_clp": opciones.pesos(-(-pedido["paga"] // cuotas)) if cuotas else "",
+        "mes_inicio": solicitud.get("mes_inicio", "") if cuotas else "",
+        "metodo_firma": metodo.capitalize(),
+        "receta": receta,                 # nombre del archivo de la receta
+        "receta_id": receta_id,           # HU05: la receta real (apps.recetas); None si es de un invitado
+        "historial": [
+            {"estado": "recibido", "texto": "Pedido recibido desde la app", "fecha": temporal.ahora(), "responsable": nombre},
+            {"estado": "firmado", "texto": f"Presupuesto aceptado con {metodo}", "fecha": temporal.ahora(), "responsable": nombre},
+        ],
+        "orden": None,
+        "lote": "",
+        "respuesta_empresa": "",
+        "boleta": "",
+        "notas": "",
+        **extra,
+    }
 
 
 # =============================================================================
@@ -554,13 +576,23 @@ def elegir_pago(request, numero):
     pedido = temporal.buscar_pedido(datos, numero)
     if pedido is None or pedido["cliente"]["rut"] != request.user.username:
         raise Http404("No encontramos ese pedido.")
-    pago = pedido.get("pago")
     # Siempre vuelve al estado del pedido (ahí se ve lo que eligió)
     volver = reverse("pedidos:detalle", args=[numero])
+    return registrar_pago(request, datos, pedido, temporal.nombre_de(request.user), volver)
+
+
+def registrar_pago(request, datos, pedido, nombre, volver):
+    """
+    Guarda cómo pagará la seña: en la óptica o con el comprobante de la transferencia.
+
+    La usan elegir_pago (cliente con cuenta) y views_invitado.pago_invitado.
+    datos: todo temporal.leer() (se guarda al final). volver: a dónde vuelve.
+    """
+    numero = pedido["numero"]
+    pago = pedido.get("pago")
     if not pago or pago["estado"] != "falta_adelanto":
         return redirect(volver)
 
-    nombre = temporal.nombre_de(request.user)
     accion = request.POST.get("accion")
 
     if accion == "presencial":

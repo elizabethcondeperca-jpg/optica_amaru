@@ -10,7 +10,11 @@
 {#     comprobante.                                                          #}
 {#   - Lo haré después: queda pendiente y se le recuerda en Inicio.          #}
 {# Las opciones se abren y cierran con <details> (sin JavaScript).          #}
+{# url_pago y url_inicio (opcionales): las del invitado (views_invitado.py);#}
+{# si no vienen, las del cliente con cuenta.                               #}
 {# ========================================================================= #}
+{% url 'pedidos:pago' pedido.numero as url_pago_cliente %}
+{% url 'usuarios:inicio_cliente' as url_inicio_cliente %}
 {% with pago=pedido.pago %}
 <section class="por-pagar por-pagar--{{ pago.estado }}" aria-labelledby="titulo-por-pagar">
   <div class="por-pagar__cabecera">
@@ -58,7 +62,7 @@
       <div class="opciones-pago">
         {# 1. Pagar en la óptica #}
         {% if pago.metodo != "presencial" %}
-          <form method="post" action="{% url 'pedidos:pago' pedido.numero %}">
+          <form method="post" action="{{ url_pago|default:url_pago_cliente }}">
             {% csrf_token %}
             <input type="hidden" name="accion" value="presencial">
             <button type="submit" class="opcion-pago">
@@ -98,7 +102,7 @@
 
             <p class="transferencia__nota">En el comentario escribe el N° de tu pedido ({{ pedido.numero }}).</p>
 
-            <form method="post" action="{% url 'pedidos:pago' pedido.numero %}" enctype="multipart/form-data" class="transferencia__formulario">
+            <form method="post" action="{{ url_pago|default:url_pago_cliente }}" enctype="multipart/form-data" class="transferencia__formulario">
               {% csrf_token %}
               <input type="hidden" name="accion" value="comprobante">
               <input type="file" id="campo-comprobante" name="comprobante" class="subir-archivo__campo" accept=".jpg,.jpeg,.png,.pdf" required>
@@ -116,7 +120,7 @@
 
         {# 3. Lo haré después: queda pendiente y se le recuerda en Inicio #}
         {% if pago.metodo != "presencial" %}
-          <a href="{% url 'usuarios:inicio_cliente' %}" class="opciones-pago__despues">Lo haré después</a>
+          <a href="{{ url_inicio|default:url_inicio_cliente }}" class="opciones-pago__despues">Lo haré después</a>
         {% endif %}
       </div>
     {% endif %}
