@@ -2,7 +2,8 @@
 
 from django.urls import path
 
-from . import views, views_empresa, views_invitado, views_personal
+from . import (views, views_actividad, views_citas, views_empresa, views_garantia, views_historial, views_invitado,
+               views_personal, views_retiro)
 
 app_name = "pedidos"
 
@@ -31,13 +32,34 @@ urlpatterns = [
     path("invitado/pedido/firmar/", views_invitado.firmar_invitado, name="invitado_firmar"),
     path("invitado/pedido/enviado/", views_invitado.enviado_invitado, name="invitado_enviado"),
 
+    # Garantía y reclamos: del cliente y del personal (HU17, HU38)
+    path("garantia/", views_garantia.mis_garantias, name="mis_garantias"),
+    path("garantia/nueva/", views_garantia.nueva_garantia, name="nueva_garantia"),
+    path("garantia/<str:numero>/foto/", views_garantia.ver_foto, name="garantia_foto"),
+    path("personal/garantias/", views_garantia.lista_garantias, name="personal_garantias"),
+    path("personal/garantias/<str:numero>/", views_garantia.detalle_garantia, name="personal_garantia"),
+
+    # Citas para el examen visual: del cliente y agenda del personal (HU07)
+    path("citas/", views_citas.mis_citas, name="mis_citas"),
+    path("citas/nueva/", views_citas.nueva_cita, name="nueva_cita"),
+    path("personal/citas/", views_citas.agenda, name="agenda"),
+
+    # Historial del cliente y notificaciones (HU18, HU19)
+    path("historial/", views_actividad.historial_cliente, name="historial_cliente"),
+    path("notificaciones/", views_actividad.notificaciones, name="notificaciones"),
+
+    # Historial de todos los pedidos e informe anual (HU29 · gerencia)
+    path("personal/historial/", views_historial.historial, name="historial"),
+    path("personal/historial/informe/", views_historial.informe_anual, name="informe_anual"),
+
     # Panel del personal: lista, detalle, acciones y orden de trabajo (HU10-HU12)
     # (van antes de "<str:numero>/" para que "personal" no se lea como un número)
     path("personal/", views_personal.lista_pedidos, name="personal_lista"),
     path("personal/<str:numero>/", views_personal.detalle_pedido, name="personal_detalle"),
     path("personal/<str:numero>/accion/", views_personal.accion_pedido, name="personal_accion"),
     path("personal/<str:numero>/orden/", views_personal.imprimir_orden, name="personal_orden"),
-    path("personal/<str:numero>/firma/",views.ver_firma_pedido,name="personal_firma"),
+    path("personal/<str:numero>/retiro/", views_retiro.registrar_retiro, name="personal_retiro"),   # HU16, HU25, HU26, HU30
+    path("personal/<str:numero>/firma/", views.ver_firma_pedido, name="personal_firma"),
 
     # Mis pedidos y estado de cada uno (HU13); decidir si la empresa rechaza (HU11)
     path("", views.mis_pedidos, name="mis_pedidos"),

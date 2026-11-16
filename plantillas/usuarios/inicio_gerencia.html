@@ -61,10 +61,11 @@
 
   {# ===================================================================== #}
   {# Resumen en números                                                     #}
-  {# PENDIENTE (backend): enviar "resumen" desde la vista inicio_gerencia   #}
-  {# con personal_activo, armazones_visibles y armazones_sin_stock.        #}
-  {# Mientras no llegue, esta sección no se muestra.                        #}
+  {# TEMPORAL: lo calcula la etiqueta resumen_gerencia (panel_temporal.py): #}
+  {# personal_activo, armazones_visibles y armazones_sin_stock.            #}
+  {# PENDIENTE (backend · Jorge): enviarlo desde la vista inicio_gerencia. #}
   {# ===================================================================== #}
+  {% resumen_gerencia as resumen %}
   {% if resumen %}
     <div class="resumen" aria-label="Resumen">
       <div class="resumen__dato">
@@ -149,12 +150,20 @@
       <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
-    <div class="modulo modulo--proximamente" aria-disabled="true">         {# HU29 · Ciclo 3 #}
+    <a href="{% url 'pedidos:historial' %}" class="modulo">                 {# HU29 · Ciclo 3 #}
       <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>
       <span class="modulo__titulo">Historial e informe</span>
       <span class="modulo__detalle">Todos los pedidos con filtros e informe anual en PDF.</span>
-      <span class="etiqueta-proximamente">Próximamente</span>
-    </div>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
+
+    <a href="{% url 'pedidos:personal_garantias' %}" class="modulo">          {# HU17, HU38 · Ciclo 3 #}
+      <span class="modulo__icono">{% include "iconos/escudo.svg" %}</span>
+      {% if pendientes.garantias %}<span class="modulo__contador">{{ pendientes.garantias }} abierta{{ pendientes.garantias|pluralize }}</span>{% endif %}
+      <span class="modulo__titulo">Garantías</span>
+      <span class="modulo__detalle">Reclamos de los clientes y su seguimiento con el laboratorio.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
   </nav>
 </section>
 {% endblock %}

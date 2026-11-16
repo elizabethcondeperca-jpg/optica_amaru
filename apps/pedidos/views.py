@@ -556,6 +556,49 @@ def firmar_presupuesto(request):
     )
 
 
+# Firmar con código por correo (HU31): el código se guarda en la sesión con esta clave
+CODIGO_FIRMA = "codigo_firma"
+
+
+def revisar_firma(request, correo, volver):
+    """
+    Lo que se revisa al enviar el formulario de la firma (cliente e invitado).
+
+    - "Enviarme el código" / "Reenviar": envía un código de 6 dígitos al correo.
+    - Firmar con código: comprueba el código (5 minutos, 3 intentos).
+    - Siempre: la casilla "Acepto" marcada.
+    Devuelve una redirección si hay que volver a la firma, o None si todo está bien.
+    """
+    con_codigo = f"{volver}?metodo=codigo"
+    if request.POST.get("accion") in ("enviar_codigo", "reenviar"):
+        enviado, mensaje = correos.enviar_codigo(request, CODIGO_FIRMA, correo, "firmar tu presupuesto")
+        (messages.success if enviado else messages.error)(request, mensaje)
+        return redirect(con_codigo)
+    if not request.POST.get("acepto"):
+        messages.error(request, "Marca la casilla para aceptar el presupuesto.")
+        return redirect(volver)
+    if request.POST.get("metodo") == "codigo":
+        correcto, error = correos.comprobar_codigo(request, CODIGO_FIRMA, request.POST.get("codigo", ""))
+        if not correcto:
+            messages.error(request, error)
+            return redirect(con_codigo)
+    return None
+
+
+def datos_codigo_firma(request):
+    """Para la plantilla de la firma del invitado: qué pestaña abrir y el estado del código."""
+    # Mismos nombres que estado_codigo_firma() de firma.py (cliente con cuenta)
+    enviado = correos.codigo_enviado(request, CODIGO_FIRMA)
+    vigencia = correos.segundos_restantes(request, CODIGO_FIRMA)
+    return {
+        "metodo_seleccionado": "codigo" if request.GET.get("metodo") == "codigo" else "dibujo",
+        "codigo_solicitado": enviado,
+        "codigo_disponible": enviado and vigencia > 0,
+        "vigencia_codigo": vigencia,
+        "espera_reenvio": correos.segundos_para_reenviar(request, CODIGO_FIRMA),
+    }
+
+
 def datos_pedido_nuevo(request, pedido, solicitud, cliente, receta="", receta_id=None, **extra):
     """
     El pedido que se guarda al firmar el presupuesto (TEMPORAL: temporal.py).

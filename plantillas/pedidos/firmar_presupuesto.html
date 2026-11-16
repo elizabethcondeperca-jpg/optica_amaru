@@ -52,11 +52,11 @@
     {# ----- Método: dibujar la firma o código por correo (pestañas) ----- #}
     <fieldset class="selector selector--dos" aria-label="Cómo quieres firmar">
       <label class="selector__opcion">
-        <input type="radio" name="metodo" value="dibujo" id="metodo-dibujo" checked data-firma-metodo>
+        <input type="radio" name="metodo" value="dibujo" id="metodo-dibujo" {% if metodo_seleccionado != "codigo" %}checked{% endif %} data-firma-metodo>
         {% include "iconos/firma.svg" %} Dibujar firma
       </label>
       <label class="selector__opcion">
-        <input type="radio" name="metodo" value="codigo" id="metodo-codigo" data-firma-metodo>
+        <input type="radio" name="metodo" value="codigo" id="metodo-codigo" {% if metodo_seleccionado == "codigo" %}checked{% endif %} data-firma-metodo>
         {% include "iconos/sobre.svg" %} Código por correo
       </label>
     </fieldset>

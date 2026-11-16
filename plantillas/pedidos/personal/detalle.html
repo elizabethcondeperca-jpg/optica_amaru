@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
   <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
   <link rel="stylesheet" href="{% static 'css/paginas/atencion.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/retiro.css' %}?v={{ version }}">
 {% endblock %}
 
 {% block clase_cuerpo %}pagina-panel{% endblock %}
@@ -135,15 +136,26 @@
           </form>
 
         {% elif pedido.estado == "listo" %}
-          <p class="tarjeta-atencion__texto">Los lentes esperan en la óptica. El retiro con firma de conformidad llega en el Ciclo 3.</p>
-          <button type="button" class="boton boton--principal" disabled>{% include "iconos/usuario_check.svg" %} Registrar retiro</button>
-          <span class="etiqueta-proximamente">Próximamente · Ciclo 3</span>
+          {# Retiro con conformidad del titular o de otra persona (views_retiro.py) #}
+          <p class="tarjeta-atencion__texto">Los lentes esperan en la óptica. Al entregarlos, registra quién los retira y su conformidad (firma, código o QR de la cédula).</p>
+          {% if pedido.pago and not pedido.pago.saldo_pagado %}
+            <p class="aviso-pago">{% include "iconos/alerta.svg" %} Falta el saldo de {{ pedido.pago.saldo_clp }}: se cobra al registrar el retiro.</p>
+          {% endif %}
+          <a href="{% url 'pedidos:personal_retiro' pedido.numero %}" class="boton boton--principal">{% include "iconos/usuario_check.svg" %} Registrar retiro</a>
 
         {% elif pedido.estado == "rechazado" %}
           <p class="tarjeta-atencion__texto"><strong>{{ pedido.empresa }}</strong> no autorizó el descuento. El cliente ya ve el aviso en su app y debe elegir: pagar el 100 % o cancelar.</p>
 
         {% elif pedido.estado == "retirado" %}
           <p class="tarjeta-atencion__texto">Pedido entregado. No hay nada pendiente.</p>
+          {% if pedido.retiro %}
+            <dl class="retiro-hecho">
+              <div><dt>Retiró</dt><dd>{{ pedido.retiro.nombre }}{% if pedido.retiro.quien == "tercero" %} ({{ pedido.retiro.relacion|lower }}){% endif %}</dd></div>
+              <div><dt>RUT</dt><dd>{{ pedido.retiro.rut }}</dd></div>
+              <div><dt>Conformidad</dt><dd>{{ pedido.retiro.metodo|capfirst }}</dd></div>
+              <div><dt>Fecha</dt><dd>{{ pedido.retiro.fecha }} · {{ pedido.retiro.responsable }}</dd></div>
+            </dl>
+          {% endif %}
 
         {% else %}
           <p class="tarjeta-atencion__texto">Pedido cancelado. No hay nada pendiente.</p>

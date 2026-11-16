@@ -1,7 +1,11 @@
 /* =============================================================================
    FIRMA DEL PRESUPUESTO · Óptica Amaru
 
-   - Permite elegir firma dibujada o código por correo.
+   Se usa en pedidos/firmar_presupuesto.html (cliente e invitado) y en
+   pedidos/personal/retiro.html (conformidad del retiro).
+
+   - Permite elegir firma dibujada, código por correo o (en el retiro)
+     el QR de la cédula.
    - Guarda el dibujo como PNG en el campo oculto.
    - Permite borrar la firma.
    - Activa el envío cuando se acepta el presupuesto y:
@@ -60,6 +64,11 @@
         /^[0-9]{6}$/.test(campoCodigo.value) &&
         bloqueCodigo.dataset.vencido !== "1"
       );
+    } else if (metodo === "qr") {
+      // Retiro con el QR de la cédula (pedidos/personal/retiro.html):
+      // js/retiro.js deja el texto leído en este campo.
+      const campoQr = formulario.querySelector("[data-qr-texto]");
+      firmado = Boolean(campoQr && campoQr.value.includes("RUN="));
     }
 
     botonEnviar.disabled = !(firmado && casillaAcepto.checked);
@@ -216,4 +225,4 @@
   });
 
   revisarBoton();
-})();
+})();
