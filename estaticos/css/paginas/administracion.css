@@ -1216,3 +1216,55 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 .cuenta-banco__acciones form {
   margin: 0;
 }
+
+
+/* =========================================================================
+   CAMBIAR CONTRASEÑA AL EDITAR UNA CUENTA (HU42)
+   <details> cerrado: el botón muestra los dos campos de la contraseña.
+   ========================================================================= */
+.cambiar-clave__boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.6rem;                 /* fácil de tocar con el dedo */
+  padding: 0.45rem 1rem;
+  border: 1.5px solid var(--color-naranja-logo);   /* igual que .boton-pequeno */
+  border-radius: 10px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;                   /* sin el triángulo del navegador */
+}
+
+.cambiar-clave__boton:hover {
+  background: var(--color-naranja-suave-hover);
+}
+
+.cambiar-clave__boton::-webkit-details-marker {
+  display: none;
+}
+
+.cambiar-clave__boton svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* Abierto: el botón se ve presionado */
+.cambiar-clave[open] .cambiar-clave__boton {
+  background: var(--color-naranja-boton);
+  color: #FFFFFF;
+}
+
+.cambiar-clave__campos {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+/* Abierto: ya no hace falta el aviso "Déjalo cerrado..." */
+.cambiar-clave[open] + .formulario__ayuda {
+  display: none;
+}
+

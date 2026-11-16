@@ -265,3 +265,79 @@ class EstadoPruebas(CuentasPruebas):
     def test_no_cambia_por_get(self):
         respuesta = self.client.get(reverse("personal:estado", args=[self.trabajador.pk]))
         self.assertEqual(respuesta.status_code, 405)
+
+
+
+class CambiarContrasenaPruebas(CuentasPruebas):
+    """Al editar una cuenta, la gerente puede cambiar su contraseña (HU42)."""
+
+    NUEVA = "OtraClave2026!"
+
+    def editar(self, cuenta, clave="", repetida=None, **cambios):
+        datos = {
+            "first_name": cuenta.first_name or "Nombre",
+            "last_name": cuenta.last_name or "Apellido",
+            "email": cuenta.email,
+            "telefono": cuenta.telefono,
+            "rol": cuenta.rol,
+            "clave-new_password1": clave,
+            "clave-new_password2": clave if repetida is None else repetida,
+        }
+        datos.update(cambios)
+        return self.client.post(reverse("personal:editar", args=[cuenta.pk]), datos)
+
+    def test_editar_muestra_cambiar_contrasena(self):
+        respuesta = self.client.get(reverse("personal:editar", args=[self.trabajador.pk]))
+        self.assertContains(respuesta, "Cambiar contraseña")
+        self.assertContains(respuesta, 'name="clave-new_password1"')
+
+    def test_crear_no_muestra_cambiar_contrasena(self):
+        self.assertNotContains(self.client.get(reverse("personal:nueva")), "Cambiar contraseña")
+
+    def test_sin_escribir_no_cambia_la_contrasena(self):
+        self.assertRedirects(self.editar(self.trabajador, telefono="+56987654321"), reverse("personal:listado"))
+        self.assertEqual(authenticate(username=self.trabajador.username, password=CLAVE), self.trabajador)
+
+    def test_cambia_la_contrasena(self):
+        self.assertRedirects(self.editar(self.trabajador, self.NUEVA), reverse("personal:listado"))
+        self.assertIsNone(authenticate(username=self.trabajador.username, password=CLAVE))
+        self.assertEqual(authenticate(username=self.trabajador.username, password=self.NUEVA), self.trabajador)
+
+    def test_registra_el_cambio_sin_la_contrasena(self):
+        self.editar(self.trabajador, self.NUEVA)
+        registro = self.registro_de(self.trabajador)
+        self.assertEqual((registro.action_flag, registro.user), (CHANGE, self.gerente))
+        self.assertIn("contraseña", registro.change_message)
+        self.assertNotIn(self.NUEVA, registro.change_message)
+
+    def test_contrasenas_distintas(self):
+        respuesta = self.editar(self.trabajador, self.NUEVA, "NoCoincide2026!")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("new_password2", respuesta.context["form_clave"].errors)
+        self.assertContains(respuesta, 'class="cambiar-clave" open')
+        self.assertEqual(authenticate(username=self.trabajador.username, password=CLAVE), self.trabajador)
+
+    def test_contrasena_debil(self):
+        for debil in ["123", "12345678", "password"]:
+            with self.subTest(clave=debil):
+                respuesta = self.editar(self.trabajador, debil)
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertIn("new_password2", respuesta.context["form_clave"].errors)
+
+    def test_con_error_en_la_contrasena_no_guarda_los_datos(self):
+        self.editar(self.trabajador, "123", telefono="+56911112222")
+        self.trabajador.refresh_from_db()
+        self.assertNotEqual(self.trabajador.telefono, "+56911112222")
+
+    def test_cierra_la_sesion_abierta_del_trabajador(self):
+        sesion = self.client_class()
+        sesion.force_login(self.trabajador)
+        self.assertEqual(sesion.get(reverse("usuarios:inicio_trabajador")).status_code, 200)
+
+        self.editar(self.trabajador, self.NUEVA)
+        self.assertEqual(sesion.get(reverse("usuarios:inicio_trabajador")).status_code, 302)
+
+    def test_la_gerente_cambia_la_suya_sin_salir(self):
+        self.editar(self.gerente, self.NUEVA)
+        self.assertEqual(self.client.get(reverse("personal:listado")).status_code, 200)
+        self.assertEqual(authenticate(username=self.gerente.username, password=self.NUEVA), self.gerente)

@@ -1,7 +1,7 @@
-"""Formularios de las cuentas del personal (HU20, HU21)."""
+"""Formularios de las cuentas del personal (HU20, HU21, HU42)."""
 
 from django import forms
-from django.contrib.auth.forms import BaseUserCreationForm
+from django.contrib.auth.forms import BaseUserCreationForm, SetPasswordForm
 
 from apps.usuarios.models import Usuario
 from apps.usuarios.validadores import normalizar_rut
@@ -42,3 +42,21 @@ class NuevaCuentaForm(EdicionCuentaForm, BaseUserCreationForm):
     def clean_username(self):
         """Valida y formatea el RUT antes de comprobar duplicados."""
         return normalizar_rut(self.cleaned_data["username"])
+
+
+class RestablecerContrasenaForm(SetPasswordForm):
+    """
+    Cambiar la contraseña al editar una cuenta del personal (HU42).
+
+    SetPasswordForm de Django pide la contraseña dos veces, comprueba que
+    coincidan, la valida con AUTH_PASSWORD_VALIDATORS (largo, común,
+    solo números, parecida a los datos) y guarda su hash al llamar save().
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "Contraseña"
+        self.fields["new_password2"].label = "Repite la contraseña"
+        self.fields["new_password2"].help_text = ""   # el texto de Django ("la misma contraseña anterior") confunde
+        for campo in self.fields.values():
+            campo.widget.attrs["class"] = "formulario__control"
