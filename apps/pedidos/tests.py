@@ -1,20 +1,32 @@
 """Pruebas de solicitar lentes (Ciclo 2 · frontend con vistas TEMPORALES)."""
 
+import base64
 import shutil
 import tempfile
 from datetime import date
+from io import BytesIO
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image, ImageDraw
 
 from . import temporal
 
 from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.convenios.models import Convenio
 from apps.usuarios.models import DatosEmpresa
+
+
+def firma_dibujada():
+    """Una firma como la que envía el canvas: PNG de 600 x 260 con un trazo (HU24)."""
+    imagen = Image.new("RGBA", (600, 260), (0, 0, 0, 0))
+    ImageDraw.Draw(imagen).line([(50, 130), (550, 130)], fill=(0, 0, 0, 255), width=4)
+    salida = BytesIO()
+    imagen.save(salida, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(salida.getvalue()).decode("ascii")
 
 
 class ConDatosTemporales(TestCase):
@@ -83,7 +95,7 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         r = self.client.post(reverse("pedidos:solicitar_resumen"), {"cuotas": "3", "mes_inicio": "Diciembre 2026"})
         self.assertRedirects(r, reverse("pedidos:firmar"))
         self.assertEqual(self.client.get(reverse("pedidos:firmar")).status_code, 200)
-        r = self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
+        r = self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": firma_dibujada(), "acepto": "on"})
         self.assertRedirects(r, reverse("pedidos:enviado"))
         self.assertContains(self.client.get(reverse("pedidos:enviado")), "Por autorizar")
 
@@ -130,6 +142,16 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.assertContains(self.client.get(reverse("pedidos:solicitar_lente")), "Ir al catálogo")
 
 
+class FirmaPruebas(ClienteConConvenio):
+    """HU24: sin una firma dibujada de verdad no se crea el pedido."""
+
+    def test_firma_vacia_no_crea_el_pedido(self):
+        self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
+        self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
+        self.assertEqual(temporal.pedidos_del_cliente(self.cliente.username), [])
+
+
 class MisPedidosPruebas(ClienteConConvenio):
     """Después de firmar, el pedido aparece en "Mis pedidos" con su estado."""
 
@@ -139,7 +161,7 @@ class MisPedidosPruebas(ClienteConConvenio):
         self.paso1()
         self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
         self.client.post(reverse("pedidos:solicitar_resumen"), {"cuotas": "2", "mes_inicio": "Enero 2027"})
-        self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
+        self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": firma_dibujada(), "acepto": "on"})
 
     def test_sin_pedidos(self):
         self.client.force_login(self.cliente)
@@ -240,6 +262,25 @@ class PanelPersonalPruebas(ConDatosTemporales):
         self.assertEqual(pedido["estado"], "listo")
         self.assertEqual(pedido["orden"]["responsable"], "Luis Flores")
         self.assertIn("Reasignada a Luis Flores", [p["texto"] for p in pedido["orden"]["historial"]])
+
+    def test_listo_avisa_al_cliente_por_correo(self):
+        """HU19: al quedar listo, el cliente recibe dónde y cuándo retirar."""
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0003"]), {"accion": "listo"})
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ["jorge.mamani@correo.cl"])
+        self.assertIn("OA-0003", correo.subject)
+        self.assertIn("cédula de identidad", correo.body)
+        self.assertIn(reverse("pedidos:detalle", args=["OA-0003"]), correo.body)
+        self.assertNotIn("saldo", correo.body)                 # con convenio no hay pago 50/50
+
+    def test_si_el_correo_falla_el_pedido_queda_listo_y_se_anota(self):
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+                               EMAIL_HOST="localhost", EMAIL_PORT=1, EMAIL_TIMEOUT=1):
+            self.client.post(reverse("pedidos:personal_accion", args=["OA-0003"]), {"accion": "listo"})
+        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0003")
+        self.assertEqual(pedido["estado"], "listo")
+        self.assertIn("No se pudo enviar el correo de aviso", pedido["historial"][-1]["texto"])
 
     def test_accion_que_no_corresponde_no_cambia_nada(self):
         self.client.post(reverse("pedidos:personal_accion", args=["OA-0001"]), {"accion": "listo"})

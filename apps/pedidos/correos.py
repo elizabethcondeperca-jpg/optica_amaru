@@ -5,6 +5,14 @@
         del pedido, el detalle (la orden), los montos, cómo pagar la seña y
         el enlace para ver el estado. Se llama al aceptar el presupuesto.
 
+    enviar_aviso_pedido(request, pedido, aviso)
+        Avisos de cambio de estado (HU19): "listo" (lentes listos para
+        retiro) y "no_autorizado" (la empresa no autorizó el descuento).
+
+    enviar_receta_vencida(request, receta)
+        La óptica marcó vencida una receta: el cliente debe agendar un
+        examen visual (HU19).
+
     enviar_codigo(request, clave, correo, motivo) / comprobar_codigo(request, clave, codigo)
         Códigos de 6 dígitos para: verificar el correo del invitado (HU32),
         firmar el presupuesto con código (HU31) y la conformidad del retiro
@@ -27,8 +35,10 @@ from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 
+from apps.contacto.models import DatosContacto
 from apps.pagos.models import DatosTransferencia
 from apps.usuarios.servicios import ESPERA_REENVIO_SEGUNDOS, MAX_INTENTOS, VIGENCIA_MINUTOS
 
@@ -78,6 +88,61 @@ def enviar_pedido_recibido(request, pedido, url_estado):
             temporal.registrar(guardado, f"No se pudo enviar el correo con el pedido a {correo}", "Sistema")
             temporal.guardar(datos)
     return enviado
+
+
+# =============================================================================
+# AVISOS DE CAMBIO DE ESTADO (HU19)
+# =============================================================================
+# aviso: (asunto, plantilla)
+AVISOS_PEDIDO = {
+    "listo": ("Tus lentes están listos · Pedido {numero}", "correos/pedido_listo.txt"),
+    "no_autorizado": ("Tu empresa no autorizó el pedido {numero}", "correos/pedido_no_autorizado.txt"),
+}
+
+
+def enviar_aviso_pedido(request, pedido, aviso):
+    """
+    Avisa al cliente un cambio de estado de su pedido. aviso: "listo" o
+    "no_autorizado". Devuelve True si el correo salió.
+
+    Si no sale, lo anota en el historial del pedido. No guarda: lo hace la
+    vista que llama, que ya tiene los datos abiertos (temporal.guardar).
+    """
+    correo = pedido["cliente"].get("correo")
+    if not correo:
+        return False
+    asunto, plantilla = AVISOS_PEDIDO[aviso]
+    # Sin cuenta, el estado se ve con el N° del pedido y el RUT
+    url = reverse("pedidos:invitado_estado") if pedido.get("invitado") \
+        else reverse("pedidos:detalle", args=[pedido["numero"]])
+    contexto = {
+        "pedido": pedido,
+        "url_estado": request.build_absolute_uri(url),
+        "contacto": DatosContacto.obtener(),
+    }
+    enviado = enviar(asunto.format(numero=pedido["numero"]) + " · Óptica Amaru", plantilla, contexto, correo)
+    if not enviado:
+        temporal.registrar(pedido, f"No se pudo enviar el correo de aviso a {correo}", "Sistema")
+    return enviado
+
+
+def enviar_receta_vencida(request, receta):
+    """Avisa al titular (o al invitado) que su receta o la de su carga venció y debe agendar un examen."""
+    if receta.invitado:
+        correo, nombre = receta.invitado.correo, receta.invitado.nombres
+    else:
+        correo, nombre = receta.titular.email, receta.titular.first_name or receta.titular.get_full_name()
+    if not correo:
+        return False
+    contexto = {
+        "nombre": nombre,
+        "carga": receta.beneficiario.nombre if receta.beneficiario else "",
+        "emitida": f"{receta.fecha_emision:%d/%m/%Y}",
+        "url_contacto": request.build_absolute_uri(reverse("contacto:contacto")),
+        "contacto": DatosContacto.obtener(),
+    }
+    return enviar("Tu receta venció: agenda tu examen visual · Óptica Amaru",
+                  "correos/receta_vencida.txt", contexto, correo)
 
 
 # =============================================================================

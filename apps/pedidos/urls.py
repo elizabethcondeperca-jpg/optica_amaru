@@ -31,7 +31,6 @@ urlpatterns = [
     path("invitado/pedido/resumen/", views_invitado.resumen_invitado, name="invitado_resumen"),
     path("invitado/pedido/firmar/", views_invitado.firmar_invitado, name="invitado_firmar"),
     path("invitado/pedido/enviado/", views_invitado.enviado_invitado, name="invitado_enviado"),
-    path("invitado/<str:numero>/receta/", views_invitado.receta_invitado, name="invitado_receta"),   # solo personal
 
     # Garantía y reclamos: del cliente y del personal (HU17, HU38)
     path("garantia/", views_garantia.mis_garantias, name="mis_garantias"),
@@ -60,6 +59,7 @@ urlpatterns = [
     path("personal/<str:numero>/accion/", views_personal.accion_pedido, name="personal_accion"),
     path("personal/<str:numero>/orden/", views_personal.imprimir_orden, name="personal_orden"),
     path("personal/<str:numero>/retiro/", views_retiro.registrar_retiro, name="personal_retiro"),   # HU16, HU25, HU26, HU30
+    path("personal/<str:numero>/firma/", views.ver_firma_pedido, name="personal_firma"),
 
     # Mis pedidos y estado de cada uno (HU13); decidir si la empresa rechaza (HU11)
     path("", views.mis_pedidos, name="mis_pedidos"),

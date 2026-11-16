@@ -25,6 +25,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import opciones
+from .archivos_firma import guardar_imagen_firma
 
 # =============================================================================
 # ESTADOS DEL PEDIDO (RF11) Y OPCIONES DEL PERSONAL
@@ -218,11 +219,23 @@ def siguiente_numero(datos):
 
 
 def agregar_pedido(pedido):
-    """Guarda un pedido nuevo (lo firma el cliente) y le asigna su número."""
+    """Guarda el pedido y, si corresponde, su firma como archivo PNG."""
     datos = leer()
+    pedido = dict(pedido)
     pedido["numero"] = siguiente_numero(datos)
+
+    # La imagen llega validada desde firmar_presupuesto.
+    # Se retira del diccionario para no guardar el base64 en el JSON.
+    imagen = pedido.pop("firma_imagen", "")
+
+    if imagen:
+        pedido["firma_archivo"] = guardar_imagen_firma(imagen)
+    else:
+        pedido["firma_archivo"] = ""
+
     datos["pedidos"].insert(0, pedido)
     guardar(datos)
+
     return con_textos(pedido)
 
 

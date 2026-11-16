@@ -9,12 +9,15 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 
+from apps.pedidos import correos
 from apps.pedidos.views_personal import panel_de, solo_personal
 
-from .forms import RecetaForm
+from .forms import GraduacionForm, RecetaForm
 from .models import Receta
 
 
@@ -66,7 +69,7 @@ def mi_receta(request):
 # =============================================================================
 @solo_personal
 def por_revisar(request):
-    recetas = Receta.objects.select_related("titular", "beneficiario", "revisada_por")
+    recetas = Receta.objects.select_related("titular", "invitado", "beneficiario", "revisada_por")
     return render(request, "recetas/por_revisar.html", {
         "pendientes": [r.como_dict() for r in recetas.filter(estado="por_revisar")],
         "revisadas": [r.como_dict() for r in recetas.exclude(estado="por_revisar")],
@@ -94,6 +97,30 @@ def ver_receta(request, pk):
 
 
 @solo_personal
+def guardar_graduacion(request, pk):
+    """
+    Guarda la graduación que el personal copia de la receta (sale en la orden
+    de trabajo, HU12). POST con los campos de GraduacionForm: od_esfera,
+    od_cilindro, od_eje, od_adicion, oi_esfera, oi_cilindro, oi_eje,
+    oi_adicion y distancia_pupilar (todos opcionales). "volver" es la
+    dirección a la que regresa (por defecto, Recetas por revisar).
+    """
+    volver = request.POST.get("volver", "")
+    if not url_has_allowed_host_and_scheme(volver, allowed_hosts={request.get_host()}):
+        volver = reverse("recetas:por_revisar")
+    if request.method == "POST":
+        formulario = GraduacionForm(request.POST, instance=get_object_or_404(Receta, pk=pk))
+        if formulario.is_valid():
+            formulario.save()
+            messages.success(request, "Guardamos la graduación de la receta.")
+        else:
+            for campo, errores in formulario.errors.items():
+                etiqueta = formulario.fields[campo].label if campo in formulario.fields else ""
+                messages.error(request, f"{etiqueta}: {errores[0]}" if etiqueta else errores[0])
+    return redirect(volver)
+
+
+@solo_personal
 def marcar_receta(request, pk):
     """Marca la receta como revisada o vencida, con quién y cuándo."""
     if request.method != "POST":
@@ -108,6 +135,7 @@ def marcar_receta(request, pk):
         messages.error(request, "Esta receta tiene más de un año: márcala como vencida.")
         return redirect("recetas:por_revisar")
 
+    ya_vencida = receta.estado == "vencida"      # para no avisar dos veces por correo
     receta.estado = estado
     receta.revisada_por = request.user
     receta.revisada_en = timezone.now()
@@ -117,6 +145,8 @@ def marcar_receta(request, pk):
     if estado == "revisada":
         messages.success(request, f"La receta de {nombre} quedó revisada.")
     else:
-        # PENDIENTE (backend · Guido): avisar al cliente por correo para que agende (HU07, HU19)
-        messages.info(request, f"La receta de {nombre} quedó vencida. El cliente verá el aviso para agendar.")
+        # El cliente se entera por correo y en su inicio (HU19)
+        avisado = not ya_vencida and correos.enviar_receta_vencida(request, receta)
+        messages.info(request, f"La receta de {nombre} quedó vencida. El cliente verá el aviso para agendar"
+                      + (" y le avisamos por correo." if avisado else ", pero no pudimos avisarle por correo."))
     return redirect("recetas:por_revisar")

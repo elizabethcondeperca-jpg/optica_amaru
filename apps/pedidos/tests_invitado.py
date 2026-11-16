@@ -5,13 +5,18 @@ import shutil
 import tempfile
 from datetime import date, timedelta
 
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.catalogo.models import Armazon, ArmazonVariante
+from apps.recetas.models import ClienteInvitado, Receta
 
 from . import temporal
 
@@ -28,6 +33,7 @@ class InvitadoBase(TestCase):
         ajuste = override_settings(MEDIA_ROOT=carpeta)
         ajuste.enable()
         self.addCleanup(ajuste.disable)
+        cache.clear()                      # el tope de consultas fallidas se cuenta en la caché
         self.armazon = Armazon.objects.create(modelo="Steelpro Spy", tipo_uso="seguridad", precio=25000)
         ArmazonVariante.objects.create(armazon=self.armazon, color="Negro", talla="M", stock=3)
 
@@ -192,13 +198,47 @@ class EstadoInvitadoPruebas(InvitadoBase):
         self.assertNotEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]["metodo"], "presencial")
 
 
+    def test_bloquea_despues_de_varios_intentos_fallidos(self):
+        for _ in range(5):
+            self.consultar("OA-0008", "11.111.111-1")
+        # Ni con el RUT correcto: debe esperar
+        respuesta = self.consultar("OA-0008", self.pedido["cliente"]["rut"])
+        self.assertContains(respuesta, "Hiciste demasiados intentos")
+        # Desde otra conexión no está bloqueado
+        otra = self.client.post(reverse("pedidos:invitado_estado"), {"numero": "OA-0008", "rut": self.pedido["cliente"]["rut"]},
+                                REMOTE_ADDR="10.0.0.9")
+        self.assertRedirects(otra, reverse("pedidos:invitado_estado_pedido", args=["OA-0008"]))
+
+
 class RecetaInvitadoPruebas(InvitadoBase):
-    """La receta del invitado solo la ve el personal."""
+    """Al firmar, el invitado y su receta quedan en la base de datos."""
+
+    def test_guarda_al_invitado_y_su_receta(self):
+        pedido = self.pedir()
+        persona = ClienteInvitado.objects.get()
+        self.assertEqual((persona.rut, persona.correo), (DATOS["rut"], DATOS["correo"]))
+        self.assertIsNotNone(persona.correo_verificado_en)
+        self.assertEqual(persona.datos_personales_version, pedido["aviso_datos"]["version"])     # Ley N° 21.719
+        receta = persona.recetas.get()
+        self.assertEqual((pedido["invitado_id"], pedido["receta_id"]), (persona.pk, receta.pk))
+        self.assertEqual(receta.nombre_original, "receta.pdf")
+        self.assertEqual(receta.estado, "por_revisar")
+        # El archivo temporal del paso 1 ya no queda en disco
+        carpeta = Path(settings.MEDIA_ROOT) / "temporal" / "recetas_invitado"
+        self.assertEqual(list(carpeta.glob("*")), [])
+
+    def test_sin_firmar_no_se_guarda_nada(self):
+        self.paso1()
+        self.verificar()
+        self.assertFalse(ClienteInvitado.objects.exists())
 
     def test_solo_el_personal_ve_la_receta(self):
-        pedido = InvitadoBase.pedir(self)
-        url = reverse("pedidos:invitado_receta", args=[pedido["numero"]])
-        self.assertEqual(self.client.get(url).status_code, 404)
+        pedido = self.pedir()
+        url = reverse("recetas:ver", args=[pedido["receta_id"]])
+        self.assertNotEqual(self.client.get(url).status_code, 200)            # el invitado no tiene sesión
+        cliente = get_user_model().objects.create_user(username="15.234.678-9", password="x", rol="cliente", email="c@correo.cl")
+        self.client.force_login(cliente)
+        self.assertEqual(self.client.get(url).status_code, 404)               # ni otro cliente
 
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador",
                                                           email="t@correo.cl")
@@ -207,4 +247,24 @@ class RecetaInvitadoPruebas(InvitadoBase):
         detalle = self.client.get(reverse("pedidos:personal_detalle", args=[pedido["numero"]]))
         self.assertContains(detalle, "sin cuenta (invitado)")
         self.assertContains(detalle, url)
+
+    def test_pasa_por_recetas_por_revisar_y_avisa_si_vence(self):
+        pedido = self.pedir()
+        trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador",
+                                                          email="t@correo.cl")
+        self.client.force_login(trabajador)
+        self.assertContains(self.client.get(reverse("recetas:por_revisar")), "Rosa Mamani (sin cuenta)")
+        Receta.objects.filter(pk=pedido["receta_id"]).update(fecha_emision=date.today() - timedelta(days=400))
+        self.client.post(reverse("recetas:marcar", args=[pedido["receta_id"]]), {"estado": "vencida"})
+        self.assertEqual(mail.outbox[-1].to, [DATOS["correo"]])
+        self.assertIn("Hola, Rosa", mail.outbox[-1].body)
+
+    def test_puede_pedir_otra_vez_en_la_misma_sesion(self):
+        self.pedir()
+        # El correo ya está verificado: sube otra receta y sigue directo al lente
+        self.assertRedirects(self.paso1(), reverse("pedidos:invitado_lente"))
+        self.client.post(reverse("pedidos:invitado_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        self.client.post(reverse("pedidos:invitado_firmar"), {"acepto": "1", "metodo": "dibujo"})
+        self.assertEqual(Receta.objects.count(), 2)
+        self.assertEqual(len(temporal.pedidos_del_cliente(DATOS["rut"])), 2)
 

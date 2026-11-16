@@ -24,7 +24,7 @@
 {#   titular: rut y correo_enmascarado (a donde se envía el código).       #}
 {#                                                                         #}
 {# Campos que envía (POST):                                                #}
-{#   metodo = dibujo | codigo (la vista indica cuál abrir: "metodo")       #}
+{#   metodo = dibujo | codigo                                              #}
 {#   firma: imagen PNG de la firma en base64 (si es "dibujo")              #}
 {#   codigo: los 6 dígitos (si es "codigo", parciales/_codigo_...)         #}
 {#   acepto: casilla obligatoria                                           #}
@@ -52,11 +52,11 @@
     {# ----- Método: dibujar la firma o código por correo (pestañas) ----- #}
     <fieldset class="selector selector--dos" aria-label="Cómo quieres firmar">
       <label class="selector__opcion">
-        <input type="radio" name="metodo" value="dibujo" id="metodo-dibujo" {% if metodo != "codigo" %}checked{% endif %} data-firma-metodo>
+        <input type="radio" name="metodo" value="dibujo" id="metodo-dibujo" {% if metodo_seleccionado != "codigo" %}checked{% endif %} data-firma-metodo>
         {% include "iconos/firma.svg" %} Dibujar firma
       </label>
       <label class="selector__opcion">
-        <input type="radio" name="metodo" value="codigo" id="metodo-codigo" {% if metodo == "codigo" %}checked{% endif %} data-firma-metodo>
+        <input type="radio" name="metodo" value="codigo" id="metodo-codigo" {% if metodo_seleccionado == "codigo" %}checked{% endif %} data-firma-metodo>
         {% include "iconos/sobre.svg" %} Código por correo
       </label>
     </fieldset>
@@ -77,17 +77,74 @@
     </div>
 
     {# ----- Panel: código de 6 dígitos enviado al correo (RF31) ----- #}
-    {# codigo_enviado: si ya se pidió (vence en 5 minutos). Primero se pide   #}
-    {# con "Enviarme el código" (accion=enviar_codigo) y luego se escribe.   #}
     <div class="firma__panel firma__panel--codigo">
-      {% if codigo_enviado %}
-        <p class="firma__instruccion">Te enviamos un código de 6 dígitos a <strong>{{ titular.correo_enmascarado }}</strong>. Escríbelo para aceptar el presupuesto.</p>
-        {% include "parciales/_codigo_verificacion.html" %}
-        <button type="submit" name="accion" value="reenviar" class="boton boton--enlace" formnovalidate data-reenviar data-espera-reenvio="{{ segundos_reenvio }}">Reenviar código</button>
+
+      {% if codigo_disponible %}
+        <p class="firma__instruccion">
+          Enviamos un código de 6 dígitos a
+          <strong>{{ titular.correo_enmascarado }}</strong>.
+          Escríbelo para aceptar el presupuesto.
+        </p>
+
+        <fieldset class="codigo" data-codigo>
+          <legend class="codigo__titulo">Código de 6 dígitos</legend>
+
+          <input type="hidden" name="codigo" data-codigo-valor>
+
+          <div class="codigo__casillas">
+            {% for numero in "123456" %}
+              <input
+                type="text"
+                class="codigo__casilla"
+                inputmode="numeric"
+                maxlength="1"
+                pattern="[0-9]"
+                aria-label="Dígito {{ forloop.counter }}"
+                data-codigo-casilla
+              >
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <p
+          class="codigo__tiempo"
+          data-cuenta-regresiva="{{ vigencia_codigo }}"
+          role="status"
+        >
+          El código vence en <span data-tiempo></span>.
+        </p>
+
+      {% elif codigo_solicitado %}
+        <p class="firma__instruccion">
+          El código anterior ya no está disponible.
+          Solicita otro para aceptar este presupuesto.
+        </p>
+
       {% else %}
-        <p class="firma__instruccion">Te enviaremos un código de 6 dígitos a <strong>{{ titular.correo_enmascarado }}</strong>. Con él aceptas el presupuesto sin dibujar tu firma.</p>
-        <button type="submit" name="accion" value="enviar_codigo" class="boton boton--secundario" formnovalidate>{% include "iconos/sobre.svg" %} Enviarme el código</button>
+        <p class="firma__instruccion">
+          Pulsa <strong>Enviar código</strong> para recibirlo en
+          <strong>{{ titular.correo_enmascarado }}</strong>.
+        </p>
       {% endif %}
+
+      <button
+        type="submit"
+        name="accion"
+        value="reenviar"
+        class="boton boton--enlace"
+        formnovalidate
+        data-reenviar
+        data-espera-reenvio="{{ espera_reenvio }}"
+        {% if espera_reenvio > 0 %}disabled{% endif %}
+      >
+        {% if codigo_solicitado %}Reenviar código{% else %}Enviar código{% endif %}
+      </button>
+
+      <p class="formulario__ayuda">
+        Puedes solicitar otro código después de 60 segundos.
+        Al reenviar, el anterior deja de servir.
+      </p>
+
     </div>
 
     {# ----- Aceptación (obligatoria) ----- #}

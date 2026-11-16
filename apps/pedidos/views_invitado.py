@@ -24,23 +24,28 @@ Desde "Entrar como invitado" (pantalla de ingreso) hay dos caminos:
 El invitado pide solo para sí mismo: no hay "para otra persona" (cargas) ni
 convenio. Es un pedido particular con la seña del 50 %.
 
-TEMPORAL (frontend): los datos del invitado y su receta van en la sesión
+Mientras llena los pasos, los datos del invitado van en la sesión
 (request.session["invitado"]) y el archivo de la receta en
-multimedia/temporal/recetas_invitado/. Al firmar, el pedido queda en
-temporal.py como los demás, con "invitado": True.
-PENDIENTE (backend · Guido): modelo del cliente invitado (o Pedido con los
-datos de contacto sin Usuario) y la receta sin titular.
+multimedia/temporal/recetas_invitado/. Al firmar se guardan en la base de
+datos: un ClienteInvitado y su Receta (apps/recetas), que pasa por
+"Recetas por revisar" como las demás.
+TEMPORAL: el pedido queda en temporal.py con "invitado": True,
+"invitado_id" y "receta_id". PENDIENTE (backend · Jorge): modelo Pedido.
 """
 
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.files import File
 from django.core.files.storage import default_storage
-from django.http import FileResponse, Http404
+from django.db import transaction
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -48,7 +53,7 @@ from django.views.decorators.cache import never_cache
 
 from apps.pagos.models import DatosTransferencia
 from apps.recetas.forms import RecetaForm
-from apps.recetas.models import un_anio_despues
+from apps.recetas.models import ClienteInvitado, Receta, un_anio_despues
 from apps.usuarios.validadores import normalizar_rut
 from apps.usuarios.views import enmascarar_correo
 
@@ -161,15 +166,30 @@ def inicio_invitado(request):
 # =============================================================================
 # REVISAR EL ESTADO DE UN PEDIDO (HU39)
 # =============================================================================
+# Los N° de pedido son correlativos: sin un tope se podrían probar RUT hasta
+# acertar. Después de 5 consultas fallidas, esa conexión espera 15 minutos.
+# ponytail: cuenta por IP en la caché de Django (en memoria, por proceso).
+# Si el sitio se publica detrás de un proxy o con varios procesos, usar una
+# caché compartida y la IP real del visitante.
+MAX_CONSULTAS_FALLIDAS = 5
+ESPERA_CONSULTAS_MINUTOS = 15
+
+
 @solo_invitados
 def consultar_estado(request):
     form = ConsultaEstadoForm(request.POST or None)
+    clave = f"consultas_fallidas:{request.META.get('REMOTE_ADDR')}"
+    fallidas = cache.get(clave, 0)
 
-    if form.is_valid():
+    if request.method == "POST" and fallidas >= MAX_CONSULTAS_FALLIDAS:
+        # No se busca nada: ni el dato correcto sirve hasta que pase la espera
+        form.add_error(None, f"Hiciste demasiados intentos. Espera {ESPERA_CONSULTAS_MINUTOS} minutos y vuelve a probar.")
+    elif form.is_valid():
         numero, rut = form.cleaned_data["numero"], form.cleaned_data["rut"]
         pedido = temporal.buscar_pedido(temporal.leer(), numero)
         # El mismo mensaje si no existe o si el RUT no coincide: no se revela nada del pedido
         if pedido is None or pedido["cliente"]["rut"] != rut:
+            cache.set(clave, fallidas + 1, ESPERA_CONSULTAS_MINUTOS * 60)
             form.add_error(None, "No encontramos un pedido con ese número y RUT. Revisa los datos.")
         else:
             recordar_pedido(request, numero)
@@ -242,7 +262,8 @@ def datos_pedido(request):
         if datos_ok and receta_ok:
             invitado = {campo: form.cleaned_data[campo] for campo in ("nombres", "apellidos", "rut", "correo", "telefono")}
             # Ley N° 21.719: qué versión del aviso leyó y cuándo
-            invitado.update(aviso_version=settings.VERSION_AVISO_DATOS, aviso_fecha=temporal.ahora())
+            invitado.update(aviso_version=settings.VERSION_AVISO_DATOS, aviso_fecha=temporal.ahora(),
+                            aviso_leido_en=timezone.now().isoformat())
             if sube_receta:
                 archivo = receta_form.cleaned_data["archivo_receta"]
                 extension = Path(archivo.name).suffix.lower()
@@ -256,6 +277,7 @@ def datos_pedido(request):
                 invitado.update({clave: guardados[clave] for clave in ("receta_ruta", "receta_nombre", "receta_fecha")})
             # El correo verificado se mantiene si no lo cambió al volver
             invitado["correo_verificado"] = bool(guardados.get("correo_verificado")) and guardados.get("correo") == invitado["correo"]
+            invitado["correo_verificado_en"] = guardados.get("correo_verificado_en") if invitado["correo_verificado"] else None
             request.session["invitado"] = invitado
             guardar_solicitud(request, {
                 "beneficiario": "titular",
@@ -301,6 +323,7 @@ def verificar_correo(request):
         correcto, error = correos.comprobar_codigo_invitado(request, request.POST.get("codigo", ""))
         if correcto:
             invitado["correo_verificado"] = True
+            invitado["correo_verificado_en"] = timezone.now().isoformat()
             request.session["invitado"] = invitado
             messages.success(request, "Listo, verificamos tu correo.")
             return redirect("pedidos:invitado_lente")
@@ -369,6 +392,32 @@ def resumen_invitado(request):
 # =============================================================================
 # FIRMAR EL PRESUPUESTO Y PEDIDO ENVIADO
 # =============================================================================
+def guardar_invitado(invitado):
+    """
+    Pasa a la base de datos lo que el invitado llenó en la sesión: crea su
+    ClienteInvitado y su Receta (con el archivo que subió en el paso 1) y
+    borra el archivo temporal. Devuelve (persona, receta).
+    """
+    ahora = timezone.now().isoformat()
+    with transaction.atomic():
+        persona = ClienteInvitado.objects.create(
+            nombres=invitado["nombres"], apellidos=invitado["apellidos"], rut=invitado["rut"],
+            correo=invitado["correo"], telefono=invitado["telefono"],
+            correo_verificado_en=datetime.fromisoformat(invitado.get("correo_verificado_en") or ahora),
+            datos_personales_version=invitado["aviso_version"],
+            datos_personales_leidos_en=datetime.fromisoformat(invitado.get("aviso_leido_en") or ahora),
+        )
+        with default_storage.open(invitado["receta_ruta"], "rb") as archivo:
+            receta = Receta.objects.create(
+                invitado=persona,
+                archivo=File(archivo, name=invitado["receta_nombre"]),
+                fecha_emision=datetime.strptime(invitado["receta_fecha"], "%d/%m/%Y").date(),
+            )
+    default_storage.delete(invitado["receta_ruta"])
+    return persona, receta
+
+
+
 @solo_invitados
 def firmar_invitado(request):
     invitado, volver = invitado_verificado(request)
@@ -384,17 +433,21 @@ def firmar_invitado(request):
         if problema:
             return problema
 
-        nombre = f"{invitado['nombres']} {invitado['apellidos']}"
-        cliente = {"nombre": nombre, "rut": invitado["rut"], "correo": invitado["correo"],
-                   "domicilio": "", "telefono": invitado["telefono"]}
+        persona, receta = guardar_invitado(invitado)
+        cliente = {"nombre": persona.get_full_name(), "rut": persona.rut, "correo": persona.correo,
+                   "domicilio": "", "telefono": persona.telefono}
         nuevo = temporal.agregar_pedido(datos_pedido_nuevo(
             request, pedido, leer_solicitud(request), cliente,
-            receta=invitado["receta_nombre"],
+            receta=receta.nombre_original,
+            receta_id=receta.pk,
             invitado=True,                                  # sin cuenta (lo ve el personal)
-            receta_invitado=invitado["receta_ruta"],        # TEMPORAL: archivo en multimedia/temporal/
-            receta_fecha=invitado["receta_fecha"],
+            invitado_id=persona.pk,
             aviso_datos={"version": invitado["aviso_version"], "fecha": invitado["aviso_fecha"]},
         ))
+        # La receta ya está en la base de datos: si pide otra vez, sube una nueva
+        for clave in ("receta_ruta", "receta_nombre", "receta_fecha"):
+            invitado.pop(clave)
+        request.session["invitado"] = invitado
         recordar_pedido(request, nuevo["numero"])
         # El N° del pedido y su detalle llegan a su correo; sin cuenta, el
         # enlace lleva a "Ver el estado" (N° del pedido y RUT)
@@ -425,17 +478,3 @@ def enviado_invitado(request):
         "url_inicio": reverse("pedidos:invitado"),
         "url_pago": reverse("pedidos:invitado_pago", args=[pedido["numero"]]),
     })
-
-
-# =============================================================================
-# RECETA DEL INVITADO (solo el personal de la óptica)
-# =============================================================================
-@never_cache
-def receta_invitado(request, numero):
-    """La receta es un dato de salud: solo la ve el personal (Ley N° 21.719)."""
-    if not request.user.is_authenticated or request.user.rol not in ("trabajador", "gerente"):
-        raise Http404("No encontramos esa receta.")
-    pedido = temporal.buscar_pedido(temporal.leer(), numero)
-    if not pedido or not pedido.get("receta_invitado"):
-        raise Http404("No encontramos esa receta.")
-    return FileResponse(default_storage.open(pedido["receta_invitado"], "rb"))

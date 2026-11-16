@@ -60,6 +60,25 @@
     <div class="detalle-atencion__principal">
 
       {# ----------------------------------------------------------------- #}
+      {# Firma dibujada del cliente al aceptar el presupuesto (HU24)        #}
+      {# La imagen solo la ve el personal (pedidos:personal_firma).         #}
+      {# ----------------------------------------------------------------- #}
+      {% if pedido.firma_archivo %}
+        <section class="tarjeta-atencion" aria-labelledby="titulo-firma-cliente">
+          <h2 id="titulo-firma-cliente" class="tarjeta-atencion__titulo">Firma del cliente</h2>
+          <p class="tarjeta-atencion__texto">
+            Imagen aportada por el cliente al aceptar el presupuesto.
+            Revisa el dibujo antes de continuar con la gestión.
+          </p>
+          <img src="{% url 'pedidos:personal_firma' pedido.numero %}" alt="Firma dibujada para el pedido {{ pedido.numero }}"
+               width="600" height="260" style="display: block; max-width: 100%; height: auto; background: white;">
+          <a href="{% url 'pedidos:personal_firma' pedido.numero %}" target="_blank" rel="noopener" class="boton boton--secundario">
+            Abrir imagen de la firma
+          </a>
+        </section>
+      {% endif %}
+
+      {# ----------------------------------------------------------------- #}
       {# Próximo paso según el estado (HU11)                                #}
       {# ----------------------------------------------------------------- #}
       <article class="tarjeta-atencion tarjeta-atencion--paso" aria-labelledby="titulo-paso">
@@ -396,10 +415,7 @@
         {% if receta %}
           <p class="receta-atencion">{% include "iconos/documento.svg" %} {% if receta.url %}<a href="{{ receta.url }}" target="_blank" rel="noopener">{{ receta.archivo }}</a>{% else %}{{ receta.archivo }}{% endif %}</p>
           <p class="tarjeta-atencion__texto">Emitida {{ receta.emitida }} · vence {{ receta.vence }}</p>
-          {% if receta.invitado %}
-            {# Receta de un invitado (sin cuenta): no pasa por "Recetas por revisar" #}
-            <p class="tarjeta-atencion__nota">La subió sin cuenta: revisa la fecha al abrir el archivo.</p>
-          {% elif receta.estado == "por_revisar" %}
+          {% if receta.estado == "por_revisar" %}
             <a href="{% url 'recetas:por_revisar' %}" class="admin__enlace">Revisar su fecha {% include "iconos/flecha_derecha.svg" %}</a>
           {% elif receta.revisada_por %}
             <p class="tarjeta-atencion__nota">La revisó {{ receta.revisada_por }} el {{ receta.revisada_el }}.</p>
