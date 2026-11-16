@@ -22,3 +22,5 @@ estaticos_produccion/
 .idea/
 Thumbs.db
 .DS_Store
+
+/privado/

@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.pedidos import temporal
+from apps.pedidos.tests import firma_dibujada
 from apps.usuarios.models import Usuario
 
 from . import areas as areas_convenio
@@ -174,7 +175,7 @@ class ResumenConAreasPruebas(ConDatosTemporales):
         self.elegir("Mantención")
         self.assertRedirects(self.client.post(self.resumen, {"area": "Mantención", "cuotas": "2", "mes_inicio": "Enero 2027"}),
                              reverse("pedidos:firmar"))
-        self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
+        self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": firma_dibujada(), "acepto": "on"})
         pedido = temporal.pedidos_del_cliente(self.cliente.username)[0]
         self.assertEqual(pedido["area"], "Mantención")
         self.assertEqual(pedido["descuento_texto"], "Mantención · 60 %")
