@@ -154,7 +154,7 @@
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.9rem;
-  border: 2px solid var(--color-naranja-logo);   /* borde naranja: que el mes no se vea pálido */
+  border: 1px solid var(--color-borde);        /* contenedor neutro: el naranja queda para los días */
   border-radius: var(--radio-borde);
   background: var(--color-pantalla);
   box-shadow: var(--sombra-suave);
@@ -164,7 +164,7 @@
 .calendario__titulo {
   margin: 0 0 0.35rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--color-borde-campo);
+  border-bottom: 1px solid var(--color-borde);
   font-family: var(--fuente-titulos);
   font-weight: 700;
   color: var(--color-naranja-oscuro);
@@ -232,7 +232,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.9rem;
-  border: 2px solid var(--color-naranja-logo);
+  border: 1px solid var(--color-borde);
   border-radius: var(--radio-borde);
   background: var(--color-pantalla);
   box-shadow: var(--sombra-suave);
@@ -271,7 +271,7 @@
   width: min(92vw, 420px);
   max-height: 85vh;
   padding: var(--espacio-medio);
-  border: 2px solid var(--color-naranja-logo);
+  border: 0;
   border-radius: 20px;
   background: var(--color-pantalla);
   color: var(--color-texto);
@@ -289,7 +289,7 @@
   gap: 0.75rem;
   margin-bottom: 0.9rem;
   padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--color-borde-campo);
+  border-bottom: 1px solid var(--color-borde);
 }
 
 .ventana-horas__titulo {
