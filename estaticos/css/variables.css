@@ -11,8 +11,9 @@
   --color-pantalla: #FFFFFF;
   --color-superficie: #FBF3EF;
   --color-borde: #EBDDD6;
+  --color-borde-campo: #F2B48F;    /* borde naranja suave de los campos de los formularios */
   --color-texto: #1A1A1A;
-  --color-texto-suave: #5C5350;
+  --color-texto-suave: #3D3532;    /* textos secundarios y de ayuda: más oscuros para que se lean bien */
 
   /* ---------- Colores de marca ---------- */
   --color-marca: #1A1A1A;          /* negro: botones principales */
@@ -71,8 +72,9 @@ html.modo-nocturno {
   --color-pantalla: #201B1A;
   --color-superficie: #181413;
   --color-borde: #3A322F;
+  --color-borde-campo: #7A4A31;    /* naranja apagado para que no encandile */
   --color-texto: #F3EEEB;
-  --color-texto-suave: #C4B8B2;
+  --color-texto-suave: #DDD3CE;    /* más claro en modo nocturno: mismo motivo */
   --color-texto-ayuda: #8C807B;
 
   --color-marca: #F3EEEB;          /* botones principales claros sobre fondo oscuro */

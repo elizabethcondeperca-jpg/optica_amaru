@@ -175,6 +175,11 @@ def registro(request):
         usuario.is_active = True
         usuario.correo_verificado_en = None
 
+        # Ley N° 21.719: aceptó el aviso antes de llenar el registro, así
+        # que no se le vuelve a mostrar al primer ingreso.
+        usuario.datos_personales_leidos_en = timezone.now()
+        usuario.datos_personales_version = settings.VERSION_AVISO_DATOS
+
         try:
             # Se guardan ambos registros o ninguno.
             with transaction.atomic():
@@ -219,7 +224,7 @@ def registro(request):
     return render(
         request,
         "usuarios/registro.html",
-        {"formulario": formulario},
+        {"formulario": formulario, "version_aviso": settings.VERSION_AVISO_DATOS},
     )
 
 

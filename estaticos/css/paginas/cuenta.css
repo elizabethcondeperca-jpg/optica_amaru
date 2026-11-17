@@ -15,22 +15,6 @@
   padding-top: 0.5rem;
 }
 
-/* ---------- Cabecera: volver, título y Aa+ (parciales/_cabecera_cuenta.html) ---------- */
-.cabecera-cuenta {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 440px;
-  margin: 0 auto;
-  padding: 0.75rem var(--espacio-medio);
-}
-
-.cabecera-cuenta__titulo {
-  flex: 1;
-  margin: 0;
-  font-size: 1.3rem;
-}
-
 /* ---------- Indicador de pasos (recuperar contraseña) ---------- */
 .cuenta__pasos {
   display: flex;

@@ -13,7 +13,7 @@
 
 {% block encabezado %}
   {% url 'pedidos:mis_garantias' as url_garantia %}
-  {% include "parciales/_cabecera_cuenta.html" with titulo="Nuevo reclamo" volver_url=url_garantia %}
+  {% include "parciales/_cabecera_cuenta.html" with titulo="Nuevo reclamo" volver_url=url_garantia activa="garantia" %}
 {% endblock %}
 
 {% block contenido %}

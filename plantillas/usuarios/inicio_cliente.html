@@ -16,31 +16,10 @@
 {% block clase_cuerpo %}pagina-cliente{% endblock %}
 
 {# ========================================================================= #}
-{# Encabezado propio: botón ☰ (menú lateral), logo y botón Aa+             #}
+{# Encabezado: botón ☰, logo, campana y Aa+ (parciales/_cabecera_cliente) #}
 {# ========================================================================= #}
 {% block encabezado %}
-<header class="cabecera-cliente">
-  <button type="button" id="boton-abrir-menu" class="boton-icono boton-icono--naranja"
-          aria-controls="menu-lateral" aria-expanded="false" aria-label="Abrir menú">
-    {% include "iconos/menu.svg" %}
-  </button>
-  {# Dos versiones del logo: la normal y la de letras claras para modo nocturno #}
-  {# (el CSS muestra solo una según el modo elegido)                          #}
-  <img src="{% static 'imagenes/logo_optica_amaru_horizontal.png' %}" alt="Óptica Amaru"
-       class="cabecera-cliente__logo logo-diurno" width="110" height="48">
-  <img src="{% static 'imagenes/logo_optica_amaru_horizontal_nocturno.png' %}" alt=""
-       class="cabecera-cliente__logo logo-nocturno" width="110" height="48">
-  {# Campana: avisos nuevos de la óptica (HU19, views_actividad.py) #}
-  {% notificaciones_nuevas as nuevas %}
-  <a href="{% url 'pedidos:notificaciones' %}" class="boton-icono campana" aria-label="Notificaciones{% if nuevas %}: {{ nuevas }} nueva{{ nuevas|pluralize }}{% endif %}">
-    {% include "iconos/campana.svg" %}
-    {% if nuevas %}<span class="campana__numero">{{ nuevas }}</span>{% endif %}
-  </a>
-  <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
-</header>
-
-{# Menú lateral: Inicio, Mi receta, Garantía, Mi cuenta y Cerrar sesión #}
-{% include "parciales/_menu_lateral_cliente.html" with activa="inicio" %}
+{% include "parciales/_cabecera_cliente.html" with activa="inicio" %}
 {% endblock %}
 
 {% block contenido %}
@@ -248,10 +227,12 @@
       <span class="tarjeta__detalle">{% if senas %}Seña pendiente{% else %}Estado e historial{% endif %}</span>
     </a>
 
-    <a href="#" class="tarjeta">                                        {# HU07 · Ciclo 3 #}
+    {# Siempre lleva a "Mis citas" (desde ahí se agenda). Si tiene una cita, muestra el día y la hora #}
+    {% proxima_cita user as cita %}
+    <a href="{% url 'pedidos:mis_citas' %}" class="tarjeta">              {# HU07 · Ciclo 3 #}
       <span class="tarjeta__icono">{% include "iconos/calendario.svg" %}</span>
-      <span class="tarjeta__titulo">Agendar hora</span>
-      <span class="tarjeta__detalle">Examen visual</span>
+      <span class="tarjeta__titulo">Mis citas</span>
+      <span class="tarjeta__detalle">{% if cita %}{{ cita.dia_texto|capfirst }} · {{ cita.hora }}{% else %}Agenda tu examen visual{% endif %}</span>
     </a>
 
     <a href="{% url 'contacto:contacto' %}" class="tarjeta">            {# HU33 · Ciclo 1 #}

@@ -4,6 +4,7 @@
 {% block titulo %}Crear cuenta · Óptica Amaru{% endblock %}
 
 {% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/datos_personales.css' %}?v={{ version }}">
   <link rel="stylesheet" href="{% static 'css/paginas/registro.css' %}?v={{ version }}">
 {% endblock %}
 
@@ -38,6 +39,34 @@
     {% csrf_token %}
     {# Aviso arriba del formulario (parciales/_alerta_formulario.html) #}
     {% include "parciales/_alerta_formulario.html" with formulario=formulario %}
+
+    {# ===================================================================== #}
+    {# 0. Ley N° 21.719 (RF27 · HU27): se lee y acepta ANTES de llenar los   #}
+    {# datos. Hasta marcar la casilla el resto del formulario no se ve       #}
+    {# (registro.css, :has). La vista guarda la fecha y la versión del aviso #}
+    {# y al primer ingreso ya no se vuelve a mostrar.                        #}
+    {# ===================================================================== #}
+    <fieldset class="registro__grupo registro__ley">
+      <legend class="registro__subtitulo">Antes de empezar: tus datos personales</legend>
+      <p class="formulario__ayuda registro__ayuda-grupo">Te contamos cómo cuidamos tu información antes de pedírtela.</p>
+
+      {% include "parciales/_aviso_ley_datos.html" %}
+
+      <input type="hidden" name="version_aviso" value="{{ version_aviso }}">
+      <div class="formulario__campo{% if formulario.toma_conocimiento.errors %} formulario__campo--error{% endif %}">
+        <label class="casilla">
+          <input type="checkbox" id="campo-toma-conocimiento" name="toma_conocimiento" class="casilla__control"
+                 {% if formulario.toma_conocimiento.value %}checked{% endif %} required>
+          <span class="casilla__caja" aria-hidden="true"></span>
+          <span class="casilla__texto">Leí y tomo conocimiento de cómo se usan mis datos.</span>
+        </label>
+        {% include "parciales/_error_campo.html" with campo=formulario.toma_conocimiento %}
+      </div>
+      <p class="registro__seguir">Marca la casilla para seguir con el registro.</p>
+    </fieldset>
+
+    {# Todo lo que sigue se muestra después de aceptar el aviso #}
+    <div class="registro__resto">
 
     {# ===================================================================== #}
     {# 1. Tipo de cliente y código de convenio cuando corresponda.           #}
@@ -80,6 +109,12 @@
         </select>
         {% include "parciales/_error_campo.html" with campo=formulario.tipo_cliente %}
       </div>
+
+      {# Solo con "Empresa (sin convenio)": se entra con el RUT del encargado (registro.css) #}
+      <p class="registro__aviso" data-solo-empresa>
+        {% include "iconos/info.svg" %}
+        <span><strong>Ingresarás con tu RUT personal</strong>, no con el de la empresa. El RUT de la empresa se pide más abajo y solo se usa para la factura.</span>
+      </p>
 
       {# Solo se muestra con "Empresa en convenio" (lo hace registro.css) — RF04 #}
       <div class="formulario__campo{% if formulario.codigo_convenio.errors %} formulario__campo--error{% endif %}" data-solo-convenio>
@@ -152,7 +187,7 @@
         <span data-no-empresa>Tus datos</span>
         <span data-solo-empresa>Datos del encargado</span>
       </legend>
-      <p class="formulario__ayuda registro__ayuda-grupo" data-solo-empresa>Quien hace los pedidos de la empresa. Entrarás con tu RUT personal.</p>
+      <p class="formulario__ayuda registro__ayuda-grupo" data-solo-empresa>Quien hace los pedidos de la empresa.</p>
 
       <div class="formulario__campo{% if formulario.first_name.errors %} formulario__campo--error{% endif %}">
         <label for="campo-nombre" class="formulario__etiqueta">
@@ -216,6 +251,7 @@
           value="{{ formulario.username.value|default_if_none:'' }}"
           required
         >
+        <p class="formulario__ayuda" data-solo-empresa>Tu RUT personal: con él vas a ingresar a la app.</p>
         {% include "parciales/_error_campo.html" with campo=formulario.username %}
       </div>
 
@@ -286,13 +322,8 @@
       </div>
     </fieldset>
 
-    {# Aviso de datos personales: el detalle se muestra al primer ingreso (RF27) #}
-    <p class="registro__aviso">
-      {% include "iconos/escudo.svg" %}
-      <span>Usamos tus datos solo para gestionar tus pedidos (Ley N° 21.719). Al entrar por primera vez te mostraremos el detalle.</span>
-    </p>
-
     <button type="submit" class="boton boton--principal">Crear cuenta</button>
+    </div>
   </form>
 
   <p class="registro__ingresar">

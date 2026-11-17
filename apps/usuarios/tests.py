@@ -644,6 +644,7 @@ class VerificacionCorreoPruebas(TestCase):
                     "codigo_convenio": "",
                     "password1": "RegistroSeguro2026!",
                     "password2": "RegistroSeguro2026!",
+                    "toma_conocimiento": "on",
                 },
             )
         self.assertRedirects(respuesta, reverse("usuarios:verificar_correo"))
@@ -660,6 +661,24 @@ class VerificacionCorreoPruebas(TestCase):
         registro = CodigoVerificacion.objects.get(usuario=usuario)
         self.assertNotEqual(registro.codigo_hash, self.CODIGO)
         self.assertTrue(check_password(self.CODIGO, registro.codigo_hash))
+
+    def test_registro_guarda_la_toma_de_conocimiento_de_la_ley(self):
+        """Ley N° 21.719: se acepta en el registro y no se vuelve a pedir al primer ingreso."""
+        datos = {"first_name": "Carlos", "last_name": "Soto", "username": "33.333.333-3",
+                 "email": "ley@example.com", "telefono": "+56912345678", "domicilio": "Calle 1",
+                 "tipo_cliente": "particular", "codigo_convenio": "",
+                 "password1": "RegistroSeguro2026!", "password2": "RegistroSeguro2026!"}
+        # Sin marcar la casilla no se crea la cuenta
+        respuesta = self.client.post(reverse("usuarios:registro"), datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("toma_conocimiento", respuesta.context["formulario"].errors)
+        self.assertFalse(Usuario.objects.filter(email="ley@example.com").exists())
+        # Marcándola queda guardada la fecha y la versión vigente
+        self.client.post(reverse("usuarios:registro"), {**datos, "toma_conocimiento": "on"})
+        usuario = Usuario.objects.get(email="ley@example.com")
+        self.assertIsNotNone(usuario.datos_personales_leidos_en)
+        self.assertEqual(usuario.datos_personales_version, settings.VERSION_AVISO_DATOS)
+        self.assertFalse(usuario.necesita_aviso_datos())
 
     def test_codigo_correcto_verifica_sin_iniciar_sesion(self):
         registro = self.crear_codigo()
@@ -906,6 +925,7 @@ class RegistroEmpresaPruebas(TestCase):
             "codigo_convenio": "",
             "password1": "RegistroSeguro2026!",
             "password2": "RegistroSeguro2026!",
+            "toma_conocimiento": "on",
         }
         datos.update(cambios)
         return datos

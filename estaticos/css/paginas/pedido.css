@@ -346,18 +346,23 @@
   color: var(--color-naranja-oscuro);
 }
 
+/* Notas con ícono (privacidad, duración de la cita...): mismo tamaño y
+   peso que los textos de ayuda, con el ícono en naranja */
 .pedido__privacidad {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
+  font-weight: 500;
   color: var(--color-texto-suave);
 }
 
 .pedido__privacidad .icono {
+  flex-shrink: 0;
   width: 18px;
   height: 18px;
+  color: var(--color-naranja-oscuro);
 }
 
 /* =============================================================================

@@ -28,6 +28,15 @@ class RegistroForm(BaseUserCreationForm):
         },
     )
 
+    # Ley N° 21.719 (HU27): se acepta ANTES de llenar el formulario. La vista
+    # guarda la fecha y la versión del aviso en el Usuario (igual que
+    # TomaConocimientoForm al primer ingreso de las cuentas antiguas).
+    toma_conocimiento = forms.BooleanField(
+        required=True,
+        error_messages={"required": "Marca que leíste cómo usamos tus datos personales."},
+    )
+    version_aviso = forms.CharField(max_length=30, required=False, widget=forms.HiddenInput)
+
     # Es un campo del formulario, no una columna del modelo Usuario.
     codigo_convenio = forms.CharField(
         label="Código de convenio",
@@ -79,6 +88,13 @@ class RegistroForm(BaseUserCreationForm):
         "empresa_direccion",
         "empresa_cargo",
     )
+
+    def clean_version_aviso(self):
+        """El aviso que leyó debe ser el vigente (si cambió mientras llenaba)."""
+        version = self.cleaned_data.get("version_aviso") or settings.VERSION_AVISO_DATOS
+        if version != settings.VERSION_AVISO_DATOS:
+            raise forms.ValidationError("El aviso de datos personales cambió. Léelo de nuevo y vuelve a marcarlo.")
+        return version
 
     class Meta:
         model = Usuario
@@ -384,4 +400,4 @@ class NuevaContrasenaForm(forms.Form):
                 "Las contraseñas no coinciden.",
             )
 
-        return datos
+        return datos
