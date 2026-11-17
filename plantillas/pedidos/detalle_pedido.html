@@ -12,7 +12,7 @@
 
 {% block encabezado %}
   {% with titulo="Pedido "|add:pedido.numero %}
-    {% include "parciales/_cabecera_cuenta.html" with titulo=titulo volver_url=volver_url %}
+    {% include "parciales/_cabecera_cuenta.html" with titulo=titulo volver_url=volver_url activa="pedidos" %}
   {% endwith %}
 {% endblock %}
 

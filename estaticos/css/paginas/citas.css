@@ -125,58 +125,202 @@
 
 .estado-cita--atendida { background: var(--color-exito-fondo); color: var(--color-exito); }
 
-/* ---------- Agendar: días en una fila que se desliza ---------- */
+/* ---------- Agendar: fichas que bajan de línea (para quién y horas) ---------- */
 .fichas--envolver {
   flex-wrap: wrap;
 }
 
-.dias {
-  display: flex;
-  gap: 0.5rem;
-  padding-bottom: 0.4rem;
-  overflow-x: auto;
+/* "Otra persona": el ícono + al lado del texto */
+.agendar .ficha__texto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
-.dia {
-  position: relative;               /* la casilla oculta queda dentro de la fila */
-  flex-shrink: 0;
+.agendar .ficha__texto .icono {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Agendar: calendario de lunes a viernes ---------- */
+.calendario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-medio);
+}
+
+.calendario__mes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem;
+  border: 2px solid var(--color-naranja-logo);   /* borde naranja: que el mes no se vea pálido */
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+}
+
+/* Nombre del mes en naranja, con una línea debajo */
+.calendario__titulo {
+  margin: 0 0 0.35rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-borde-campo);
+  font-family: var(--fuente-titulos);
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+
+/* 5 columnas: lunes a viernes */
+.calendario__semana {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+}
+
+.calendario__cabeza span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-texto-suave);
+  text-align: center;
+}
+
+.calendario__dia {
+  position: relative;               /* la casilla oculta queda dentro del día */
   cursor: pointer;
 }
 
-.dia__texto {
+.calendario__numero {
   display: grid;
   place-items: center;
-  min-width: 4.2rem;
-  padding: 0.6rem 0.5rem;
-  border: 1.5px solid var(--color-borde);
+  height: 2.6rem;
+  border: 1.5px solid var(--color-borde-campo);
   border-radius: var(--radio-campo);
-  background: var(--color-pantalla);
+  background: var(--color-naranja-suave);
   font-weight: 700;
-  text-transform: capitalize;
 }
 
-.ficha__control:checked + .dia__texto {
+.calendario__dia:hover .calendario__numero {
+  border-color: var(--color-naranja-logo);
+}
+
+.ficha__control:checked + .calendario__numero {
   border-color: var(--color-naranja-boton);
   background: var(--color-naranja-boton);
   color: #FFFFFF;
 }
 
-/* Horas: js/citas.js deja visibles solo las del día elegido */
-.horas {
+.ficha__control:focus-visible + .calendario__numero {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+/* Días que no se pueden elegir (ya pasaron, hoy o sin horas libres) */
+.calendario__numero--cerrado {
+  border-color: transparent;
+  background: none;
+  font-weight: 400;
+  color: var(--color-texto-ayuda);
+}
+
+.calendario__numero--hoy {
+  border-color: var(--color-borde);
+}
+
+/* ---------- Hora: resumen del día y la hora elegidos ---------- */
+.hora-elegida {
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border: 2px solid var(--color-naranja-logo);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
 }
 
-.horas[hidden] {
-  display: none;
+.hora-elegida__icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
 }
 
-.horas__dia {
+.hora-elegida__texto {
+  flex: 1;
   margin: 0;
+  font-size: 0.95rem;
+}
+
+.hora-elegida__texto strong {
+  color: var(--color-naranja-oscuro);
+  font-size: 1.05rem;
+}
+
+.hora-elegida__cambiar {
+  flex-shrink: 0;
+  padding: 0;
   font-weight: 700;
 }
 
+/* ---------- Ventana emergente con las horas (js/citas.js) ---------- */
+.ventana-horas {
+  width: min(92vw, 420px);
+  max-height: 85vh;
+  padding: var(--espacio-medio);
+  border: 2px solid var(--color-naranja-logo);
+  border-radius: 20px;
+  background: var(--color-pantalla);
+  color: var(--color-texto);
+  box-shadow: 0 20px 50px rgba(26, 26, 26, 0.25);
+}
+
+.ventana-horas::backdrop {
+  background: rgba(26, 26, 26, 0.5);
+}
+
+.ventana-horas__cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--color-borde-campo);
+}
+
+.ventana-horas__titulo {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.ventana-horas__dia {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+}
+
+/* Horas con borde naranja (como los campos y los días del calendario) */
+.ventana-horas .ficha__texto {
+  border-color: var(--color-borde-campo);
+}
+
+.ventana-horas .ficha:hover .ficha__texto {
+  border-color: var(--color-naranja-logo);
+}
+
+/* Nota bajo las horas: separada de los botones */
+.ventana-horas .formulario__ayuda {
+  margin-top: 1rem;
+}
+
+/* Solo se ven las horas del día elegido */
+.horas[hidden] {
+  display: none;
+}
 
 /* ---------- Agenda del personal ---------- */
 .agenda__dia {

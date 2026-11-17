@@ -12,7 +12,7 @@
 
 {% block encabezado %}
   {% url 'usuarios:inicio_cliente' as url_inicio %}
-  {% include "parciales/_cabecera_cuenta.html" with titulo="Mi receta" volver_url=url_inicio %}
+  {% include "parciales/_cabecera_cuenta.html" with titulo="Mi receta" volver_url=url_inicio activa="receta" %}
 {% endblock %}
 
 {% block contenido %}

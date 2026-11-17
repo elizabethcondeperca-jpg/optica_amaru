@@ -122,6 +122,43 @@
   margin: -0.5rem 0 0;
 }
 
+/* ---------- 0. Ley N° 21.719 antes de llenar el registro ---------- */
+/* El resumen de la ley (parciales/_aviso_ley_datos.html) va dentro de la
+   tarjeta del registro: sin su propia sombra ni fondo. */
+.registro__ley .datos__tarjeta {
+  padding: var(--espacio-medio) 0 0;
+  background: none;
+  box-shadow: none;
+}
+
+.registro__ley .datos__enlace {
+  margin: 0;
+}
+
+/* Lo que sigue a la ley: misma separación que el resto del formulario */
+.registro__resto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-medio);
+  padding-top: var(--espacio-medio);
+  border-top: 1px solid var(--color-borde);
+}
+
+/* Hasta marcar "Leí y tomo conocimiento" no se ve el resto del registro
+   (CSS con :has, sin JavaScript). Al marcarla se esconde la indicación. */
+.registro__tarjeta:not(:has(#campo-toma-conocimiento:checked)) .registro__resto,
+.registro__tarjeta:has(#campo-toma-conocimiento:checked) .registro__seguir {
+  display: none;
+}
+
+.registro__seguir {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-naranja-oscuro);
+  text-align: center;
+}
+
 /* ---------- Aviso de datos personales ---------- */
 .registro__aviso {
   display: flex;

@@ -12,21 +12,6 @@
   padding-bottom: var(--espacio-grande);
 }
 
-/* ---------- Encabezado: botón ☰, logo y Aa+ ---------- */
-.cabecera-panel {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  max-width: 440px;
-  margin: 0 auto;
-  padding: 0.75rem var(--espacio-medio) 0;
-}
-
-.cabecera-panel__logo {
-  width: 110px;
-  height: auto;
-}
-
 /* ---------- Contenido ---------- */
 .panel-inicio {
   display: flex;
@@ -392,9 +377,13 @@ a.modulo:hover .modulo__entrar .icono {
 /* ---------- Computador de la óptica ---------- */
 /* En pantallas anchas el panel se ensancha y las tarjetas van en 4 columnas */
 @media (min-width: 900px) {
-  .cabecera-panel,
   .pagina-panel .contenido-principal {
     max-width: 880px;
+  }
+
+  /* La cabecera fija (componentes.css) se alinea con el panel ancho */
+  .pagina-panel .cabecera-panel {
+    padding-inline: max(var(--espacio-medio), calc(50% - 440px + var(--espacio-medio)));
   }
 
   .pagina-panel .menu-tarjetas {

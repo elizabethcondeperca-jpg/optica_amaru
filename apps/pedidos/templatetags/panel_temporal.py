@@ -86,3 +86,15 @@ def citas_de_hoy():
     from django.utils import timezone
     hoy = timezone.localdate().isoformat()
     return sum(1 for c in temporal.leer().get("citas", []) if c["dia"] == hoy and c["estado"] == "agendada")
+
+
+@register.simple_tag
+def proxima_cita(usuario):
+    """La próxima cita agendada del cliente, con su día en texto (tarjeta "Agendar hora" del Inicio)."""
+    from django.utils import timezone
+    from apps.pedidos.views_citas import con_textos
+    hoy = timezone.localdate().isoformat()
+    mias = sorted((c for c in temporal.leer().get("citas", [])
+                   if c["cliente"]["rut"] == usuario.username and c["estado"] == "agendada" and c["dia"] >= hoy),
+                  key=lambda c: (c["dia"], c["hora"]))
+    return con_textos(mias[0]) if mias else None

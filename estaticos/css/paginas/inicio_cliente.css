@@ -12,22 +12,6 @@
   padding-bottom: var(--espacio-grande);
 }
 
-/* ---------- Encabezado: botón ☰, logo y Aa+ ---------- */
-.cabecera-cliente {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  max-width: 440px;
-  margin: 0 auto;
-  padding: 0.75rem var(--espacio-medio) 0;
-}
-
-/* Logo horizontal (rectangular) al centro */
-.cabecera-cliente__logo {
-  width: 110px;
-  height: auto;
-}
-
 /* ---------- Contenido ---------- */
 .inicio-cliente {
   display: flex;
@@ -571,30 +555,3 @@ html.modo-nocturno .carrusel {
 }
 
 
-/* ---------- Campana de notificaciones (HU19) ---------- */
-.campana {
-  position: relative;
-  margin-right: 0.5rem;
-  color: var(--color-naranja-oscuro);
-}
-
-/* Con la campana, el logo queda centrado en el espacio que sobra */
-.cabecera-cliente:has(.campana) .cabecera-cliente__logo {
-  margin-inline: auto;
-}
-
-.campana__numero {
-  position: absolute;
-  top: -0.2rem;
-  right: -0.2rem;
-  display: grid;
-  place-items: center;
-  min-width: 1.2rem;
-  height: 1.2rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--color-error);
-  color: #FFFFFF;
-  font-size: 0.7rem;
-  font-weight: 700;
-}

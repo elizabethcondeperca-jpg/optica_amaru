@@ -16,6 +16,13 @@
 {# sesión), al ingreso.                                                    #}
 {# ========================================================================= #}
 {% block encabezado %}
+{# Con sesión: la cabecera fija de la app y la fila con volver y el título #}
+{% if user.is_authenticated %}
+  {% if user.rol == "gerente" %}{% url 'catalogo:administrar' as url_volver %}
+  {% elif user.rol == "trabajador" %}{% url 'usuarios:inicio_trabajador' as url_volver %}
+  {% else %}{% url 'usuarios:inicio_cliente' as url_volver %}{% endif %}
+  {% include "parciales/_cabecera_cuenta.html" with titulo="Catálogo" volver_url=url_volver activa="" %}
+{% else %}
 <header class="cabecera-catalogo">
   {% if user.is_authenticated and user.rol == "gerente" %}
     <a href="{% url 'catalogo:administrar' %}" class="boton-icono" aria-label="Volver a la administración del catálogo">
@@ -37,6 +44,7 @@
        class="cabecera-catalogo__logo logo-nocturno" width="100" height="44">
   <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
 </header>
+{% endif %}
 {% endblock %}
 
 {% block contenido %}

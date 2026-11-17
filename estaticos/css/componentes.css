@@ -17,6 +17,96 @@
   font-weight: 700;
 }
 
+/* ---------- Cabecera fija de la app (cliente y personal) ----------
+   parciales/_cabecera_cliente.html (☰, logo, campana y Aa+) y
+   parciales/_cabecera_panel.html (☰, logo y Aa+). Queda pegada arriba al
+   bajar en todas las páginas con sesión. El fondo ocupa todo el ancho y el
+   contenido se alinea con la columna de 440 px de la página. */
+.cabecera-cliente,
+.cabecera-panel {
+  position: sticky;
+  top: 0;
+  z-index: 15;                        /* bajo el menú lateral (20 y 21) */
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem max(var(--espacio-medio), calc(50% - 220px + var(--espacio-medio)));
+  border-bottom: 1px solid var(--color-borde);
+  background: var(--color-pantalla);
+}
+
+.cabecera-cliente__logo,
+.cabecera-panel__logo {
+  width: 110px;
+  height: auto;
+}
+
+/* Campana de avisos del cliente (HU19): mismo diseño que los botones
+   volver y cerrar (borde naranja y trazo grueso) */
+.boton-icono.campana {
+  position: relative;
+  width: 2.3rem;
+  height: 2.3rem;
+  margin-right: 0.5rem;
+  border: 2px solid var(--color-naranja-logo);
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  box-shadow: 0 2px 6px rgba(26, 26, 26, 0.1);
+}
+
+.boton-icono.campana .icono {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.5;
+}
+
+.boton-icono.campana:hover {
+  background: var(--color-naranja-suave);
+}
+
+/* Con la campana, el logo queda centrado en el espacio que sobra */
+.cabecera-cliente:has(.campana) .cabecera-cliente__logo {
+  margin-inline: auto;
+}
+
+.campana__numero {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.2rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--color-error);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* ---------- Fila de título de las páginas internas ----------
+   parciales/_cabecera_cuenta.html: volver y título (y Aa+ si no hay sesión). */
+.cabecera-cuenta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0.75rem var(--espacio-medio);
+}
+
+.cabecera-cuenta__titulo {
+  flex: 1;
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+/* Bajo la cabecera fija: un poco más de aire arriba */
+.cabecera-cuenta--fila {
+  padding-top: 0.9rem;
+}
+
 /* ---------- Botón Aa+ (agrandar letra) ---------- */
 /* Con el naranja del logo para que se distinga sobre fondos claros */
 .boton-letra {
@@ -231,7 +321,7 @@
 .formulario__control {
   width: 100%;
   padding: 0.8rem 0.95rem;
-  border: 1.5px solid var(--color-borde);
+  border: 1.5px solid var(--color-borde-campo);
   border-radius: var(--radio-campo);
   background: var(--color-pantalla);
   color: var(--color-texto);
@@ -251,7 +341,8 @@
 
 .formulario__ayuda {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.85rem;                 /* un poco más grande y marcada para leer mejor */
+  font-weight: 500;
   color: var(--color-texto-suave);
 }
 
@@ -492,6 +583,49 @@ select.formulario__control {
   color: var(--color-naranja-oscuro);
 }
 
+/* Botón volver (←) de todas las cabeceras: más grande, borde naranja y
+   flecha gruesa para que se vea bien con poca visión o sobre fondo claro.
+   Se reconoce por su aria-label ("Volver", "Volver al inicio"...). */
+a.boton-icono[aria-label^="Volver"] {
+  width: 2.4rem;                      /* en rem: crece junto con la letra (Aa+) */
+  height: 2.4rem;
+  border: 2px solid var(--color-naranja-logo);
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  box-shadow: 0 2px 6px rgba(26, 26, 26, 0.1);
+}
+
+a.boton-icono[aria-label^="Volver"] .icono {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.5;
+}
+
+a.boton-icono[aria-label^="Volver"]:hover {
+  background: var(--color-naranja-suave);
+}
+
+/* Botón cerrar (×) de la ventana de horas y del menú lateral: mismo diseño
+   que el botón volver (borde naranja y trazo grueso), un poco más chico para que vaya en proporción con la letra. */
+.boton-icono[aria-label^="Cerrar"] {
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 2px solid var(--color-naranja-logo);
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  box-shadow: 0 2px 6px rgba(26, 26, 26, 0.1);
+}
+
+.boton-icono[aria-label^="Cerrar"] .icono {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+}
+
+.boton-icono[aria-label^="Cerrar"]:hover {
+  background: var(--color-naranja-suave);
+}
+
 /* Variante naranja (botón ☰): igual al Aa+ para que no se pierda en el fondo */
 .boton-icono--naranja {
   border-color: var(--color-naranja-logo);
@@ -676,17 +810,29 @@ html.modo-nocturno .logo-nocturno {
 }
 
 /* Cabecera del menú: logo, nombre del cliente y botón cerrar */
+/* Fondo naranja suave (no tan fuerte) que ocupa todo el ancho del menú,
+   con una línea naranja abajo, para que no se vea pálida */
 .menu-lateral__cabecera {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding-bottom: var(--espacio-medio);
-  border-bottom: 1px solid var(--color-borde);
+  margin: calc(var(--espacio-medio) * -1) calc(var(--espacio-medio) * -1) 0;
+  padding: var(--espacio-medio);
+  border-bottom: 2px solid var(--color-naranja-logo);
+  background: var(--color-naranja-suave-hover);
 }
 
+/* Logo del menú: un poco más grande, en un círculo blanco con borde
+   negro fino para que se note sobre el fondo naranja */
 .menu-lateral__logo {
-  width: 40px;
-  height: auto;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  padding: 3px;
+  border: 1.5px solid var(--color-texto);
+  border-radius: 50%;
+  background: #FFFFFF;
+  object-fit: contain;
 }
 
 .menu-lateral__usuario {
@@ -697,12 +843,15 @@ html.modo-nocturno .logo-nocturno {
 }
 
 .menu-lateral__nombre {
+  font-size: 1.05rem;
   font-weight: 700;
 }
 
+/* "Óptica Amaru" bajo el nombre: negro y marcado para que se lea bien */
 .menu-lateral__rol {
-  font-size: 0.8rem;
-  color: var(--color-texto-suave);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-texto);
 }
 
 /* Lista de enlaces */
@@ -953,7 +1102,7 @@ html.modo-nocturno .logo-nocturno {
   min-width: 0;
   height: 3.4rem;
   padding: 0;
-  border: 1.5px solid var(--color-borde);
+  border: 1.5px solid var(--color-borde-campo);
   border-radius: var(--radio-campo);
   background: var(--color-pantalla);
   color: var(--color-texto);

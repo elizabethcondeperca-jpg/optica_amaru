@@ -54,6 +54,31 @@ class CitasPruebas(ClienteBase):
         respuesta, _ = self.agendar(dia=dia["valor"], hora=dia["horas"][0])
         self.assertContains(respuesta, "ya no está disponible")
 
+    def test_cita_para_otra_persona_la_guarda_como_carga(self):
+        # Con datos incompletos no se agenda y se vuelve a mostrar el formulario
+        respuesta, _ = self.agendar(para="otra", nombre_beneficiario="", rut_beneficiario="", parentesco="")
+        self.assertContains(respuesta, "Revisa los datos de la otra persona")
+        self.assertEqual(temporal.leer().get("citas", []), [])
+        # Con sus datos: se agenda para ella y queda como carga del cliente
+        respuesta, _ = self.agendar(para="otra", nombre_beneficiario="Luis Soto Díaz",
+                                    rut_beneficiario="15.234.678-6", parentesco="padre")
+        self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
+        self.assertEqual(temporal.leer()["citas"][0]["para"], "Luis Soto Díaz")
+        self.assertTrue(self.cliente.beneficiarios.filter(rut="15.234.678-6").exists())
+
+    def test_empresa_agenda_para_un_trabajador(self):
+        """Empresa sin convenio: sin parentesco y sin guardarlo como carga."""
+        self.cliente.tipo_cliente = "empresa"
+        self.cliente.save()
+        respuesta = self.client.get(reverse("pedidos:nueva_cita"))
+        self.assertContains(respuesta, "Otro trabajador")
+        self.assertNotContains(respuesta, "Parentesco")
+        respuesta, _ = self.agendar(para="otra", nombre_beneficiario="Pedro Mamani", rut_beneficiario="15.234.678-6")
+        self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
+        cita = temporal.leer()["citas"][0]
+        self.assertEqual((cita["para"], cita["para_rut"]), ("Pedro Mamani", "15.234.678-6"))
+        self.assertFalse(self.cliente.beneficiarios.exists())
+
     def test_sin_fines_de_semana(self):
         from datetime import date
         self.assertTrue(all(date.fromisoformat(d["valor"]).weekday() < 5 for d in dias_disponibles(temporal.leer())))

@@ -15,6 +15,13 @@
 {# y el visitante (sin sesión), al ingreso.                                  #}
 {# ========================================================================= #}
 {% block encabezado %}
+{# Con sesión: la cabecera fija de la app y la fila con volver y el título #}
+{% if user.is_authenticated %}
+  {% if user.rol == "gerente" %}{% url 'usuarios:inicio_gerencia' as url_volver %}
+  {% elif user.rol == "trabajador" %}{% url 'usuarios:inicio_trabajador' as url_volver %}
+  {% else %}{% url 'usuarios:inicio_cliente' as url_volver %}{% endif %}
+  {% include "parciales/_cabecera_cuenta.html" with titulo="Contáctanos" volver_url=url_volver activa="contacto" %}
+{% else %}
 <header class="cabecera-contacto">
   {% if user.is_authenticated and user.rol == "gerente" %}
     <a href="{% url 'usuarios:inicio_gerencia' %}" class="boton-icono" aria-label="Volver al panel de gerencia">
@@ -33,6 +40,7 @@
        class="cabecera-contacto__logo logo-nocturno" width="100" height="44">
   <button type="button" class="boton-letra" data-agrandar-letra aria-pressed="false" aria-label="Agrandar letra">Aa+</button>
 </header>
+{% endif %}
 {% endblock %}
 
 {% block contenido %}
