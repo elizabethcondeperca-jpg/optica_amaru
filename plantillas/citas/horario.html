@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block titulo %}Horario de citas · Óptica Amaru{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# HORARIO DE CITAS (HU07) · views_citas.horario_citas · solo la gerente   #}
+{# PENDIENTE (frontend · Elizabeth): diseñar la pantalla y su enlace en el #}
+{# menú de gerencia (url 'pedidos:horario_citas').                         #}
+{#                                                                         #}
+{# Recibe:                                                                 #}
+{#   panel: "gerencia" (para _cabecera_panel.html).                        #}
+{#   dias: los días hábiles que se pueden agendar (desde mañana, 30 días): #}
+{#     [{valor: "2026-11-25", texto: "miércoles 25 de noviembre",          #}
+{#       activo: False si el día completo está desactivado,                #}
+{#       citas: cuántas citas agendadas tiene el día,                      #}
+{#       horas: [{hora: "10:30", activa: True/False, citas: 0 o 1}]}]      #}
+{#   Una hora con activo=False en su día tampoco se ofrece, aunque         #}
+{#   activa=True (el día manda).                                           #}
+{#                                                                         #}
+{# Desactivar o activar (POST, con csrf_token):                            #}
+{#   accion = desactivar | activar                                         #}
+{#   dia    = valor del día ("2026-11-25")                                 #}
+{#   hora   = "10:30" para una hora; vacío o sin enviar = el día completo  #}
+{#   motivo = opcional al desactivar (ej. "Capacitación"), máx. 100        #}
+{# Vuelve a esta misma página con un mensaje (messages): éxito o error.    #}
+{# No deja desactivar un día u hora con citas agendadas (citas > 0): hay   #}
+{# que cancelarlas antes desde la agenda (estado = cancelada).             #}
+{# ======================================================================= #}
+{% endblock %}

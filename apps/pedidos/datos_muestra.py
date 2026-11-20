@@ -2,7 +2,7 @@
 
     python manage.py reiniciar_datos_temporales
 
-Deja pedidos, lotes, una garantía y una cita de las cuentas de prueba
+Deja pedidos, lotes, una garantía y una cita (crear_cita_de_muestra) de las cuentas de prueba
 (33.333.333-3, 44.444.444-4, 55.555.555-5, 77.777.777-7 y la invitada
 18.765.432-7), en todos los estados y repartidos en varios meses.
 
@@ -259,22 +259,27 @@ def datos_de_muestra():
         ],
     }
 
-    # Cita para mañana: sale el recordatorio en Notificaciones
-    cita = {
-        "numero": "C-0001", "dia": _dia(-1).isoformat(), "hora": "10:00",
-        "cliente": {campo: particular[campo] for campo in ("nombre", "rut", "correo", "telefono")},
-        "para": particular["nombre"], "motivo": "Examen visual (receta nueva)", "estado": "agendada",
-        "creada": _corta(1, "12:00"),
-    }
-
     return {
         # Del más nuevo al más antiguo, como los guarda temporal.agregar_pedido
         "pedidos": [p13, p12, p11, p10, p9, p8, p7, p6, p5, p4, p3, p2, p1],
         "recetas": {},                    # las recetas ya están en la base de datos (receta_id)
         "lotes": [lote3, lote2, lote1],
         "garantias": [garantia],
-        "citas": [cita],
     }
+
+
+def crear_cita_de_muestra():
+    """Cita para mañana de 33.333.333-3 (sale el recordatorio en Notificaciones).
+    Está en la base de datos (modelo Cita): se crea solo si existe la cuenta."""
+    from django.contrib.auth import get_user_model
+
+    from apps.recetas.models import Cita
+
+    particular = get_user_model().objects.filter(username="33.333.333-3").first()
+    if particular:
+        particular.citas.all().delete()
+        Cita.objects.create(titular=particular, para=particular.get_full_name(), para_rut=particular.username,
+                            dia=_dia(-1), hora="10:00")
 
 
 def _pedido_grupal(numero, dias, encargado):

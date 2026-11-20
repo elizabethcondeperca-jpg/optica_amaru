@@ -16,7 +16,7 @@ TEMPORAL (frontend): lee temporal.py.
 PENDIENTE (backend · Guido): modelo Notificacion (leída o no) por usuario.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.shortcuts import render
 from django.urls import reverse
@@ -24,7 +24,6 @@ from django.utils import timezone
 
 from . import temporal
 from .views import solo_clientes
-from .views_citas import citas, con_textos as cita_con_textos
 from .views_garantia import con_textos as garantia_con_textos, garantias
 
 # Avisos de cada cambio que hace la óptica en un pedido
@@ -79,12 +78,10 @@ def actividad_de(usuario, datos):
             quien = "Retiraste" if retiro["quien"] == "titular" else f"Retiró {retiro['nombre']}"
             items.append({"tipo": "retiro", "fecha": retiro["fecha"], "titulo": f"{quien} el pedido {pedido['numero']}",
                           "detalle": f"Conformidad con {retiro['metodo']}", "estado": "", "url": url})
-    for cita in citas(datos):
-        if cita["cliente"]["rut"] == rut:
-            cita_con_textos(cita)
-            items.append({"tipo": "cita", "fecha": date.fromisoformat(cita["dia"]).strftime("%d/%m/%Y"), "titulo": f"Cita {cita['dia_texto']} · {cita['hora']}",
-                          "detalle": f"{cita['motivo']} · para {cita['para']}", "estado": cita["estado_texto"],
-                          "url": reverse("pedidos:mis_citas")})
+    for cita in usuario.citas.all():
+        items.append({"tipo": "cita", "fecha": f"{cita.dia:%d/%m/%Y}", "titulo": f"Cita {cita.dia_texto} · {cita.hora:%H:%M}",
+                      "detalle": f"{cita.motivo} · para {cita.para}", "estado": cita.estado_texto,
+                      "url": reverse("pedidos:mis_citas")})
     for garantia in garantias(datos):
         if garantia["cliente"]["rut"] == rut:
             garantia_con_textos(garantia)
@@ -134,12 +131,9 @@ def avisos_de(usuario, datos):
                                "url": reverse("pedidos:mis_garantias"), "tipo": "garantia"})
     # Recordatorio de las citas de hoy y mañana
     hoy = timezone.localdate()
-    for cita in citas(datos):
-        if cita["cliente"]["rut"] == rut and cita["estado"] == "agendada":
-            faltan = (date.fromisoformat(cita["dia"]) - hoy).days
-            if faltan in (0, 1):
-                avisos.append({"texto": f"Recuerda tu cita {'hoy' if faltan == 0 else 'mañana'} a las {cita['hora']}",
-                               "fecha": hoy.strftime("%d/%m/%Y"), "url": reverse("pedidos:mis_citas"), "tipo": "cita"})
+    for cita in usuario.citas.filter(estado="agendada", dia__in=[hoy, hoy + timedelta(days=1)]):
+        avisos.append({"texto": f"Recuerda tu cita {'hoy' if cita.dia == hoy else 'mañana'} a las {cita.hora:%H:%M}",
+                       "fecha": hoy.strftime("%d/%m/%Y"), "url": reverse("pedidos:mis_citas"), "tipo": "cita"})
     for aviso in avisos:
         aviso["momento"] = cuando(aviso["fecha"])
     avisos.sort(key=lambda aviso: aviso["momento"], reverse=True)

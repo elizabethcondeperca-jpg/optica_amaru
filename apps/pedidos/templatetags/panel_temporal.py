@@ -84,17 +84,12 @@ def notificaciones_nuevas(context):
 def citas_de_hoy():
     """Citas agendadas para hoy (contador de la agenda del personal, HU07)."""
     from django.utils import timezone
-    hoy = timezone.localdate().isoformat()
-    return sum(1 for c in temporal.leer().get("citas", []) if c["dia"] == hoy and c["estado"] == "agendada")
+    from apps.recetas.models import Cita
+    return Cita.objects.filter(dia=timezone.localdate(), estado="agendada").count()
 
 
 @register.simple_tag
 def proxima_cita(usuario):
-    """La próxima cita agendada del cliente, con su día en texto (tarjeta "Agendar hora" del Inicio)."""
+    """La próxima cita agendada del cliente (tarjeta "Agendar hora" del Inicio)."""
     from django.utils import timezone
-    from apps.pedidos.views_citas import con_textos
-    hoy = timezone.localdate().isoformat()
-    mias = sorted((c for c in temporal.leer().get("citas", [])
-                   if c["cliente"]["rut"] == usuario.username and c["estado"] == "agendada" and c["dia"] >= hoy),
-                  key=lambda c: (c["dia"], c["hora"]))
-    return con_textos(mias[0]) if mias else None
+    return usuario.citas.filter(estado="agendada", dia__gte=timezone.localdate()).first()

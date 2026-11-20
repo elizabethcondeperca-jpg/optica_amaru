@@ -4,19 +4,20 @@ Cuando el cliente no tiene una receta vigente, agenda su examen visual en
 la óptica (para él o para una de sus cargas).
 
 Del cliente:
-    citas/              sus citas (próximas y pasadas) y cancelar
-    citas/nueva/        elegir el día, la hora y para quién
+    citas/                  sus citas (próximas y pasadas) y cancelar
+    citas/nueva/            elegir el día, la hora y para quién
 Del personal:
-    personal/citas/     la agenda de los próximos días: marcar "Atendida" o
-                        "No asistió"
+    personal/citas/         la agenda de los próximos días: marcar "Atendida",
+                            "No asistió" o "Cancelada"
+De la gerente:
+    personal/citas/horario/ desactivar y volver a activar días u horas
 
 Horario: de lunes a viernes, de 10:00 a 18:30, cada 30 minutos, con una
-cita por hora. Se puede agendar desde mañana y hasta 30 días después.
+cita por hora. Se puede agendar desde mañana y hasta 30 días después, menos
+los días y horas que desactivó la gerente (HoraBloqueada).
 Al agendar le llega un correo con el día y la hora.
 
-TEMPORAL (frontend): las citas se guardan en temporal.py (datos["citas"]).
-PENDIENTE (backend · Guido): modelo Cita y el horario de atención que
-define la gerente.
+Modelos: Cita y HoraBloqueada (apps/recetas/models.py).
 """
 
 from datetime import date, datetime, time, timedelta
@@ -28,17 +29,14 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from apps.recetas.forms import BeneficiarioForm
+from apps.recetas.models import MESES, Cita, HoraBloqueada, texto_dia
+from apps.usuarios.decoradores import solo_gerente
 from apps.usuarios.validadores import normalizar_rut
 
 from . import correos, opciones, temporal
 from .views import solo_clientes
 from .views_personal import panel_de, solo_personal
 
-DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
-         "septiembre", "octubre", "noviembre", "diciembre"]
-
-ESTADOS_CITA = {"agendada": "Agendada", "atendida": "Atendida", "no_asistio": "No asistió", "cancelada": "Cancelada"}
 DIAS_ADELANTE = 30
 
 
@@ -48,40 +46,40 @@ def horas_del_dia():
     return [(inicio + timedelta(minutes=30 * i)).strftime("%H:%M") for i in range(18)]
 
 
-def texto_dia(dia):
-    """Ej.: "jueves 19 de noviembre"."""
-    return f"{DIAS[dia.weekday()]} {dia.day} de {MESES[dia.month - 1]}"
+def hhmm(hora):
+    """La hora como texto ("10:30"), o None si no hay (día completo)."""
+    return hora.strftime("%H:%M") if hora else None
 
 
-def citas(datos):
-    return datos.setdefault("citas", [])
-
-
-def con_textos(cita):
-    dia = date.fromisoformat(cita["dia"])
-    cita["dia_texto"] = texto_dia(dia)
-    cita["estado_texto"] = ESTADOS_CITA[cita["estado"]]
-    cita["proxima"] = cita["estado"] == "agendada" and dia >= timezone.localdate()
-    return cita
-
-
-def ocupadas(datos):
-    """Las horas ya tomadas: {(dia, hora)}."""
-    return {(c["dia"], c["hora"]) for c in citas(datos) if c["estado"] == "agendada"}
-
-
-def dias_disponibles(datos):
-    """Los días hábiles desde mañana, con sus horas libres."""
-    tomadas = ocupadas(datos)
+def dias_habiles():
+    """De lunes a viernes, desde mañana hasta DIAS_ADELANTE días después."""
     hoy = timezone.localdate()
+    dias = (hoy + timedelta(days=n) for n in range(1, DIAS_ADELANTE + 1))
+    return [dia for dia in dias if dia.weekday() < 5]
+
+
+def ocupadas():
+    """Las horas ya tomadas desde mañana: {(dia, "HH:MM")}."""
+    agendadas = Cita.objects.filter(estado="agendada", dia__gt=timezone.localdate())
+    return {(dia, hhmm(hora)) for dia, hora in agendadas.values_list("dia", "hora")}
+
+
+def bloqueadas():
+    """Lo que desactivó la gerente: {(dia, "HH:MM")} o (dia, None) si es el día completo."""
+    bloqueos = HoraBloqueada.objects.filter(dia__gt=timezone.localdate())
+    return {(dia, hhmm(hora)) for dia, hora in bloqueos.values_list("dia", "hora")}
+
+
+def dias_disponibles():
+    """Los días hábiles desde mañana, con sus horas libres y activas."""
+    tomadas = ocupadas() | bloqueadas()
     dias = []
-    for n in range(1, DIAS_ADELANTE + 1):
-        dia = hoy + timedelta(days=n)
-        if dia.weekday() >= 5:
+    for dia in dias_habiles():
+        if (dia, None) in tomadas:
             continue
-        libres = [h for h in horas_del_dia() if (dia.isoformat(), h) not in tomadas]
+        libres = [h for h in horas_del_dia() if (dia, h) not in tomadas]
         if libres:
-            dias.append({"valor": dia.isoformat(), "texto": texto_dia(dia), "corto": f"{DIAS[dia.weekday()][:3]} {dia.day}",
+            dias.append({"valor": dia.isoformat(), "texto": texto_dia(dia), "corto": f"{texto_dia(dia)[:3]} {dia.day}",
                          "horas": libres})
     return dias
 
@@ -122,11 +120,6 @@ def calendario(dias):
     return meses
 
 
-def siguiente_numero(datos):
-    numeros = [int(c["numero"].split("-")[1]) for c in citas(datos)]
-    return f"C-{max(numeros, default=0) + 1:04d}"
-
-
 class TrabajadorForm(forms.Form):
     """
     Empresa sin convenio: el trabajador para quien el encargado agenda la
@@ -150,34 +143,38 @@ def trabajadores_de(usuario):
     return sorted(vistos.values(), key=lambda t: t["nombre"])
 
 
+def buscar_cita(citas, numero):
+    """La cita por su número ("C-0007") dentro de citas (un QuerySet), o None."""
+    try:
+        return citas.filter(pk=int(str(numero).removeprefix("C-"))).first()
+    except ValueError:
+        return None
+
+
 # =============================================================================
 # CLIENTE
 # =============================================================================
 @solo_clientes
 def mis_citas(request):
-    datos = temporal.leer()
-    mias = [con_textos(c) for c in citas(datos) if c["cliente"]["rut"] == request.user.username]
-    mias.sort(key=lambda c: (c["dia"], c["hora"]), reverse=True)
-
     # Cancelar una cita próxima (POST)
     if request.method == "POST":
-        cita = next((c for c in mias if c["numero"] == request.POST.get("cita") and c["proxima"]), None)
-        if cita:
-            cita["estado"] = "cancelada"
-            temporal.guardar(datos)
-            messages.success(request, f"Cancelaste tu cita del {cita['dia_texto']} a las {cita['hora']}.")
+        cita = buscar_cita(request.user.citas.all(), request.POST.get("cita"))
+        if cita and cita.proxima:
+            cita.estado = "cancelada"
+            cita.save(update_fields=["estado"])
+            messages.success(request, f"Cancelaste tu cita del {cita.dia_texto} a las {cita.hora:%H:%M}.")
         return redirect("pedidos:mis_citas")
 
+    mias = list(request.user.citas.all())          # de la más antigua a la más nueva
     return render(request, "citas/mis_citas.html", {
-        "proximas": [c for c in reversed(mias) if c["proxima"]],      # la más cercana primero
-        "pasadas": [c for c in mias if not c["proxima"]],
+        "proximas": [c for c in mias if c.proxima],                    # la más cercana primero
+        "pasadas": [c for c in reversed(mias) if not c.proxima],
     })
 
 
 @solo_clientes
 def nueva_cita(request):
-    datos = temporal.leer()
-    dias = dias_disponibles(datos)
+    dias = dias_disponibles()
     # Empresa sin convenio: agenda para sus trabajadores, no para cargas familiares
     es_empresa = request.user.tipo_cliente == "empresa"
     cargas = [] if es_empresa else list(request.user.beneficiarios.all())
@@ -193,6 +190,7 @@ def nueva_cita(request):
         carga = next((c for c in cargas if str(c.pk) == para), None)
         trabajador = next((x for x in trabajadores if f"trabajador:{x['rut']}" == para), None)
 
+        # Solo días y horas libres y activas (dias_disponibles ya quita las desactivadas)
         if elegido is None:
             errores.append("Elige un día.")
         elif hora not in elegido["horas"]:
@@ -208,8 +206,7 @@ def nueva_cita(request):
 
         if not errores:
             # Para quién es: el mismo cliente, una carga o un trabajador de la empresa
-            nombre = temporal.nombre_de(request.user)
-            para_nombre, para_rut = nombre, request.user.username
+            para_nombre, para_rut = temporal.nombre_de(request.user), request.user.username
             if para == "otra" and es_empresa:
                 para_nombre, para_rut = formulario.cleaned_data["nombre_beneficiario"], formulario.cleaned_data["rut_beneficiario"]
             elif para == "otra":
@@ -219,24 +216,13 @@ def nueva_cita(request):
                 para_nombre, para_rut = carga.nombre, carga.rut
             elif trabajador:
                 para_nombre, para_rut = trabajador["nombre"], trabajador["rut"]
-            cita = {
-                "numero": siguiente_numero(datos),
-                "dia": dia,
-                "hora": hora,
-                "cliente": {"nombre": nombre, "rut": request.user.username, "correo": request.user.email,
-                            "telefono": request.user.telefono},
-                "para": para_nombre,
-                "para_rut": para_rut,
-                "motivo": "Examen visual (receta nueva)",
-                "estado": "agendada",
-                "creada": temporal.ahora(),
-            }
-            citas(datos).append(cita)
-            temporal.guardar(datos)
-            con_textos(cita)
+            # ponytail: si dos clientes envían la misma hora en el mismo instante, ambos pasan la
+            # revisión de arriba; si llega a pasar, bloquear la fila con select_for_update.
+            cita = Cita.objects.create(titular=request.user, beneficiario=carga, para=para_nombre, para_rut=para_rut,
+                                       dia=date.fromisoformat(dia), hora=time.fromisoformat(hora))
             if request.user.email:
                 correos.enviar("Tu cita en Óptica Amaru", "correos/cita.txt", {"cita": cita}, request.user.email)
-            messages.success(request, f"Listo, te esperamos el {cita['dia_texto']} a las {hora}.")
+            messages.success(request, f"Listo, te esperamos el {cita.dia_texto} a las {hora}.")
             return redirect("pedidos:mis_citas")
 
     return render(request, "citas/nueva.html", {
@@ -257,27 +243,70 @@ def nueva_cita(request):
 # =============================================================================
 @solo_personal
 def agenda(request):
-    datos = temporal.leer()
     if request.method == "POST":
-        cita = next((c for c in citas(datos) if c["numero"] == request.POST.get("cita")), None)
+        cita = buscar_cita(Cita.objects.all(), request.POST.get("cita"))
         estado = request.POST.get("estado")
         if cita is None:
             raise Http404("No encontramos esa cita.")
-        if cita["estado"] == "agendada" and estado in ("atendida", "no_asistio"):
-            cita["estado"] = estado
-            cita["registrada_por"] = temporal.nombre_de(request.user)
-            temporal.guardar(datos)
-            messages.success(request, f"Cita {cita['numero']}: {ESTADOS_CITA[estado].lower()}.")
+        # "cancelada": para liberar un día u hora que la gerente quiere desactivar
+        if cita.estado == "agendada" and estado in ("atendida", "no_asistio", "cancelada"):
+            cita.estado = estado
+            cita.registrada_por = request.user
+            cita.save(update_fields=["estado", "registrada_por"])
+            messages.success(request, f"Cita {cita.numero}: {cita.estado_texto.lower()}.")
         return redirect("pedidos:agenda")
 
-    hoy = timezone.localdate().isoformat()
-    proximas = sorted((con_textos(c) for c in citas(datos) if c["dia"] >= hoy and c["estado"] == "agendada"),
-                      key=lambda c: (c["dia"], c["hora"]))
+    hoy = timezone.localdate()
+    proximas = Cita.objects.filter(dia__gte=hoy, estado="agendada").select_related("titular")
     # Agrupadas por día
     por_dia = []
     for cita in proximas:
-        if not por_dia or por_dia[-1]["dia"] != cita["dia"]:
-            por_dia.append({"dia": cita["dia"], "texto": cita["dia_texto"], "hoy": cita["dia"] == hoy, "citas": []})
+        if not por_dia or por_dia[-1]["dia"] != cita.dia:
+            por_dia.append({"dia": cita.dia, "texto": cita.dia_texto, "hoy": cita.dia == hoy, "citas": []})
         por_dia[-1]["citas"].append(cita)
 
     return render(request, "citas/agenda.html", {"por_dia": por_dia, "panel": panel_de(request.user)})
+
+
+# =============================================================================
+# GERENCIA: desactivar y activar días u horas
+# =============================================================================
+@solo_gerente
+def horario_citas(request):
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        dia = next((d for d in dias_habiles() if d.isoformat() == request.POST.get("dia")), None)
+        texto_hora = request.POST.get("hora", "")
+        hora = time.fromisoformat(texto_hora) if texto_hora in horas_del_dia() else None
+        que = f"las {texto_hora}" if hora else "el día"
+
+        if dia is None or (texto_hora and hora is None) or accion not in ("desactivar", "activar"):
+            messages.error(request, "Elige un día y una hora del horario de citas.")
+        elif accion == "activar":
+            HoraBloqueada.objects.filter(dia=dia, hora=hora).delete()
+            messages.success(request, f"Activaste {que} del {texto_dia(dia)}.")
+        else:
+            agendadas = Cita.objects.filter(dia=dia, estado="agendada")
+            if hora:
+                agendadas = agendadas.filter(hora=hora)
+            cuantas = agendadas.count()
+            if cuantas:
+                messages.error(request, f"No se puede desactivar {que} del {texto_dia(dia)}: tiene {cuantas} "
+                                        "cita(s) agendada(s). Cancélalas primero desde la agenda.")
+            else:
+                HoraBloqueada.objects.get_or_create(dia=dia, hora=hora, defaults={
+                    "motivo": request.POST.get("motivo", "").strip()[:100], "creada_por": request.user})
+                messages.success(request, f"Desactivaste {que} del {texto_dia(dia)}.")
+        return redirect("pedidos:horario_citas")
+
+    citas_por_hora = {}
+    for dia, hora in Cita.objects.filter(estado="agendada", dia__gt=timezone.localdate()).values_list("dia", "hora"):
+        citas_por_hora[(dia, hhmm(hora))] = citas_por_hora.get((dia, hhmm(hora)), 0) + 1
+    apagadas = bloqueadas()
+    dias = []
+    for dia in dias_habiles():
+        horas = [{"hora": h, "activa": (dia, h) not in apagadas, "citas": citas_por_hora.get((dia, h), 0)}
+                 for h in horas_del_dia()]
+        dias.append({"valor": dia.isoformat(), "texto": texto_dia(dia), "activo": (dia, None) not in apagadas,
+                     "citas": sum(h["citas"] for h in horas), "horas": horas})
+    return render(request, "citas/horario.html", {"dias": dias, "panel": panel_de(request.user)})

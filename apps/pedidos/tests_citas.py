@@ -11,6 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import temporal
+from apps.recetas.models import Cita, HoraBloqueada
+
 from .views_citas import dias_disponibles
 
 
@@ -32,7 +34,7 @@ class ClienteBase(TestCase):
         self.client.force_login(self.cliente)
 
     def agendar(self, **cambios):
-        dia = dias_disponibles(temporal.leer())[0]
+        dia = dias_disponibles()[0]
         datos = {"para": "titular", "dia": dia["valor"], "hora": dia["horas"][0], **cambios}
         return self.client.post(reverse("pedidos:nueva_cita"), datos), dia
 
@@ -42,14 +44,14 @@ class CitasPruebas(ClienteBase):
     def test_agendar_y_recibir_correo(self):
         respuesta, dia = self.agendar()
         self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
-        cita = temporal.leer()["citas"][0]
-        self.assertEqual((cita["dia"], cita["estado"]), (dia["valor"], "agendada"))
+        cita = Cita.objects.get()
+        self.assertEqual((cita.dia.isoformat(), cita.estado), (dia["valor"], "agendada"))
         self.assertEqual(mail.outbox[-1].to, ["ana@correo.cl"])
         self.assertContains(self.client.get(reverse("pedidos:mis_citas")), dia["horas"][0])
 
     def test_hora_tomada_ya_no_aparece(self):
         _, dia = self.agendar()
-        libres = next(d for d in dias_disponibles(temporal.leer()) if d["valor"] == dia["valor"])["horas"]
+        libres = next(d for d in dias_disponibles() if d["valor"] == dia["valor"])["horas"]
         self.assertNotIn(dia["horas"][0], libres)
         respuesta, _ = self.agendar(dia=dia["valor"], hora=dia["horas"][0])
         self.assertContains(respuesta, "ya no está disponible")
@@ -58,12 +60,12 @@ class CitasPruebas(ClienteBase):
         # Con datos incompletos no se agenda y se vuelve a mostrar el formulario
         respuesta, _ = self.agendar(para="otra", nombre_beneficiario="", rut_beneficiario="", parentesco="")
         self.assertContains(respuesta, "Revisa los datos de la otra persona")
-        self.assertEqual(temporal.leer().get("citas", []), [])
+        self.assertFalse(Cita.objects.exists())
         # Con sus datos: se agenda para ella y queda como carga del cliente
         respuesta, _ = self.agendar(para="otra", nombre_beneficiario="Luis Soto Díaz",
                                     rut_beneficiario="15.234.678-6", parentesco="padre")
         self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
-        self.assertEqual(temporal.leer()["citas"][0]["para"], "Luis Soto Díaz")
+        self.assertEqual(Cita.objects.get().para, "Luis Soto Díaz")
         self.assertTrue(self.cliente.beneficiarios.filter(rut="15.234.678-6").exists())
 
     def test_empresa_agenda_para_un_trabajador(self):
@@ -75,28 +77,91 @@ class CitasPruebas(ClienteBase):
         self.assertNotContains(respuesta, "Parentesco")
         respuesta, _ = self.agendar(para="otra", nombre_beneficiario="Pedro Mamani", rut_beneficiario="15.234.678-6")
         self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
-        cita = temporal.leer()["citas"][0]
-        self.assertEqual((cita["para"], cita["para_rut"]), ("Pedro Mamani", "15.234.678-6"))
+        cita = Cita.objects.get()
+        self.assertEqual((cita.para, cita.para_rut), ("Pedro Mamani", "15.234.678-6"))
         self.assertFalse(self.cliente.beneficiarios.exists())
 
     def test_sin_fines_de_semana(self):
         from datetime import date
-        self.assertTrue(all(date.fromisoformat(d["valor"]).weekday() < 5 for d in dias_disponibles(temporal.leer())))
+        self.assertTrue(all(date.fromisoformat(d["valor"]).weekday() < 5 for d in dias_disponibles()))
 
     def test_cancelar(self):
         self.agendar()
-        numero = temporal.leer()["citas"][0]["numero"]
+        numero = Cita.objects.get().numero
         self.client.post(reverse("pedidos:mis_citas"), {"cita": numero})
-        self.assertEqual(temporal.leer()["citas"][0]["estado"], "cancelada")
+        self.assertEqual(Cita.objects.get().estado, "cancelada")
 
     def test_el_personal_marca_atendida(self):
         self.agendar()
-        numero = temporal.leer()["citas"][0]["numero"]
+        numero = Cita.objects.get().numero
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")
         self.client.force_login(trabajador)
         self.assertContains(self.client.get(reverse("pedidos:agenda")), "Ana Soto")
         self.client.post(reverse("pedidos:agenda"), {"cita": numero, "estado": "atendida"})
-        self.assertEqual(temporal.leer()["citas"][0]["estado"], "atendida")
+        cita = Cita.objects.get()
+        self.assertEqual((cita.estado, cita.registrada_por), ("atendida", trabajador))
+
+
+class HorarioDeCitasPruebas(ClienteBase):
+    """La gerente desactiva y vuelve a activar días u horas (HU07)."""
+
+    def setUp(self):
+        super().setUp()
+        self.gerente = get_user_model().objects.create_user(username="11.111.111-1", password="x", rol="gerente", email="g@o.cl")
+        self.dia = dias_disponibles()[0]
+
+    def horario(self, accion, hora=""):
+        self.client.force_login(self.gerente)
+        respuesta = self.client.post(reverse("pedidos:horario_citas"), {"accion": accion, "dia": self.dia["valor"], "hora": hora})
+        self.client.force_login(self.cliente)
+        return respuesta
+
+    def libres(self):
+        return next((d["horas"] for d in dias_disponibles() if d["valor"] == self.dia["valor"]), [])
+
+    def test_dia_desactivado_no_se_ofrece_y_vuelve_al_activarlo(self):
+        self.horario("desactivar")
+        self.assertEqual(self.libres(), [])
+        respuesta, _ = self.agendar(dia=self.dia["valor"], hora="10:00")
+        self.assertContains(respuesta, "Elige un día")
+        self.horario("activar")
+        self.assertEqual(self.libres(), self.dia["horas"])
+
+    def test_hora_desactivada_no_se_puede_agendar(self):
+        self.horario("desactivar", "10:00")
+        self.assertNotIn("10:00", self.libres())
+        respuesta, _ = self.agendar(dia=self.dia["valor"], hora="10:00")         # enviada a mano
+        self.assertContains(respuesta, "ya no está disponible")
+        self.assertFalse(Cita.objects.exists())
+        self.horario("activar", "10:00")
+        self.assertIn("10:00", self.libres())
+
+    def test_no_desactiva_con_citas_agendadas(self):
+        self.agendar(dia=self.dia["valor"], hora="10:00")
+        for hora in ("10:00", ""):                  # esa hora y el día completo
+            self.horario("desactivar", hora)
+            self.assertFalse(HoraBloqueada.objects.exists())
+        self.client.force_login(self.gerente)
+        aviso = self.client.post(reverse("pedidos:horario_citas"), {"accion": "desactivar", "dia": self.dia["valor"]}, follow=True)
+        self.assertContains(aviso, "tiene 1 cita(s) agendada(s)")
+        # Cancelada desde la agenda, ya se puede
+        Cita.objects.update(estado="cancelada")
+        self.horario("desactivar")
+        self.assertTrue(HoraBloqueada.objects.filter(hora=None).exists())
+
+    def test_la_pantalla_muestra_lo_desactivado(self):
+        self.horario("desactivar", "10:30")
+        self.client.force_login(self.gerente)
+        dia = self.client.get(reverse("pedidos:horario_citas")).context["dias"][0]
+        self.assertTrue(dia["activo"])
+        self.assertEqual([h["hora"] for h in dia["horas"] if not h["activa"]], ["10:30"])
+
+    def test_solo_la_gerente(self):
+        trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")
+        self.client.force_login(trabajador)
+        self.client.post(reverse("pedidos:horario_citas"), {"accion": "desactivar", "dia": self.dia["valor"]})
+        self.assertFalse(HoraBloqueada.objects.exists())
+        self.assertEqual(self.client.get(reverse("pedidos:horario_citas")).status_code, 302)   # al login del personal
 
 
 class HistorialYAvisosPruebas(ClienteBase):
