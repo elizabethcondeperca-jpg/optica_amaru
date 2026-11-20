@@ -1,12 +1,25 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block titulo %}Horario de citas · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/citas.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-panel{% endblock %}
+
+{% block encabezado %}
+  {% include "parciales/_cabecera_panel.html" with panel=panel activa="horario" %}
+{% endblock %}
 
 {% block contenido %}
 {# ======================================================================= #}
 {# HORARIO DE CITAS (HU07) · views_citas.horario_citas · solo la gerente   #}
-{# PENDIENTE (frontend · Elizabeth): diseñar la pantalla y su enlace en el #}
-{# menú de gerencia (url 'pedidos:horario_citas').                         #}
+{# PENDIENTE (frontend · Elizabeth): versión mínima que funciona; falta  #}
+{# el diseño. El enlace ya está en el menú de gerencia.                    #}
 {#                                                                         #}
 {# Recibe:                                                                 #}
 {#   panel: "gerencia" (para _cabecera_panel.html).                        #}
@@ -27,4 +40,46 @@
 {# No deja desactivar un día u hora con citas agendadas (citas > 0): hay   #}
 {# que cancelarlas antes desde la agenda (estado = cancelada).             #}
 {# ======================================================================= #}
+<section class="admin" aria-labelledby="titulo-horario">
+  <div class="admin__cabecera">
+    <a href="{% url 'usuarios:inicio_gerencia' %}" class="admin__volver">{% include "iconos/flecha_izquierda.svg" %} Panel</a>
+    <h1 id="titulo-horario" class="admin__titulo">Horario de citas</h1>
+    <p class="admin__intro">Desactiva un día completo o una hora en que la óptica no atenderá citas. Lunes a viernes, de 10:00 a 18:30.</p>
+  </div>
+
+  <ul class="lista-admin">
+    {% for dia in dias %}
+      <li class="fila-admin">
+        <div class="fila-admin__datos">
+          <p class="fila-admin__nombre">{{ dia.texto|capfirst }}{% if not dia.activo %} · <strong>desactivado</strong>{% endif %}</p>
+          <p class="fila-admin__detalle">
+            {{ dia.citas }} cita(s) agendada(s)
+            {% for h in dia.horas %}{% if not h.activa %} · {{ h.hora }} desactivada{% endif %}{% endfor %}
+          </p>
+        </div>
+        <form method="post" class="fila-admin__acciones">
+          {% csrf_token %}
+          <input type="hidden" name="dia" value="{{ dia.valor }}">
+          <select name="hora" class="formulario__control" aria-label="Hora del {{ dia.texto }}">
+            <option value="">Día completo</option>
+            {% for h in dia.horas %}
+              <option value="{{ h.hora }}">{{ h.hora }}{% if not h.activa %} (desactivada){% elif h.citas %} (con cita){% endif %}</option>
+            {% endfor %}
+          </select>
+          <input type="text" name="motivo" maxlength="100" placeholder="Motivo (opcional)" class="formulario__control" aria-label="Motivo">
+          <button type="submit" name="accion" value="desactivar" class="boton-pequeno boton-pequeno--peligro">Desactivar</button>
+          <button type="submit" name="accion" value="activar" class="boton-pequeno boton-pequeno--exito">Activar</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <p><a href="{% url 'pedidos:operativos_citas' %}">Operativos en terreno</a> · <a href="{% url 'pedidos:agenda' %}">Agenda de citas</a></p>
+</section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
 {% endblock %}

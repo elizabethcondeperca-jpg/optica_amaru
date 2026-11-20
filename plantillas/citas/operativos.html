@@ -12,14 +12,14 @@
 {% block clase_cuerpo %}pagina-panel{% endblock %}
 
 {% block encabezado %}
-  {% include "parciales/_cabecera_panel.html" with panel=panel activa="citas" %}
+  {% include "parciales/_cabecera_panel.html" with panel=panel activa="operativos" %}
 {% endblock %}
 
 {% block contenido %}
 {# ======================================================================= #}
 {# OPERATIVOS EN TERRENO (HU07) · views_citas.operativos_citas · gerente   #}
 {# PENDIENTE (frontend · Elizabeth): versión mínima que funciona; falta el #}
-{# diseño y su enlace en el menú de gerencia (url 'pedidos:operativos_citas'). #}
+{# diseño. El enlace ya está en el menú de gerencia.                    #}
 {#                                                                         #}
 {# Recibe:                                                                 #}
 {#   panel: "gerencia".                                                    #}

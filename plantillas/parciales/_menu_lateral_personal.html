@@ -66,6 +66,18 @@
           </a>
         </li>
         <li>
+          <a href="{% url 'pedidos:horario_citas' %}" class="menu-lateral__enlace"
+             {% if activa == "horario" %}aria-current="page"{% endif %}>             {# HU07 #}
+            {% include "iconos/reloj.svg" %} Horario de citas
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'pedidos:operativos_citas' %}" class="menu-lateral__enlace"
+             {% if activa == "operativos" %}aria-current="page"{% endif %}>          {# HU07 #}
+            {% include "iconos/calendario.svg" %} Operativos en terreno
+          </a>
+        </li>
+        <li>
           <a href="{% url 'pedidos:historial' %}" class="menu-lateral__enlace"
              {% if activa == "historial" %}aria-current="page"{% endif %}>           {# HU29 #}
             {% include "iconos/reloj.svg" %} Historial e informe
