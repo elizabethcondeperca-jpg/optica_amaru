@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -226,3 +227,137 @@ class Receta(models.Model):
     def __str__(self):
         persona = self.beneficiario.nombre if self.beneficiario else self.duenio().get_full_name()
         return f"Receta de {persona} (emitida {self.fecha_emision:%d/%m/%Y})"
+
+
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def texto_dia(dia):
+    """Ej.: "jueves 19 de noviembre"."""
+    return f"{DIAS[dia.weekday()]} {dia.day} de {MESES[dia.month - 1]}"
+
+
+class Cita(models.Model):
+    """Examen visual en la óptica para quien no tiene receta vigente (HU07, RF07).
+
+    Una cita "agendada" por día y hora: se revisa al agendar (views_citas),
+    porque MariaDB no permite un índice único solo para las agendadas.
+    """
+
+    ESTADOS = [
+        ("agendada", "Agendada"),
+        ("atendida", "Atendida"),
+        ("no_asistio", "No asistió"),
+        ("cancelada", "Cancelada"),
+    ]
+
+    titular = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="citas")
+    # Para quién es: el titular, una de sus cargas o un trabajador de su empresa (solo nombre y RUT)
+    beneficiario = models.ForeignKey(Beneficiario, on_delete=models.SET_NULL, null=True, blank=True, related_name="citas")
+    para = models.CharField("para", max_length=150)
+    para_rut = models.CharField("RUT de quien se atiende", max_length=12)
+    # Vacío = en la óptica; si no, en el operativo en terreno de su convenio
+    operativo = models.ForeignKey("Operativo", on_delete=models.CASCADE, null=True, blank=True, related_name="citas")
+    dia = models.DateField("día")
+    hora = models.TimeField()
+    motivo = models.CharField(max_length=100, default="Examen visual (receta nueva)")
+    estado = models.CharField(max_length=10, choices=ESTADOS, default="agendada")
+    creada = models.DateTimeField(auto_now_add=True)
+    # Quién del personal la marcó atendida, no asistió o cancelada
+    registrada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name="citas_registradas")
+
+    class Meta:
+        ordering = ["dia", "hora"]
+
+    # Mismos nombres que usaban las citas TEMPORALES en las plantillas
+    @property
+    def numero(self):
+        return f"C-{self.pk:04d}"
+
+    @property
+    def dia_texto(self):
+        return texto_dia(self.dia)
+
+    @property
+    def estado_texto(self):
+        return self.get_estado_display()
+
+    @property
+    def proxima(self):
+        return self.estado == "agendada" and self.dia >= timezone.localdate()
+
+    @property
+    def lugar(self):
+        return self.operativo.lugar if self.operativo_id else "Óptica Amaru"
+
+    def __str__(self):
+        return f"Cita {self.numero} · {self.dia:%d/%m/%Y} {self.hora:%H:%M} · {self.para}"
+
+
+class HoraBloqueada(models.Model):
+    """Día u hora en que la óptica no recibe citas: la desactiva la gerente (HU07).
+
+    Sin hora = el día completo. Para volver a activarla se borra la fila.
+    """
+
+    dia = models.DateField("día")
+    hora = models.TimeField(null=True, blank=True)
+    motivo = models.CharField(max_length=100, blank=True)
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["dia", "hora"]
+        verbose_name = "hora bloqueada"
+        verbose_name_plural = "horas bloqueadas"
+
+    def __str__(self):
+        cuando = f"{self.hora:%H:%M}" if self.hora else "todo el día"
+        return f"{self.dia:%d/%m/%Y} · {cuando}"
+
+
+class Operativo(models.Model):
+    """Operativo en terreno: la óptica va a la empresa de un convenio (HU07).
+
+    Lo programa la gerente. Solo lo ven los clientes de ese convenio, que
+    agendan cada 30 minutos entre "desde" y "hasta", hasta "cupo" citas por
+    hora (pueden ir varios ópticos). No usa los bloqueos de la óptica.
+    """
+
+    convenio = models.ForeignKey("convenios.Convenio", on_delete=models.CASCADE, related_name="operativos")
+    dia = models.DateField("día")
+    desde = models.TimeField()
+    hasta = models.TimeField(help_text="Hora en que termina: la última cita empieza 30 minutos antes.")
+    lugar = models.CharField("dirección", max_length=150, help_text="Ej.: Faena Radomiro Tomic, policlínico")
+    cupo = models.PositiveSmallIntegerField("citas por hora", default=1,
+                                            validators=[MinValueValidator(1), MaxValueValidator(10)])
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["dia", "desde"]
+        verbose_name_plural = "operativos"
+
+    def clean(self):
+        if self.desde and self.hasta and self.desde >= self.hasta:
+            raise ValidationError({"hasta": "Debe terminar después de la hora de inicio."})
+
+    def horas(self):
+        """"08:00", "08:30", ... hasta media hora antes de "hasta"."""
+        inicio = datetime.combine(self.dia, self.desde)
+        fin = datetime.combine(self.dia, self.hasta)
+        horas = []
+        while inicio + timedelta(minutes=30) <= fin:
+            horas.append(inicio.strftime("%H:%M"))
+            inicio += timedelta(minutes=30)
+        return horas
+
+    @property
+    def dia_texto(self):
+        return texto_dia(self.dia)
+
+    def __str__(self):
+        return f"{self.convenio.empresa} · {self.dia:%d/%m/%Y} {self.desde:%H:%M}-{self.hasta:%H:%M} · {self.lugar}"

@@ -9,6 +9,7 @@ PENDIENTE: borrar junto con temporal.py.
 from django.core.management.base import BaseCommand
 
 from apps.pedidos import temporal
+from apps.pedidos.datos_muestra import crear_cita_de_muestra
 
 
 class Command(BaseCommand):
@@ -16,4 +17,5 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opciones):
         temporal.reiniciar()
+        crear_cita_de_muestra()
         self.stdout.write(self.style.SUCCESS(f"Datos de muestra listos en {temporal.ruta_archivo()}"))

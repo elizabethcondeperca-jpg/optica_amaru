@@ -18,8 +18,12 @@
 {% block contenido %}
 {# ======================================================================= #}
 {# AGENDA DE CITAS DEL PERSONAL (HU07) · views_citas.agenda                #}
-{#   por_dia: [{texto, hoy, citas}] las próximas citas agendadas.          #}
-{# Marcar (POST): cita = numero y estado = atendida | no_asistio.          #}
+{#   por_dia: [{texto, hoy, citas}] las próximas citas agendadas (Cita).   #}
+{#   cita.titular: el Usuario que agendó (get_full_name, username, telefono). #}
+{#   cita.lugar: "Óptica Amaru" o la dirección del operativo en terreno.   #}
+{# Marcar (POST): cita = numero y estado = atendida | no_asistio |         #}
+{#   cancelada (PENDIENTE frontend: botón "Cancelar", para liberar un día  #}
+{#   u hora que la gerente quiere desactivar en citas/horario.html).       #}
 {# ======================================================================= #}
 <section class="admin" aria-labelledby="titulo-agenda">
   <div class="admin__cabecera">
@@ -38,7 +42,7 @@
           <span class="fila-admin__avatar agenda__hora" aria-hidden="true">{{ cita.hora }}</span>
           <div class="fila-admin__datos">
             <p class="fila-admin__nombre">{{ cita.para }}</p>
-            <p class="fila-admin__detalle">{{ cita.motivo }} · agendó {{ cita.cliente.nombre }} ({{ cita.cliente.rut }}){% if cita.cliente.telefono %} · {{ cita.cliente.telefono }}{% endif %}</p>
+            <p class="fila-admin__detalle">{{ cita.motivo }} · {{ cita.lugar }} · agendó {{ cita.titular.get_full_name }} ({{ cita.titular.username }}){% if cita.titular.telefono %} · {{ cita.titular.telefono }}{% endif %}</p>
           </div>
           <form method="post" class="fila-admin__acciones">
             {% csrf_token %}

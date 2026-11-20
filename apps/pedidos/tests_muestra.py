@@ -26,15 +26,20 @@ class DatosDeMuestraPruebas(TestCase):
         ajuste = override_settings(MEDIA_ROOT=carpeta)
         ajuste.enable()
         self.addCleanup(ajuste.disable)
+        # La cuenta particular existe antes (como al importar el script): su cita va a la base de datos
+        self.particular = self.crear("33.333.333-3", "Cliente", "Particular", tipo_cliente="particular")
         call_command("reiniciar_datos_temporales", verbosity=0, stdout=open(carpeta + "/salida.txt", "w"))
         self.datos = temporal.leer()
         self.pedidos = {p["numero"]: p for p in temporal.todos_los_pedidos(self.datos)}
 
-    def entrar(self, rut, nombre, apellido, rol="cliente", **extra):
-        usuario = get_user_model().objects.create_user(
+    def crear(self, rut, nombre, apellido, rol="cliente", **extra):
+        return get_user_model().objects.create_user(
             username=rut, password="x", rol=rol, first_name=nombre, last_name=apellido, email=f"{rut[:2]}@o.cl",
             correo_verificado_en=timezone.now(), datos_personales_leidos_en=timezone.now(),
             datos_personales_version=settings.VERSION_AVISO_DATOS, **extra)
+
+    def entrar(self, rut, nombre, apellido, rol="cliente", **extra):
+        usuario = self.crear(rut, nombre, apellido, rol, **extra)
         self.client.force_login(usuario)
         return usuario
 
@@ -60,7 +65,7 @@ class DatosDeMuestraPruebas(TestCase):
         self.assertGreaterEqual(len({p["fecha"][3:] for p in self.pedidos.values()}), 5)
 
     def test_cliente_particular(self):
-        self.entrar("33.333.333-3", "Cliente", "Particular", tipo_cliente="particular")
+        self.client.force_login(self.particular)
         self.assertContains(self.client.get(reverse("usuarios:inicio_cliente")), "campana__numero")
         self.abre("mis_pedidos")
         for numero in ("OA-0001", "OA-0004", "OA-0005", "OA-0008", "OA-0009", "OA-0013"):

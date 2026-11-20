@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Operativos en terreno · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/citas.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-panel{% endblock %}
+
+{% block encabezado %}
+  {% include "parciales/_cabecera_panel.html" with panel=panel activa="operativos" %}
+{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# OPERATIVOS EN TERRENO (HU07) · views_citas.operativos_citas · gerente   #}
+{# PENDIENTE (frontend · Elizabeth): versión mínima que funciona; falta el #}
+{# diseño. El enlace ya está en el menú de gerencia.                    #}
+{#                                                                         #}
+{# Recibe:                                                                 #}
+{#   panel: "gerencia".                                                    #}
+{#   operativos: los próximos (Operativo): convenio, dia_texto, desde,     #}
+{#     hasta, lugar, cupo (citas por hora) y agendadas (cuántas citas).    #}
+{#   form: OperativoForm (convenio, dia, desde, hasta, lugar, cupo); si    #}
+{#     hubo error, trae lo escrito y los errores.                          #}
+{# Crear (POST): los campos del form. Eliminar (POST): accion=eliminar y   #}
+{#   operativo=<id>. No elimina si tiene citas sin cancelar.               #}
+{# El cliente con convenio ve los operativos de su convenio al agendar.    #}
+{# ======================================================================= #}
+<section class="admin" aria-labelledby="titulo-operativos">
+  <div class="admin__cabecera">
+    <a href="{% url 'usuarios:inicio_gerencia' %}" class="admin__volver">{% include "iconos/flecha_izquierda.svg" %} Panel de gerencia</a>
+    <h1 id="titulo-operativos" class="admin__titulo">Operativos en terreno</h1>
+    <p class="admin__intro">Días en que la óptica atiende dentro de una empresa con convenio. Solo sus trabajadores los ven al agendar su cita.</p>
+    <a href="{% url 'pedidos:horario_citas' %}" class="boton boton--secundario admin__accion">
+      {% include "iconos/reloj.svg" %} Horario de la óptica
+    </a>
+  </div>
+
+  {% if operativos %}
+    <p class="admin__conteo">{{ operativos|length }} operativo{{ operativos|length|pluralize }} programado{{ operativos|length|pluralize }}</p>
+    <ul class="lista-admin">
+      {% for operativo in operativos %}
+        <li class="fila-admin">
+          <span class="fila-admin__avatar" aria-hidden="true">{% include "iconos/calendario.svg" %}</span>
+          <div class="fila-admin__datos">
+            <p class="fila-admin__nombre">{{ operativo.convenio.empresa }}</p>
+            <p class="fila-admin__detalle">{{ operativo.dia_texto|capfirst }} · {{ operativo.desde|time:"H:i" }} a {{ operativo.hasta|time:"H:i" }}</p>
+            <p class="fila-admin__detalle">{{ operativo.lugar }}</p>
+            <div class="fila-admin__etiquetas">
+              <span class="insignia insignia--activa">{{ operativo.agendadas }} cita{{ operativo.agendadas|pluralize }}</span>
+              <span class="insignia">{{ operativo.cupo }} por hora</span>
+            </div>
+          </div>
+          <form method="post" class="fila-admin__acciones">
+            {% csrf_token %}
+            <input type="hidden" name="operativo" value="{{ operativo.pk }}">
+            <button type="submit" name="accion" value="eliminar" class="boton-pequeno boton-pequeno--peligro">Eliminar</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="vacio">
+      <span class="vacio__icono">{% include "iconos/calendario.svg" %}</span>
+      <p class="vacio__titulo">No hay operativos programados</p>
+      <p class="vacio__detalle">Programa uno con el formulario de abajo.</p>
+    </div>
+  {% endif %}
+
+  <form method="post" class="tarjeta-formulario formulario" novalidate>
+    {% csrf_token %}
+    {% include "parciales/_alerta_formulario.html" with formulario=form %}
+    <fieldset class="tarjeta-formulario__grupo">
+      <legend class="tarjeta-formulario__subtitulo">Programar un operativo</legend>
+      <div class="formulario__dos-columnas">
+        {% include "parciales/_campo_formulario.html" with campo=form.convenio %}
+        {% include "parciales/_campo_formulario.html" with campo=form.lugar %}
+      </div>
+      <div class="formulario__dos-columnas">
+        {% include "parciales/_campo_formulario.html" with campo=form.dia %}
+        {% include "parciales/_campo_formulario.html" with campo=form.cupo %}
+      </div>
+      <div class="formulario__dos-columnas">
+        {% include "parciales/_campo_formulario.html" with campo=form.desde %}
+        {% include "parciales/_campo_formulario.html" with campo=form.hasta %}
+      </div>
+      <p class="formulario__ayuda">De lunes a viernes, desde mañana y hasta 30 días más. Las citas se dan cada 30 minutos.</p>
+    </fieldset>
+    <button type="submit" class="boton boton--principal">Programar operativo</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+{% endblock %}
