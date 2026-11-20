@@ -28,6 +28,11 @@
 {# Campos (POST): dia, hora y para (titular, el id de la carga u "otra" con #}
 {# nombre_beneficiario, rut_beneficiario y parentesco).                    #}
 {#   calendario: los mismos días como calendario (views_citas.calendario).#}
+{#   operativos / operativo: operativos en terreno de su convenio y el     #}
+{#     elegido (o None = en la óptica). Al elegir uno se recarga con       #}
+{#     ?operativo=<id> y dias trae solo el día del operativo. El POST va a #}
+{#     la misma URL (con el ?operativo). PENDIENTE (frontend · Elizabeth): #}
+{#     diseño del bloque "Dónde".                                          #}
 {# Al tocar un día se abre una ventana (<dialog>) con sus horas libres;   #}
 {# al elegir la hora se cierra y queda el resumen (js/citas.js).          #}
 {# ======================================================================= #}
@@ -107,6 +112,20 @@
         <p class="formulario__ayuda">{% if es_empresa %}El trabajador debe traer su cédula a la cita.{% else %}La guardamos como tu carga: la próxima vez solo la eliges.{% endif %}</p>
       </div>
     </fieldset>
+
+    {# ----- Dónde: solo si su convenio tiene operativos en terreno ----- #}
+    {% if operativos %}
+      <fieldset class="grupo-pedido">
+        <legend class="grupo-pedido__titulo">¿Dónde?</legend>
+        <div class="fichas fichas--envolver">
+          <a href="{% url 'pedidos:nueva_cita' %}" class="ficha"{% if not operativo %} aria-current="true"{% endif %}><span class="ficha__texto">{% if not operativo %}✓ {% endif %}En la óptica</span></a>
+          {% for op in operativos %}
+            <a href="?operativo={{ op.pk }}" class="ficha"{% if op == operativo %} aria-current="true"{% endif %}><span class="ficha__texto">{% if op == operativo %}✓ {% endif %}{{ op.lugar }} · {{ op.dia_texto }}</span></a>
+          {% endfor %}
+        </div>
+        {% if operativo and not dias %}<p class="formulario__ayuda">Este operativo ya no tiene horas libres.</p>{% endif %}
+      </fieldset>
+    {% endif %}
 
     {# ----- 2. Día: calendario de lunes a viernes (views_citas.calendario) ----- #}
     {# Solo se pueden elegir los días con horas libres; los demás van en gris.  #}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Operativos en terreno · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/citas.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-panel{% endblock %}
+
+{% block encabezado %}
+  {% include "parciales/_cabecera_panel.html" with panel=panel activa="citas" %}
+{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# OPERATIVOS EN TERRENO (HU07) · views_citas.operativos_citas · gerente   #}
+{# PENDIENTE (frontend · Elizabeth): versión mínima que funciona; falta el #}
+{# diseño y su enlace en el menú de gerencia (url 'pedidos:operativos_citas'). #}
+{#                                                                         #}
+{# Recibe:                                                                 #}
+{#   panel: "gerencia".                                                    #}
+{#   operativos: los próximos (Operativo): convenio, dia_texto, desde,     #}
+{#     hasta, lugar, cupo (citas por hora) y agendadas (cuántas citas).    #}
+{#   form: OperativoForm (convenio, dia, desde, hasta, lugar, cupo); si    #}
+{#     hubo error, trae lo escrito y los errores.                          #}
+{# Crear (POST): los campos del form. Eliminar (POST): accion=eliminar y   #}
+{#   operativo=<id>. No elimina si tiene citas sin cancelar.               #}
+{# El cliente con convenio ve los operativos de su convenio al agendar.    #}
+{# ======================================================================= #}
+<section class="admin" aria-labelledby="titulo-operativos">
+  <div class="admin__cabecera">
+    <a href="{% url 'usuarios:inicio_gerencia' %}" class="admin__volver">{% include "iconos/flecha_izquierda.svg" %} Panel</a>
+    <h1 id="titulo-operativos" class="admin__titulo">Operativos en terreno</h1>
+    <p class="admin__intro">Días en que la óptica atiende en una empresa con convenio. Solo sus trabajadores los ven al agendar.</p>
+  </div>
+
+  <ul class="lista-admin">
+    {% for operativo in operativos %}
+      <li class="fila-admin">
+        <div class="fila-admin__datos">
+          <p class="fila-admin__nombre">{{ operativo.convenio.empresa }} · {{ operativo.dia_texto|capfirst }}, {{ operativo.desde|time:"H:i" }} a {{ operativo.hasta|time:"H:i" }}</p>
+          <p class="fila-admin__detalle">{{ operativo.lugar }} · {{ operativo.cupo }} cita(s) por hora · {{ operativo.agendadas }} agendada(s)</p>
+        </div>
+        <form method="post" class="fila-admin__acciones">
+          {% csrf_token %}
+          <input type="hidden" name="operativo" value="{{ operativo.pk }}">
+          <button type="submit" name="accion" value="eliminar" class="boton-pequeno boton-pequeno--peligro">Eliminar</button>
+        </form>
+      </li>
+    {% empty %}
+      <li class="fila-admin"><p class="fila-admin__detalle">No hay operativos programados.</p></li>
+    {% endfor %}
+  </ul>
+
+  <h2 class="admin__titulo">Programar un operativo</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button type="submit" class="boton boton--principal">Programar</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+{% endblock %}

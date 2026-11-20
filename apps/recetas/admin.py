@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Beneficiario, Cita, ClienteInvitado, HoraBloqueada, Receta
+from .models import Beneficiario, Cita, ClienteInvitado, HoraBloqueada, Operativo, Receta
 
 
 @admin.register(Cita)
@@ -11,6 +11,7 @@ class CitaAdmin(admin.ModelAdmin):
 
 
 admin.site.register(HoraBloqueada)
+admin.site.register(Operativo)
 
 
 @admin.register(ClienteInvitado)

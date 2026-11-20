@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -257,6 +258,8 @@ class Cita(models.Model):
     beneficiario = models.ForeignKey(Beneficiario, on_delete=models.SET_NULL, null=True, blank=True, related_name="citas")
     para = models.CharField("para", max_length=150)
     para_rut = models.CharField("RUT de quien se atiende", max_length=12)
+    # Vacío = en la óptica; si no, en el operativo en terreno de su convenio
+    operativo = models.ForeignKey("Operativo", on_delete=models.CASCADE, null=True, blank=True, related_name="citas")
     dia = models.DateField("día")
     hora = models.TimeField()
     motivo = models.CharField(max_length=100, default="Examen visual (receta nueva)")
@@ -286,6 +289,10 @@ class Cita(models.Model):
     def proxima(self):
         return self.estado == "agendada" and self.dia >= timezone.localdate()
 
+    @property
+    def lugar(self):
+        return self.operativo.lugar if self.operativo_id else "Óptica Amaru"
+
     def __str__(self):
         return f"Cita {self.numero} · {self.dia:%d/%m/%Y} {self.hora:%H:%M} · {self.para}"
 
@@ -310,3 +317,47 @@ class HoraBloqueada(models.Model):
     def __str__(self):
         cuando = f"{self.hora:%H:%M}" if self.hora else "todo el día"
         return f"{self.dia:%d/%m/%Y} · {cuando}"
+
+
+class Operativo(models.Model):
+    """Operativo en terreno: la óptica va a la empresa de un convenio (HU07).
+
+    Lo programa la gerente. Solo lo ven los clientes de ese convenio, que
+    agendan cada 30 minutos entre "desde" y "hasta", hasta "cupo" citas por
+    hora (pueden ir varios ópticos). No usa los bloqueos de la óptica.
+    """
+
+    convenio = models.ForeignKey("convenios.Convenio", on_delete=models.CASCADE, related_name="operativos")
+    dia = models.DateField("día")
+    desde = models.TimeField()
+    hasta = models.TimeField(help_text="Hora en que termina: la última cita empieza 30 minutos antes.")
+    lugar = models.CharField("dirección", max_length=150, help_text="Ej.: Faena Radomiro Tomic, policlínico")
+    cupo = models.PositiveSmallIntegerField("citas por hora", default=1,
+                                            validators=[MinValueValidator(1), MaxValueValidator(10)])
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["dia", "desde"]
+        verbose_name_plural = "operativos"
+
+    def clean(self):
+        if self.desde and self.hasta and self.desde >= self.hasta:
+            raise ValidationError({"hasta": "Debe terminar después de la hora de inicio."})
+
+    def horas(self):
+        """"08:00", "08:30", ... hasta media hora antes de "hasta"."""
+        inicio = datetime.combine(self.dia, self.desde)
+        fin = datetime.combine(self.dia, self.hasta)
+        horas = []
+        while inicio + timedelta(minutes=30) <= fin:
+            horas.append(inicio.strftime("%H:%M"))
+            inicio += timedelta(minutes=30)
+        return horas
+
+    @property
+    def dia_texto(self):
+        return texto_dia(self.dia)
+
+    def __str__(self):
+        return f"{self.convenio.empresa} · {self.dia:%d/%m/%Y} {self.desde:%H:%M}-{self.hasta:%H:%M} · {self.lugar}"

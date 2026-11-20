@@ -10,26 +10,31 @@ Del personal:
     personal/citas/         la agenda de los próximos días: marcar "Atendida",
                             "No asistió" o "Cancelada"
 De la gerente:
-    personal/citas/horario/ desactivar y volver a activar días u horas
+    personal/citas/horario/     desactivar y volver a activar días u horas
+    personal/citas/operativos/  programar operativos en terreno (Operativo)
 
 Horario: de lunes a viernes, de 10:00 a 18:30, cada 30 minutos, con una
 cita por hora. Se puede agendar desde mañana y hasta 30 días después, menos
 los días y horas que desactivó la gerente (HoraBloqueada).
+Operativo en terreno: el cliente con convenio ve los de su convenio y puede
+agendar ahí (citas/nueva/?operativo=<id>), hasta "cupo" citas por hora.
 Al agendar le llega un correo con el día y la hora.
 
-Modelos: Cita y HoraBloqueada (apps/recetas/models.py).
+Modelos: Cita, HoraBloqueada y Operativo (apps/recetas/models.py).
 """
 
+from collections import Counter
 from datetime import date, datetime, time, timedelta
 
 from django import forms
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from apps.recetas.forms import BeneficiarioForm
-from apps.recetas.models import MESES, Cita, HoraBloqueada, texto_dia
+from apps.recetas.models import MESES, Cita, HoraBloqueada, Operativo, texto_dia
 from apps.usuarios.decoradores import solo_gerente
 from apps.usuarios.validadores import normalizar_rut
 
@@ -58,9 +63,14 @@ def dias_habiles():
     return [dia for dia in dias if dia.weekday() < 5]
 
 
+def citas_en_la_optica():
+    """Las citas agendadas en la óptica (no en un operativo en terreno)."""
+    return Cita.objects.filter(estado="agendada", operativo__isnull=True)
+
+
 def ocupadas():
-    """Las horas ya tomadas desde mañana: {(dia, "HH:MM")}."""
-    agendadas = Cita.objects.filter(estado="agendada", dia__gt=timezone.localdate())
+    """Las horas ya tomadas en la óptica desde mañana: {(dia, "HH:MM")}."""
+    agendadas = citas_en_la_optica().filter(dia__gt=timezone.localdate())
     return {(dia, hhmm(hora)) for dia, hora in agendadas.values_list("dia", "hora")}
 
 
@@ -79,9 +89,28 @@ def dias_disponibles():
             continue
         libres = [h for h in horas_del_dia() if (dia, h) not in tomadas]
         if libres:
-            dias.append({"valor": dia.isoformat(), "texto": texto_dia(dia), "corto": f"{texto_dia(dia)[:3]} {dia.day}",
-                         "horas": libres})
+            dias.append(dia_para_elegir(dia, libres))
     return dias
+
+
+def dia_para_elegir(dia, horas):
+    return {"valor": dia.isoformat(), "texto": texto_dia(dia), "corto": f"{texto_dia(dia)[:3]} {dia.day}", "horas": horas}
+
+
+def operativos_de(usuario):
+    """Los próximos operativos en terreno de su convenio (dentro de lo que se puede agendar)."""
+    if usuario.tipo_cliente != "convenio" or not usuario.convenio_id:
+        return []
+    hoy = timezone.localdate()
+    return list(Operativo.objects.filter(convenio_id=usuario.convenio_id, dia__gt=hoy,
+                                         dia__lte=hoy + timedelta(days=DIAS_ADELANTE)))
+
+
+def dias_del_operativo(operativo):
+    """El día del operativo con sus horas que aún tienen cupo (lista vacía si se llenó)."""
+    tomadas = Counter(hhmm(h) for h in operativo.citas.filter(estado="agendada").values_list("hora", flat=True))
+    libres = [h for h in operativo.horas() if tomadas[h] < operativo.cupo]
+    return [dia_para_elegir(operativo.dia, libres)] if libres else []
 
 
 def calendario(dias):
@@ -174,7 +203,10 @@ def mis_citas(request):
 
 @solo_clientes
 def nueva_cita(request):
-    dias = dias_disponibles()
+    # Dónde: en la óptica o en un operativo en terreno de su convenio (?operativo=<id>)
+    operativos = operativos_de(request.user)
+    operativo = next((o for o in operativos if str(o.pk) == request.GET.get("operativo")), None)
+    dias = dias_del_operativo(operativo) if operativo else dias_disponibles()
     # Empresa sin convenio: agenda para sus trabajadores, no para cargas familiares
     es_empresa = request.user.tipo_cliente == "empresa"
     cargas = [] if es_empresa else list(request.user.beneficiarios.all())
@@ -219,15 +251,17 @@ def nueva_cita(request):
             # ponytail: si dos clientes envían la misma hora en el mismo instante, ambos pasan la
             # revisión de arriba; si llega a pasar, bloquear la fila con select_for_update.
             cita = Cita.objects.create(titular=request.user, beneficiario=carga, para=para_nombre, para_rut=para_rut,
-                                       dia=date.fromisoformat(dia), hora=time.fromisoformat(hora))
+                                       operativo=operativo, dia=date.fromisoformat(dia), hora=time.fromisoformat(hora))
             if request.user.email:
                 correos.enviar("Tu cita en Óptica Amaru", "correos/cita.txt", {"cita": cita}, request.user.email)
-            messages.success(request, f"Listo, te esperamos el {cita.dia_texto} a las {hora}.")
+            messages.success(request, f"Listo, te esperamos el {cita.dia_texto} a las {hora} en {cita.lugar}.")
             return redirect("pedidos:mis_citas")
 
     return render(request, "citas/nueva.html", {
         "dias": dias,
         "calendario": calendario(dias),
+        "operativos": operativos,
+        "operativo": operativo,
         "cargas": cargas,
         "trabajadores": trabajadores,
         "es_empresa": es_empresa,
@@ -257,7 +291,7 @@ def agenda(request):
         return redirect("pedidos:agenda")
 
     hoy = timezone.localdate()
-    proximas = Cita.objects.filter(dia__gte=hoy, estado="agendada").select_related("titular")
+    proximas = Cita.objects.filter(dia__gte=hoy, estado="agendada").select_related("titular", "operativo")
     # Agrupadas por día
     por_dia = []
     for cita in proximas:
@@ -286,7 +320,7 @@ def horario_citas(request):
             HoraBloqueada.objects.filter(dia=dia, hora=hora).delete()
             messages.success(request, f"Activaste {que} del {texto_dia(dia)}.")
         else:
-            agendadas = Cita.objects.filter(dia=dia, estado="agendada")
+            agendadas = citas_en_la_optica().filter(dia=dia)
             if hora:
                 agendadas = agendadas.filter(hora=hora)
             cuantas = agendadas.count()
@@ -300,7 +334,7 @@ def horario_citas(request):
         return redirect("pedidos:horario_citas")
 
     citas_por_hora = {}
-    for dia, hora in Cita.objects.filter(estado="agendada", dia__gt=timezone.localdate()).values_list("dia", "hora"):
+    for dia, hora in citas_en_la_optica().filter(dia__gt=timezone.localdate()).values_list("dia", "hora"):
         citas_por_hora[(dia, hhmm(hora))] = citas_por_hora.get((dia, hhmm(hora)), 0) + 1
     apagadas = bloqueadas()
     dias = []
@@ -310,3 +344,51 @@ def horario_citas(request):
         dias.append({"valor": dia.isoformat(), "texto": texto_dia(dia), "activo": (dia, None) not in apagadas,
                      "citas": sum(h["citas"] for h in horas), "horas": horas})
     return render(request, "citas/horario.html", {"dias": dias, "panel": panel_de(request.user)})
+
+
+# =============================================================================
+# GERENCIA: operativos en terreno
+# =============================================================================
+class OperativoForm(forms.ModelForm):
+    class Meta:
+        model = Operativo
+        fields = ["convenio", "dia", "desde", "hasta", "lugar", "cupo"]
+        widgets = {"dia": forms.DateInput(attrs={"type": "date"}), "desde": forms.TimeInput(attrs={"type": "time"}),
+                   "hasta": forms.TimeInput(attrs={"type": "time"})}
+
+    def clean_dia(self):
+        # Mismos días que ve el cliente en el calendario: de lunes a viernes, de mañana a 30 días
+        dia = self.cleaned_data["dia"]
+        if dia not in dias_habiles():
+            raise forms.ValidationError(f"Elige un día de lunes a viernes, desde mañana y hasta {DIAS_ADELANTE} días más.")
+        return dia
+
+
+@solo_gerente
+def operativos_citas(request):
+    formulario = OperativoForm()
+    if request.method == "POST" and request.POST.get("accion") == "eliminar":
+        operativo = Operativo.objects.filter(pk=request.POST.get("operativo")).first()
+        if operativo is None:
+            raise Http404("No encontramos ese operativo.")
+        # Las canceladas se borran con él; las demás obligan a cancelarlas antes
+        cuantas = operativo.citas.exclude(estado="cancelada").count()
+        if cuantas:
+            messages.error(request, f"No se puede eliminar: tiene {cuantas} cita(s). Cancélalas primero desde la agenda.")
+        else:
+            operativo.delete()
+            messages.success(request, "Eliminaste el operativo.")
+        return redirect("pedidos:operativos_citas")
+    if request.method == "POST":
+        formulario = OperativoForm(request.POST)
+        if formulario.is_valid():
+            operativo = formulario.save(commit=False)
+            operativo.creado_por = request.user
+            operativo.save()
+            messages.success(request, f"Programaste el operativo del {operativo.dia_texto} en {operativo.lugar}.")
+            return redirect("pedidos:operativos_citas")
+
+    proximos = (Operativo.objects.filter(dia__gt=timezone.localdate()).select_related("convenio")
+                .annotate(agendadas=Count("citas", filter=Q(citas__estado="agendada"))))
+    return render(request, "citas/operativos.html", {"operativos": proximos, "form": formulario,
+                                                     "panel": panel_de(request.user)})
