@@ -31,6 +31,7 @@ from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.recetas.forms import BeneficiarioForm
@@ -331,7 +332,10 @@ def horario_citas(request):
                 HoraBloqueada.objects.get_or_create(dia=dia, hora=hora, defaults={
                     "motivo": request.POST.get("motivo", "").strip()[:100], "creada_por": request.user})
                 messages.success(request, f"Desactivaste {que} del {texto_dia(dia)}.")
-        return redirect("pedidos:horario_citas")
+        # Vuelve con el mismo día abierto
+        if dia is None:
+            return redirect("pedidos:horario_citas")
+        return redirect(f"{reverse('pedidos:horario_citas')}?dia={dia.isoformat()}#dia-{dia.isoformat()}")
 
     citas_por_hora = {}
     for dia, hora in citas_en_la_optica().filter(dia__gt=timezone.localdate()).values_list("dia", "hora"):
@@ -342,8 +346,10 @@ def horario_citas(request):
         horas = [{"hora": h, "activa": (dia, h) not in apagadas, "citas": citas_por_hora.get((dia, h), 0)}
                  for h in horas_del_dia()]
         dias.append({"valor": dia.isoformat(), "texto": texto_dia(dia), "activo": (dia, None) not in apagadas,
-                     "citas": sum(h["citas"] for h in horas), "horas": horas})
-    return render(request, "citas/horario.html", {"dias": dias, "panel": panel_de(request.user)})
+                     "citas": sum(h["citas"] for h in horas), "apagadas": sum(not h["activa"] for h in horas),
+                     "horas": horas})
+    return render(request, "citas/horario.html", {"dias": dias, "abierto": request.GET.get("dia"),
+                                                  "panel": panel_de(request.user)})
 
 
 # =============================================================================
@@ -353,8 +359,17 @@ class OperativoForm(forms.ModelForm):
     class Meta:
         model = Operativo
         fields = ["convenio", "dia", "desde", "hasta", "lugar", "cupo"]
-        widgets = {"dia": forms.DateInput(attrs={"type": "date"}), "desde": forms.TimeInput(attrs={"type": "time"}),
-                   "hasta": forms.TimeInput(attrs={"type": "time"})}
+        widgets = {"dia": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "desde": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                   "hasta": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            campo.widget.attrs["class"] = "formulario__control"
+        # Solo convenios vigentes
+        self.fields["convenio"].queryset = self.fields["convenio"].queryset.filter(vigente_hasta__gte=timezone.localdate())
+        self.fields["convenio"].empty_label = "Elige el convenio"
 
     def clean_dia(self):
         # Mismos días que ve el cliente en el calendario: de lunes a viernes, de mañana a 30 días
