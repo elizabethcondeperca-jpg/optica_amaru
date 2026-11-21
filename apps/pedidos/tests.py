@@ -14,6 +14,7 @@ from django.urls import reverse
 from PIL import Image, ImageDraw
 
 from . import temporal
+from .models import Pedido
 
 from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.convenios.models import Convenio
@@ -106,6 +107,17 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.assertIn(pedido["numero"], correo.subject)
         self.assertIn("Cubre Minera Norte", correo.body)
         self.assertIn(reverse("pedidos:detalle", args=[pedido["numero"]]), correo.body)
+
+        # También queda en la base de datos, con el mismo número, sus líneas y su historial
+        guardado = Pedido.objects.get()
+        self.assertEqual(guardado.numero, pedido["numero"])
+        self.assertEqual((guardado.cliente, guardado.tipo_cliente, guardado.estado), (self.cliente, "convenio", "por_autorizar"))
+        self.assertEqual((guardado.total, guardado.cubre, guardado.cuotas), (69980, 34990, 3))
+        self.assertEqual(guardado.convenio, self.convenio)
+        self.assertEqual(guardado.variante.color, "Negro")
+        self.assertEqual(guardado.firma_archivo, pedido["firma_archivo"])
+        self.assertEqual(sum(guardado.lineas.values_list("monto", flat=True)), 69980)
+        self.assertEqual(list(guardado.historial.values_list("estado", flat=True)), ["recibido", "firmado"])
 
     def test_usa_el_descuento_del_convenio(self):
         self.convenio.valor_descuento = 100
