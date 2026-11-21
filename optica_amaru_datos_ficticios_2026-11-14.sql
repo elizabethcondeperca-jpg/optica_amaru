@@ -3,6 +3,9 @@
 -- Actualizado el 16-11-2026 con el código de main (commit 9ae1fcb: áreas del
 -- convenio, empresa sin convenio, pago 50/50, modo invitado, graduación de la
 -- receta, firma del presupuesto y datos de muestra del Ciclo 3).
+-- Actualizado el 20-11-2026: los 13 pedidos de muestra ya están en la base de
+-- datos (modelos Pedido, LineaPedido e HistorialPedido, migraciones 0001 y 0002
+-- de apps/pedidos).
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -15,15 +18,18 @@
 --   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-14.sql
 --   (o en phpMyAdmin: seleccionar la base optica_amaru > Importar)
 --
--- DESPUÉS DE IMPORTAR:
+-- DESPUÉS DE IMPORTAR (el mismo día, siempre DESPUÉS del script):
 --   entorno\Scripts\python.exe manage.py reiniciar_datos_temporales
---   Los pedidos todavía NO están en la base de datos (van en un archivo temporal);
---   este comando deja los pedidos de muestra de las cuentas de prueba
---   (apps/pedidos/datos_muestra.py), que usan las recetas 1, 3, 7 y 8 de aquí.
+--   Los pedidos OA-0001 a OA-0013 están aquí (los lee el historial de la
+--   gerente, HU29) y también en el archivo temporal que todavía usan las demás
+--   pantallas (apps/pedidos/datos_muestra.py). Los dos tienen los mismos números,
+--   y los cambios de estado del archivo temporal se copian a la base. Las fechas
+--   se cuentan desde el día en que se importa, igual que en datos_muestra.py.
 --
--- ATENCIÓN: primero BORRA los datos que haya en estas tablas (usuarios, datos de
--- empresa, convenios y sus áreas, catálogo, contacto, cuentas para transferencia,
--- beneficiarios, clientes invitados y recetas), para que todos tengan los mismos.
+-- ATENCIÓN: primero BORRA los datos que haya en estas tablas (pedidos, usuarios,
+-- datos de empresa, convenios y sus áreas, catálogo, contacto, cuentas para
+-- transferencia, beneficiarios, clientes invitados y recetas), para que todos
+-- tengan los mismos.
 -- Las sesiones abiertas también se borran: hay que volver a iniciar sesión.
 --
 -- Los PDF de las recetas NO van aquí: copiar la carpeta multimedia\recetas\
@@ -45,6 +51,9 @@ START TRANSACTION;
 -- Datos anteriores (orden: primero lo que depende de otras tablas)
 DELETE FROM django_session;
 DELETE FROM django_admin_log;
+DELETE FROM pedidos_historialpedido;
+DELETE FROM pedidos_lineapedido;
+DELETE FROM pedidos_pedido;
 DELETE FROM usuarios_codigoverificacion;
 DELETE FROM recetas_receta;
 DELETE FROM recetas_beneficiario;
@@ -132,6 +141,120 @@ INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision
 -- Graduación de las recetas 1 y 8 (ya revisadas): sale en la orden de trabajo (HU12)
 UPDATE `recetas_receta` SET `od_esfera` = -1.75, `od_cilindro` = -0.50, `od_eje` = 90, `oi_esfera` = -1.25, `oi_cilindro` = -0.75, `oi_eje` = 85, `distancia_pupilar` = 62.0 WHERE `id` = 1;
 UPDATE `recetas_receta` SET `od_esfera` = -0.75, `od_cilindro` = -0.25, `od_eje` = 180, `oi_esfera` = -1.00, `oi_cilindro` = NULL, `oi_eje` = NULL, `distancia_pupilar` = 64.0 WHERE `id` = 8;
+
+-- Pedidos de muestra (los mismos de apps/pedidos/datos_muestra.py, OA-0001 a OA-0013).
+-- Hora de Chile guardada en UTC (+3 horas), como la guarda Django. variante_id
+-- queda en NULL cuando ese color y talla no están en el catálogo de arriba.
+-- Generado desde datos_muestra.py: si cambian esos pedidos, cambiar aquí también.
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (1, 3, NULL, 'particular', NULL, 1, 1, 'monofocal', '1 día hábil', 62980, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (2, 7, NULL, 'convenio', NULL, 8, NULL, 'monofocal', '1 día hábil', 68970, 3, 'Planta', 'Planta · $40.000', 40000, 4, 'Diciembre 2026', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 200 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (3, 5, NULL, 'convenio', NULL, 3, 3, 'bifocal', '3 días hábiles', 82980, 1, '', '50 %', 41490, 3, 'Diciembre 2026', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 150 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (4, 3, NULL, 'particular', NULL, 1, NULL, 'bifocal', '3 días hábiles', 104970, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 95 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (5, 3, NULL, 'particular', NULL, 1, NULL, 'multifocal', '7 a 10 días hábiles', 150970, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 40 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (6, 5, NULL, 'convenio', NULL, 3, NULL, 'monofocal', '1 día hábil', 58980, 1, '', '50 %', 29490, 6, 'Diciembre 2026', 'rechazado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 12 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (7, NULL, 1, 'invitado', NULL, 7, NULL, 'monofocal', '1 día hábil', 69980, NULL, '', '', 0, 0, '', 'en_laboratorio', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (8, 3, NULL, 'particular', NULL, 1, NULL, 'monofocal', '1 día hábil', 82970, NULL, '', '', 0, 0, '', 'listo', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (9, 3, NULL, 'particular', NULL, 1, 2, 'bifocal', '3 días hábiles', 82980, NULL, '', '', 0, 0, '', 'en_laboratorio', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (10, 4, NULL, 'empresa', NULL, NULL, NULL, '', '1 día hábil', 150950, NULL, '', '', 0, 0, '', 'recibido', 'casilla', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:35:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (11, 5, NULL, 'convenio', NULL, 3, 1, 'monofocal', '1 día hábil', 72970, 1, '', '50 %', 36485, 3, 'Diciembre 2026', 'por_autorizar', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (12, 7, NULL, 'convenio', NULL, 8, 2, 'bifocal', '3 días hábiles', 82980, 3, 'Operaciones mina', 'Operaciones mina · 70 %', 58086, 6, 'Diciembre 2026', 'por_autorizar', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (13, 3, NULL, 'particular', NULL, 1, NULL, 'monofocal', '1 día hábil', 103960, NULL, '', '', 0, 0, '', 'recibido', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 0 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
+INSERT INTO `pedidos_lineapedido` (`pedido_id`, `descripcion`, `monto`) VALUES
+  (1,'Armazón Andes · Negro · M',32990),
+  (1,'Cristales monofocal',29990),
+  (2,'Armazón Atacama · Negro · M',28990),
+  (2,'Cristales monofocal',29990),
+  (2,'Antiempañante',9990),
+  (3,'Armazón Andes · Gris · M',32990),
+  (3,'Cristales bifocal',49990),
+  (4,'Armazón Austral · Negro · M',39990),
+  (4,'Cristales bifocal',49990),
+  (4,'Antirreflejo',14990),
+  (5,'Armazón Pacífico · Negro · M',45990),
+  (5,'Cristales multifocal',89990),
+  (5,'Antirreflejo',14990),
+  (6,'Armazón Atacama · Negro · M',28990),
+  (6,'Cristales monofocal',29990),
+  (7,'Armazón Austral · Negro · M',39990),
+  (7,'Cristales monofocal',29990),
+  (8,'Armazón Austral · Negro · M',39990),
+  (8,'Cristales monofocal',29990),
+  (8,'Filtro de luz azul',12990),
+  (9,'Armazón Andes · Negro · L',32990),
+  (9,'Cristales bifocal',49990),
+  (10,'Cliente Empresa · Andes · Negro · talla M · cristal monofocal',62980),
+  (10,'Carla Vega Muñoz · Atacama · Negro · talla M · cristal monofocal',58980),
+  (10,'Héctor Ramos Cortés · Atacama · Negro · talla L · sin graduación',28990),
+  (11,'Armazón Andes · Negro · M',32990),
+  (11,'Cristales monofocal',29990),
+  (11,'Antiempañante',9990),
+  (12,'Armazón Andes · Negro · L',32990),
+  (12,'Cristales bifocal',49990),
+  (13,'Armazón Pacífico · Negro · M',45990),
+  (13,'Cristales monofocal',29990),
+  (13,'Antirreflejo',14990),
+  (13,'Filtro de luz azul',12990);
+INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, `responsable`) VALUES
+  (1,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (1,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (1,'pago_adelanto','Seña de $31.490 recibida (transferencia)',TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '11:05:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (1,'en_laboratorio','Enviado a Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 269 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (1,'listo','Lentes listos para retiro',TIMESTAMP(CURDATE() - INTERVAL 267 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (1,'pago_saldo','Saldo de $31.490 recibido (efectivo)',TIMESTAMP(CURDATE() - INTERVAL 265 DAY, '11:15:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (1,'retirado','Retirado por el titular · conformidad con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 265 DAY, '11:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 200 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Áreas'),
+  (2,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 200 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Áreas'),
+  (2,'lote','Agregado al lote L-0001',TIMESTAMP(CURDATE() - INTERVAL 199 DAY, '09:40:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'autorizado','Minera Ejemplo autorizó el descuento',TIMESTAMP(CURDATE() - INTERVAL 196 DAY, '15:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'en_laboratorio','Enviado a Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 194 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'listo','Lentes listos para retiro',TIMESTAMP(CURDATE() - INTERVAL 192 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'retirado','Retirado por el titular · conformidad con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 190 DAY, '11:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 150 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
+  (3,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 150 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
+  (3,'lote','Agregado al lote L-0002',TIMESTAMP(CURDATE() - INTERVAL 149 DAY, '09:40:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'autorizado','Empresa Vigente autorizó el descuento',TIMESTAMP(CURDATE() - INTERVAL 146 DAY, '15:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'en_laboratorio','Enviado a Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 144 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'listo','Lentes listos para retiro',TIMESTAMP(CURDATE() - INTERVAL 142 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'retirado','Retirado por el titular · conformidad con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 140 DAY, '11:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 95 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (4,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 95 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (4,'pago_adelanto','Seña de $52.485 recibida (transferencia)',TIMESTAMP(CURDATE() - INTERVAL 95 DAY, '11:05:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'en_laboratorio','Enviado a Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 94 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'listo','Lentes listos para retiro',TIMESTAMP(CURDATE() - INTERVAL 92 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'pago_saldo','Saldo de $52.485 recibido (efectivo)',TIMESTAMP(CURDATE() - INTERVAL 90 DAY, '11:15:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'retirado','Retirado por Marcela Díaz Rojas (familiar del titular) · conformidad con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 90 DAY, '11:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (5,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 40 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (5,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 40 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (5,'pago_adelanto','Seña de $75.485 recibida (transferencia)',TIMESTAMP(CURDATE() - INTERVAL 40 DAY, '11:05:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (5,'en_laboratorio','Enviado a Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 39 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (5,'listo','Lentes listos para retiro',TIMESTAMP(CURDATE() - INTERVAL 37 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (5,'pago_saldo','Saldo de $75.485 recibido (efectivo)',TIMESTAMP(CURDATE() - INTERVAL 35 DAY, '11:15:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (5,'retirado','Retirado por el titular · conformidad con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 35 DAY, '11:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (6,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 12 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
+  (6,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 12 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
+  (6,'lote','Agregado al lote L-0003',TIMESTAMP(CURDATE() - INTERVAL 11 DAY, '09:40:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (6,'rechazado','Empresa Vigente no autorizó el descuento',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '15:20:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (7,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '10:12:00') + INTERVAL 3 HOUR,'Rosa Mamani Quispe'),
+  (7,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '10:15:00') + INTERVAL 3 HOUR,'Rosa Mamani Quispe'),
+  (7,'pago_adelanto','Seña de $34.990 recibida (transferencia)',TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:05:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (7,'en_laboratorio','Enviado a Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (8,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (8,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (8,'pago_adelanto','Seña de $41.485 recibida (transferencia)',TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '11:05:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (8,'en_laboratorio','Enviado a Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 7 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (8,'listo','Lentes listos para retiro',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (9,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (9,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (9,'pago_adelanto','Seña de $41.490 recibida (tarjeta)',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '11:05:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (9,'en_laboratorio','Enviado a Laboratorio Óptico Antofagasta',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (10,'recibido','Pedido grupal recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:30:00') + INTERVAL 3 HOUR,'Cliente Empresa'),
+  (10,'firmado','Presupuesto aceptado por Cliente Empresa (Constructora Ejemplo SpA)',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:35:00') + INTERVAL 3 HOUR,'Cliente Empresa'),
+  (11,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
+  (11,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
+  (12,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Áreas'),
+  (12,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Áreas'),
+  (13,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 0 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (13,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 0 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular');
 
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;

@@ -26,6 +26,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import opciones
+from .models import Pedido
 
 # =============================================================================
 # ESTADOS DEL PEDIDO (RF11) Y OPCIONES DEL PERSONAL
@@ -85,6 +86,21 @@ def guardar(datos):
     ruta.parent.mkdir(parents=True, exist_ok=True)
     with open(ruta, "w", encoding="utf-8") as archivo:
         json.dump(datos, archivo, ensure_ascii=False, indent=2)
+    copiar_estados(datos)
+
+
+def copiar_estados(datos):
+    """
+    Copia al modelo Pedido los estados que cambian aquí (laboratorio, listo,
+    retirado, lotes, cancelado...), para que el historial de la gerente
+    (HU29), que ya lee la base de datos, los vea. Solo los pedidos que se
+    guardaron también en la base (llevan "pedido_id").
+    """
+    estados = {p["pedido_id"]: p["estado"] for p in datos["pedidos"] if p.get("pedido_id")}
+    for pedido in Pedido.objects.filter(pk__in=estados):
+        if pedido.estado != estados[pedido.pk]:
+            pedido.estado = estados[pedido.pk]
+            pedido.save(update_fields=["estado"])
 
 
 def reiniciar():

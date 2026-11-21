@@ -31,6 +31,7 @@ class Pedido(models.Model):
     METODOS_FIRMA = [
         ("dibujo", "Firma dibujada"),
         ("codigo", "Código por correo"),
+        ("casilla", "Casilla de aceptación"),      # pedido grupal de una empresa sin convenio
     ]
     CRISTALES = [(c["valor"], c["nombre"]) for c in opciones.CRISTALES]
     # Los mismos tipos que filtra el historial de la gerente (HU29)
@@ -75,7 +76,7 @@ class Pedido(models.Model):
     estado = models.CharField(max_length=15, choices=ESTADOS, default="recibido")
 
     # Aceptación del presupuesto (HU24): método, fecha, hora y usuario
-    metodo_firma = models.CharField("método de firma", max_length=6, choices=METODOS_FIRMA)
+    metodo_firma = models.CharField("método de firma", max_length=7, choices=METODOS_FIRMA)
     firma_archivo = models.CharField(max_length=40, blank=True, editable=False,
                                      help_text="PNG en privado/firmas/ (archivos_firma.py).")
     codigo_firma = models.ForeignKey("usuarios.CodigoVerificacion", on_delete=models.SET_NULL, null=True, blank=True,

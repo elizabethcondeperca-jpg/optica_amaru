@@ -9,6 +9,9 @@ Deja pedidos, lotes, una garantía y una cita (crear_cita_de_muestra) de las cue
 Calzan con el script .sql de datos ficticios: mismos RUT, nombres, correos
 (alias de la cuenta de pruebas, para que ningún aviso salga a terceros),
 convenios, áreas y recetas (receta_id). Si cambia el script, cambiar aquí.
+Los mismos pedidos están en el script como Pedido (OA-0001 a OA-0013):
+"pedido_id" hace que temporal.guardar() les copie los cambios de estado.
+Por eso este comando va DESPUÉS de importar el script.
 
 Las pruebas NO usan estos datos: usan temporal.datos_de_ejemplo().
 PENDIENTE: borrar junto con temporal.py cuando exista el modelo Pedido.
@@ -77,6 +80,7 @@ def _pedido(numero, dias, cliente, armazon, color, talla, cristal, tratamientos=
     receta_id, receta_nombre = receta or (None, "")
     return {
         "numero": numero,
+        "pedido_id": int(numero.split("-")[1]),       # el Pedido del script .sql
         "fecha": _fecha(dias),
         "cliente": cliente,
         "beneficiario": f"{cliente['nombre']} (titular)",
@@ -309,6 +313,7 @@ def _pedido_grupal(numero, dias, encargado):
     nombre = encargado["nombre"]
     return {
         "numero": numero,
+        "pedido_id": int(numero.split("-")[1]),       # el Pedido del script .sql
         "fecha": _fecha(dias),
         "cliente": encargado,
         "beneficiario": f"{len(trabajadores)} trabajadores de {razon_social}",

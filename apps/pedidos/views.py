@@ -509,7 +509,7 @@ def firmar_presupuesto(request):
         cliente = {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
                    "domicilio": usuario.domicilio, "telefono": usuario.telefono}
         # Guarda el pedido (y la firma dibujada como archivo PNG)
-        nuevo = guardar_pedido(request, pedido, solicitud, datos_pedido_nuevo(
+        nuevo = guardar_pedido(datos_pedido_nuevo(
             request, pedido, solicitud, cliente,
             receta=receta.nombre_original if receta else "",
             receta_id=receta.pk if receta else None,
@@ -519,6 +519,7 @@ def firmar_presupuesto(request):
             aceptado_por_id=usuario.pk,
             presupuesto_huella=huella,
         ),
+            **campos_del_resumen(request, pedido, solicitud),
             cliente=usuario,
             tipo_cliente="convenio" if pedido["con_convenio"] else "particular",
             beneficiario=usuario.beneficiarios.filter(pk=solicitud.get("beneficiario_id")).first(),
@@ -655,14 +656,31 @@ def datos_pedido_nuevo(request, pedido, solicitud, cliente, receta="", receta_id
     }
 
 
-def guardar_pedido(request, pedido, solicitud, datos, **campos):
+def campos_del_resumen(request, pedido, solicitud):
+    """Campos de Pedido que salen del resumen (armar_resumen) y de la solicitud
+    del cliente con cuenta o del invitado: armazón, cristal, montos y firma."""
+    return {
+        "variante": ArmazonVariante.objects.filter(armazon_id=solicitud.get("armazon_id"), color=solicitud.get("color"),
+                                                   talla=solicitud.get("talla")).first(),
+        "cristal": solicitud.get("cristal", ""),
+        "total": pedido["cubre"] + pedido["paga"],
+        "convenio": request.user.convenio if pedido["con_convenio"] else None,
+        "area": pedido["area"],
+        "descuento_texto": pedido["descuento_texto"],
+        "cubre": pedido["cubre"],
+        "metodo_firma": "dibujo" if request.POST.get("metodo") == "dibujo" else "codigo",
+    }
+
+
+def guardar_pedido(datos, **campos):
     """
-    Guarda el pedido firmado en la base de datos (Pedido, sus líneas y su
+    Guarda el pedido aceptado en la base de datos (Pedido, sus líneas y su
     historial) y también en temporal.py, con el mismo número, mientras las
     pantallas sigan leyendo de ahí. Devuelve el diccionario de temporal.py.
 
-    pedido: armar_resumen(). datos: datos_pedido_nuevo(). campos: cliente o
-    invitado, tipo_cliente, receta y lo propio de cada uno (beneficiario, código).
+    datos: el diccionario de temporal.py (datos_pedido_nuevo o el del pedido
+    grupal). campos: los demás campos de Pedido (cliente o invitado,
+    tipo_cliente, total, etc.).
     PENDIENTE (backend): cuando las pantallas lean Pedido, quitar temporal.py de aquí.
     """
     imagen = datos.pop("firma_imagen", "")       # PNG ya validado por validar_firma_dibujada
@@ -674,30 +692,16 @@ def guardar_pedido(request, pedido, solicitud, datos, **campos):
 
     with transaction.atomic():
         nuevo = Pedido.objects.create(
-            pk=numero,
-            variante=ArmazonVariante.objects.filter(armazon_id=solicitud.get("armazon_id"),
-                                                    color=solicitud.get("color"), talla=solicitud.get("talla")).first(),
-            cristal=solicitud.get("cristal", ""),
-            plazo=pedido["plazo"],
-            total=pedido["cubre"] + pedido["paga"],
-            convenio=request.user.convenio if pedido["con_convenio"] else None,
-            area=pedido["area"],
-            descuento_texto=pedido["descuento_texto"],
-            cubre=pedido["cubre"],
-            cuotas=datos["cuotas"],
-            mes_inicio=datos["mes_inicio"],
-            estado=datos["estado"],
-            metodo_firma="dibujo" if request.POST.get("metodo") == "dibujo" else "codigo",
-            firma_archivo=datos["firma_archivo"],
-            **campos,
-        )
+            pk=numero, estado=datos["estado"], plazo=datos["plazo"], cuotas=datos["cuotas"],
+            mes_inicio=datos["mes_inicio"], firma_archivo=datos["firma_archivo"], **campos)
         LineaPedido.objects.bulk_create(
             LineaPedido(pedido=nuevo, descripcion=texto, monto=opciones.pesos_a_numero(monto))
-            for texto, monto in pedido["lineas"])
+            for texto, monto in datos["lineas"])
         for linea in datos["historial"]:
             nuevo.registrar(linea["texto"], linea["responsable"], linea["estado"])
-        # Si temporal.py falla, el pedido tampoco queda en la base
-        return temporal.agregar_pedido(dict(datos, numero=nuevo.numero))
+        # pedido_id: temporal.guardar() copia a la base los cambios de estado.
+        # Si temporal.py falla, el pedido tampoco queda en la base.
+        return temporal.agregar_pedido(dict(datos, numero=nuevo.numero, pedido_id=nuevo.pk))
 
 
 # =============================================================================

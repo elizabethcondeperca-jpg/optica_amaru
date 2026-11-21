@@ -439,6 +439,10 @@ class PedidoEmpresaPruebas(ConDatosTemporales):
         self.assertTrue(pedido["grupal"])
         self.assertEqual(len(pedido["trabajadores"]), 2)
         self.assertEqual(pedido["factura"]["rut"], "76.086.428-5")
+        guardado = Pedido.objects.get()                                 # también en la base
+        self.assertEqual((guardado.numero, guardado.tipo_cliente, guardado.total), (pedido["numero"], "empresa", 50000))
+        self.assertEqual(guardado.metodo_firma, "casilla")
+        self.assertEqual(guardado.lineas.count(), 2)                    # una línea por trabajador
 
     def test_rut_repetido_o_invalido_no_avanza(self):
         datos = {**self.fila(0, "Juan Pérez", "11.111.111-1"), **self.fila(1, "Otro", "11.111.111-1"),
