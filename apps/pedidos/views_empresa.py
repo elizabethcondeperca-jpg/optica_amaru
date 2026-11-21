@@ -22,9 +22,10 @@ muestran cerrados y se pueden cambiar; si la cuenta se creó antes de que el
 registro los pidiera, se piden ahí la primera vez y se guardan en el modelo.
 
 TEMPORAL (frontend): la lista se guarda en la sesión entre el paso 1 y 2, y
-al aceptar el pedido queda en temporal.py como los demás pedidos.
-PENDIENTE (backend · Jorge): modelos Pedido y PedidoTrabajador (o líneas
-del pedido) y la factura.
+al aceptar el pedido se guarda como Pedido (cada trabajador es una
+LineaPedido) y también en temporal.py, como los demás pedidos.
+PENDIENTE (backend): nombre, RUT y receta de cada trabajador en LineaPedido,
+y la factura.
 """
 
 import re
@@ -43,7 +44,7 @@ from apps.usuarios.models import DatosEmpresa
 from apps.usuarios.validadores import normalizar_rut
 
 from . import correos, opciones, temporal
-from .views import solo_clientes
+from .views import guardar_pedido, solo_clientes
 
 # Máximo de trabajadores en un pedido (para que el formulario no se desborde)
 MAXIMO_TRABAJADORES = 60
@@ -335,13 +336,13 @@ def resumen_empresa(request):
             messages.error(request, "Marca la casilla para aceptar el presupuesto.")
             return redirect("pedidos:empresa_resumen")
 
-        # TEMPORAL (frontend): el pedido se guarda en temporal.py.
-        # PENDIENTE (backend · Jorge): Pedido de empresa con sus líneas y la factura.
+        # Se guarda en la base y en temporal.py (views.guardar_pedido).
+        # PENDIENTE (backend): nombre, RUT y receta de cada trabajador en LineaPedido, y la factura.
         usuario = request.user
         nombre = usuario.get_full_name() or usuario.username
         empresa = factura["razon_social"]
         cantidad = pedido["cantidad"]
-        nuevo = temporal.agregar_pedido({
+        nuevo = guardar_pedido({
             "fecha": temporal.hoy(),
             "cliente": {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
                         "domicilio": usuario.domicilio, "telefono": usuario.telefono},
@@ -377,7 +378,7 @@ def resumen_empresa(request):
             "respuesta_empresa": "",
             "boleta": "",
             "notas": "",
-        })
+        }, cliente=usuario, tipo_cliente="empresa", total=pedido["total"], metodo_firma="casilla")
         # El N° del pedido y su detalle llegan al correo del encargado
         correos.enviar_pedido_recibido(request, nuevo, reverse("pedidos:detalle", args=[nuevo["numero"]]))
         request.session["pedido_enviado"] = nuevo

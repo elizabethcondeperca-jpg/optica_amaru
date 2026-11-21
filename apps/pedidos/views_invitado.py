@@ -58,8 +58,8 @@ from apps.usuarios.validadores import normalizar_rut
 from apps.usuarios.views import enmascarar_correo
 
 from . import correos, opciones, temporal
-from .views import (armar_resumen, armazon_elegido, datos_armazon, datos_codigo_firma, datos_pedido_nuevo,
-                    guardar_solicitud, leer_solicitud, linea_de_tiempo, registrar_pago, revisar_firma)
+from .views import (armar_resumen, armazon_elegido, campos_del_resumen, datos_armazon, datos_codigo_firma,
+                    datos_pedido_nuevo, guardar_pedido, guardar_solicitud, leer_solicitud, linea_de_tiempo, registrar_pago, revisar_firma)
 
 
 # =============================================================================
@@ -436,14 +436,15 @@ def firmar_invitado(request):
         persona, receta = guardar_invitado(invitado)
         cliente = {"nombre": persona.get_full_name(), "rut": persona.rut, "correo": persona.correo,
                    "domicilio": "", "telefono": persona.telefono}
-        nuevo = temporal.agregar_pedido(datos_pedido_nuevo(
-            request, pedido, leer_solicitud(request), cliente,
+        solicitud = leer_solicitud(request)
+        nuevo = guardar_pedido(datos_pedido_nuevo(
+            request, pedido, solicitud, cliente,
             receta=receta.nombre_original,
             receta_id=receta.pk,
             invitado=True,                                  # sin cuenta (lo ve el personal)
             invitado_id=persona.pk,
             aviso_datos={"version": invitado["aviso_version"], "fecha": invitado["aviso_fecha"]},
-        ))
+        ), **campos_del_resumen(request, pedido, solicitud), invitado=persona, tipo_cliente="invitado", receta=receta)
         # La receta ya está en la base de datos: si pide otra vez, sube una nueva
         for clave in ("receta_ruta", "receta_nombre", "receta_fecha"):
             invitado.pop(clave)

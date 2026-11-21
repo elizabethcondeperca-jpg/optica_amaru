@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from apps.catalogo.models import Armazon
+from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.convenios import areas as areas_convenio   # HU43
 from apps.pagos.models import DatosTransferencia
 from apps.recetas.forms import BeneficiarioForm, RecetaForm
@@ -41,7 +41,8 @@ from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 from .firma import (comprobar_codigo_firma, enviar_codigo_firma, huella_presupuesto, estado_codigo_firma,)
 from . import correos, opciones, temporal
-from .archivos_firma import carpeta_firmas
+from .archivos_firma import carpeta_firmas, guardar_imagen_firma
+from .models import LineaPedido, Pedido
 
 
 # =============================================================================
@@ -507,9 +508,8 @@ def firmar_presupuesto(request):
         nombre = usuario.get_full_name() or usuario.username
         cliente = {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
                    "domicilio": usuario.domicilio, "telefono": usuario.telefono}
-        # Guarda el pedido temporal. Si se eligió dibujo,
-        # temporal.agregar_pedido() guarda la imagen como archivo PNG.
-        nuevo = temporal.agregar_pedido(datos_pedido_nuevo(
+        # Guarda el pedido (y la firma dibujada como archivo PNG)
+        nuevo = guardar_pedido(datos_pedido_nuevo(
             request, pedido, solicitud, cliente,
             receta=receta.nombre_original if receta else "",
             receta_id=receta.pk if receta else None,
@@ -518,7 +518,15 @@ def firmar_presupuesto(request):
             aceptado_en=timezone.now().isoformat(),
             aceptado_por_id=usuario.pk,
             presupuesto_huella=huella,
-        ))
+        ),
+            **campos_del_resumen(request, pedido, solicitud),
+            cliente=usuario,
+            tipo_cliente="convenio" if pedido["con_convenio"] else "particular",
+            beneficiario=usuario.beneficiarios.filter(pk=solicitud.get("beneficiario_id")).first(),
+            receta=receta,
+            codigo_firma_id=codigo_firma_id,
+            presupuesto_huella=huella,
+        )
         # El N° del pedido y su detalle llegan al correo del cliente
         correos.enviar_pedido_recibido(request, nuevo, reverse("pedidos:detalle", args=[nuevo["numero"]]))
         request.session["pedido_enviado"] = nuevo
@@ -646,6 +654,54 @@ def datos_pedido_nuevo(request, pedido, solicitud, cliente, receta="", receta_id
         "notas": "",
         **extra,
     }
+
+
+def campos_del_resumen(request, pedido, solicitud):
+    """Campos de Pedido que salen del resumen (armar_resumen) y de la solicitud
+    del cliente con cuenta o del invitado: armazón, cristal, montos y firma."""
+    return {
+        "variante": ArmazonVariante.objects.filter(armazon_id=solicitud.get("armazon_id"), color=solicitud.get("color"),
+                                                   talla=solicitud.get("talla")).first(),
+        "cristal": solicitud.get("cristal", ""),
+        "total": pedido["cubre"] + pedido["paga"],
+        "convenio": request.user.convenio if pedido["con_convenio"] else None,
+        "area": pedido["area"],
+        "descuento_texto": pedido["descuento_texto"],
+        "cubre": pedido["cubre"],
+        "metodo_firma": "dibujo" if request.POST.get("metodo") == "dibujo" else "codigo",
+    }
+
+
+def guardar_pedido(datos, **campos):
+    """
+    Guarda el pedido aceptado en la base de datos (Pedido, sus líneas y su
+    historial) y también en temporal.py, con el mismo número, mientras las
+    pantallas sigan leyendo de ahí. Devuelve el diccionario de temporal.py.
+
+    datos: el diccionario de temporal.py (datos_pedido_nuevo o el del pedido
+    grupal). campos: los demás campos de Pedido (cliente o invitado,
+    tipo_cliente, total, etc.).
+    PENDIENTE (backend): cuando las pantallas lean Pedido, quitar temporal.py de aquí.
+    """
+    imagen = datos.pop("firma_imagen", "")       # PNG ya validado por validar_firma_dibujada
+    datos["firma_archivo"] = guardar_imagen_firma(imagen) if imagen else ""
+    # ponytail: el número sale de la base y de temporal.py a la vez para que
+    # coincidan; se simplifica a pk automático al borrar temporal.py.
+    ultimo = Pedido.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+    numero = max(int(temporal.siguiente_numero(temporal.leer()).split("-")[1]), ultimo + 1)
+
+    with transaction.atomic():
+        nuevo = Pedido.objects.create(
+            pk=numero, estado=datos["estado"], plazo=datos["plazo"], cuotas=datos["cuotas"],
+            mes_inicio=datos["mes_inicio"], firma_archivo=datos["firma_archivo"], **campos)
+        LineaPedido.objects.bulk_create(
+            LineaPedido(pedido=nuevo, descripcion=texto, monto=opciones.pesos_a_numero(monto))
+            for texto, monto in datos["lineas"])
+        for linea in datos["historial"]:
+            nuevo.registrar(linea["texto"], linea["responsable"], linea["estado"])
+        # pedido_id: temporal.guardar() copia a la base los cambios de estado.
+        # Si temporal.py falla, el pedido tampoco queda en la base.
+        return temporal.agregar_pedido(dict(datos, numero=nuevo.numero, pedido_id=nuevo.pk))
 
 
 # =============================================================================

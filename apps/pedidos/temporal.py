@@ -26,7 +26,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from . import opciones
-from .archivos_firma import guardar_imagen_firma
+from .models import Pedido
 
 # =============================================================================
 # ESTADOS DEL PEDIDO (RF11) Y OPCIONES DEL PERSONAL
@@ -86,6 +86,21 @@ def guardar(datos):
     ruta.parent.mkdir(parents=True, exist_ok=True)
     with open(ruta, "w", encoding="utf-8") as archivo:
         json.dump(datos, archivo, ensure_ascii=False, indent=2)
+    copiar_estados(datos)
+
+
+def copiar_estados(datos):
+    """
+    Copia al modelo Pedido los estados que cambian aquí (laboratorio, listo,
+    retirado, lotes, cancelado...), para que el historial de la gerente
+    (HU29), que ya lee la base de datos, los vea. Solo los pedidos que se
+    guardaron también en la base (llevan "pedido_id").
+    """
+    estados = {p["pedido_id"]: p["estado"] for p in datos["pedidos"] if p.get("pedido_id")}
+    for pedido in Pedido.objects.filter(pk__in=estados):
+        if pedido.estado != estados[pedido.pk]:
+            pedido.estado = estados[pedido.pk]
+            pedido.save(update_fields=["estado"])
 
 
 def reiniciar():
@@ -224,19 +239,12 @@ def siguiente_numero(datos):
 
 
 def agregar_pedido(pedido):
-    """Guarda el pedido y, si corresponde, su firma como archivo PNG."""
+    """Guarda el pedido. Si ya viene con número (el del modelo Pedido,
+    views.guardar_pedido), usa ese; si no, el siguiente."""
     datos = leer()
     pedido = dict(pedido)
-    pedido["numero"] = siguiente_numero(datos)
-
-    # La imagen llega validada desde firmar_presupuesto.
-    # Se retira del diccionario para no guardar el base64 en el JSON.
-    imagen = pedido.pop("firma_imagen", "")
-
-    if imagen:
-        pedido["firma_archivo"] = guardar_imagen_firma(imagen)
-    else:
-        pedido["firma_archivo"] = ""
+    pedido.setdefault("numero", siguiente_numero(datos))
+    pedido.setdefault("firma_archivo", "")       # el PNG lo guarda views.guardar_pedido
 
     datos["pedidos"].insert(0, pedido)
     guardar(datos)

@@ -19,6 +19,7 @@ from apps.catalogo.models import Armazon, ArmazonVariante
 from apps.recetas.models import ClienteInvitado, Receta
 
 from . import temporal
+from .models import Pedido
 
 DATOS = {"nombres": "Rosa", "apellidos": "Mamani", "rut": "18.765.432-7", "correo": "rosa@correo.cl",
          "telefono": "+56912345678", "acepto_datos": "on"}
@@ -146,6 +147,10 @@ class PedidoInvitadoPruebas(InvitadoBase):
         self.assertFalse(pedido["con_convenio"])
         self.assertEqual(pedido["pago"]["estado"], "falta_adelanto")          # seña del 50 %
         self.assertIn("version", pedido["aviso_datos"])                      # Ley N° 21.719
+        guardado = Pedido.objects.get()                                       # también en la base
+        self.assertEqual((guardado.numero, guardado.tipo_cliente), (pedido["numero"], "invitado"))
+        self.assertEqual(guardado.invitado.rut, pedido["cliente"]["rut"])
+        self.assertIsNone(guardado.cliente)
 
         # El N° del pedido y su detalle llegan al correo
         correo = mail.outbox[-1]
