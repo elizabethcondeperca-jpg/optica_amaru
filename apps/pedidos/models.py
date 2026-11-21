@@ -33,6 +33,13 @@ class Pedido(models.Model):
         ("codigo", "Código por correo"),
     ]
     CRISTALES = [(c["valor"], c["nombre"]) for c in opciones.CRISTALES]
+    # Los mismos tipos que filtra el historial de la gerente (HU29)
+    TIPOS_CLIENTE = [
+        ("particular", "Particular"),
+        ("convenio", "Convenio"),
+        ("empresa", "Empresa sin convenio"),
+        ("invitado", "Sin cuenta (invitado)"),
+    ]
 
     # Quién pide: un cliente con cuenta o un invitado, uno de los dos.
     # PROTECT: el registro se conserva al menos un año (RNF9).
@@ -40,6 +47,8 @@ class Pedido(models.Model):
                                 related_name="pedidos")
     invitado = models.ForeignKey("recetas.ClienteInvitado", on_delete=models.PROTECT, null=True, blank=True,
                                  related_name="pedidos")
+    # Se guarda al firmar: el tipo de la cuenta puede cambiar después
+    tipo_cliente = models.CharField("tipo de cliente", max_length=10, choices=TIPOS_CLIENTE)
     # Vacío si los lentes son para el titular (HU08)
     beneficiario = models.ForeignKey("recetas.Beneficiario", on_delete=models.PROTECT, null=True, blank=True,
                                      related_name="pedidos")

@@ -13,7 +13,7 @@ class PedidoModeloTests(TestCase):
             username="15.234.678-9", password="x", email="c@correo.cl", first_name="Ana", last_name="Soto")
 
     def nuevo(self, **datos):
-        datos = {"cliente": self.cliente, "total": 70000, "plazo": "1 día hábil", "metodo_firma": "dibujo", **datos}
+        datos = {"cliente": self.cliente, "tipo_cliente": "particular", "total": 70000, "plazo": "1 día hábil", "metodo_firma": "dibujo", **datos}
         return Pedido.objects.create(**datos)
 
     def test_numero_y_montos(self):

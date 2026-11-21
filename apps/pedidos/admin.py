@@ -16,7 +16,7 @@ class HistorialPedidoEnLinea(admin.TabularInline):
 
 @admin.register(Pedido)
 class PedidoAdmin(admin.ModelAdmin):
-    list_display = ["__str__", "estado", "total", "aceptado_en"]
-    list_filter = ["estado", "convenio"]
+    list_display = ["__str__", "tipo_cliente", "estado", "total", "aceptado_en"]
+    list_filter = ["estado", "tipo_cliente", "convenio"]
     search_fields = ["cliente__username", "invitado__rut", "boleta"]
     inlines = [LineaPedidoEnLinea, HistorialPedidoEnLinea]
