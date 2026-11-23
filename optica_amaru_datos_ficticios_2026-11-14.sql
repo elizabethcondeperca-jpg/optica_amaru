@@ -6,6 +6,8 @@
 -- Actualizado el 20-11-2026: los 13 pedidos de muestra ya están en la base de
 -- datos (modelos Pedido, LineaPedido e HistorialPedido, migraciones 0001 y 0002
 -- de apps/pedidos).
+-- Actualizado el 23-11-2026: agrega la columna tipo_cliente si falta (error
+-- #1054 "No se reconoce la columna 'tipo_cliente'").
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -46,6 +48,13 @@
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
+
+-- Bases que migraron con la primera versión de pedidos/0001_initial (commit
+-- 4b715e1) no tienen la columna tipo_cliente. Si ya existe, no hace nada.
+-- Va antes de START TRANSACTION porque un ALTER TABLE confirma la transacción.
+ALTER TABLE pedidos_pedido
+  ADD COLUMN IF NOT EXISTS tipo_cliente varchar(10) NOT NULL DEFAULT '' AFTER id;
+
 START TRANSACTION;
 
 -- Datos anteriores (orden: primero lo que depende de otras tablas)
