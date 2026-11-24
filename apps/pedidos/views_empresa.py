@@ -23,8 +23,9 @@ registro los pidiera, se piden ahí la primera vez y se guardan en el modelo.
 
 La lista va en la sesión entre el paso 1 y 2. Al aceptar se guarda como
 Pedido: cada trabajador es una LineaPedido con su nombre, RUT y receta.
-Los datos de la factura salen de DatosEmpresa (presentar.py).
-PENDIENTE (backend): N° de la factura.
+Al aceptar, los datos de la factura se copian al Pedido (factura_*): si la
+empresa cambia DatosEmpresa después, el pedido guarda los que aceptó. El N°
+de factura lo anota el personal en el detalle del pedido (Pedido.boleta).
 """
 
 import re
@@ -346,6 +347,7 @@ def resumen_empresa(request):
                        ("firmado", f"Presupuesto aceptado por {nombre} ({empresa})", nombre)],
             cliente=usuario, tipo_cliente="empresa", total=pedido["total"], plazo=pedido["plazo"],
             metodo_firma="casilla",
+            **{f"factura_{campo}": factura[campo] for campo in ("rut", "razon_social", "giro", "direccion")},
         )
         # El N° del pedido y su detalle llegan al correo del encargado
         correos.enviar_pedido_recibido(request, nuevo, reverse("pedidos:detalle", args=[nuevo.numero]))

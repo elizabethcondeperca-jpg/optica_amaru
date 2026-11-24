@@ -505,6 +505,15 @@ class PedidoEmpresaPruebas(ConCarpeta):
         self.assertEqual(guardado.lineas.count(), 2)                    # una línea por trabajador
         self.assertEqual(list(guardado.lineas.values_list("trabajador_rut", flat=True)), ["11.111.111-1", "22.222.222-2"])
 
+    def test_la_factura_del_pedido_no_cambia_si_la_empresa_cambia_sus_datos(self):
+        self.client.post(reverse("pedidos:empresa"), self.fila(0, "Juan Pérez", "11.111.111-1"))
+        self.client.post(reverse("pedidos:empresa_resumen"), {"acepto": "1"})
+        guardado = Pedido.objects.get()
+        self.assertEqual((guardado.factura_rut, guardado.factura_razon_social), ("76.086.428-5", "Constructora Andes SpA"))
+        DatosEmpresa.objects.filter(usuario=self.encargado).update(razon_social="Nombre nuevo SpA")
+        factura = presentar.pedidos_del_cliente(self.encargado)[0]["factura"]
+        self.assertEqual((factura["razon_social"], factura["giro"]), ("Constructora Andes SpA", "Construcción"))
+
     def test_rut_repetido_o_invalido_no_avanza(self):
         datos = {**self.fila(0, "Juan Pérez", "11.111.111-1"), **self.fila(1, "Otro", "11.111.111-1"),
                  **self.fila(2, "Sin RUT", "123")}
