@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.pedidos.tests import ConCarpeta, ConDatosDelScript, cuenta
 
 from .forms import RecetaForm
-from .models import Beneficiario, Receta
+from .models import Beneficiario, ClienteInvitado, Receta
 
 
 class MiRecetaPruebas(ConCarpeta):
@@ -95,6 +95,20 @@ class RecetasPorRevisarPruebas(ConCarpeta):
         self.assertEqual(mail.outbox[0].to, ["a@correo.cl"])
         self.assertIn("tu receta", mail.outbox[0].body)
         self.assertIn("wa.me", mail.outbox[0].body)
+        self.assertIn("/citas/nueva/", mail.outbox[0].body)
+
+    def test_al_invitado_solo_le_da_el_whatsapp(self):
+        """El invitado no tiene cuenta: el correo no trae el enlace para agendar en la app."""
+        ahora = timezone.now()
+        invitado = ClienteInvitado.objects.create(
+            nombres="Pía", apellidos="Rojas", rut="11.111.111-1", correo="pia@correo.cl", telefono="912345678",
+            correo_verificado_en=ahora, datos_personales_version="1", datos_personales_leidos_en=ahora)
+        self.antigua.titular, self.antigua.invitado = None, invitado
+        self.antigua.save()
+        self.client.post(reverse("recetas:marcar", args=[self.antigua.pk]), {"estado": "vencida"})
+        self.assertEqual(mail.outbox[0].to, ["pia@correo.cl"])
+        self.assertIn("wa.me", mail.outbox[0].body)
+        self.assertNotIn("/citas/nueva/", mail.outbox[0].body)
 
     def test_receta_vencida_de_una_carga_la_nombra(self):
         Receta.objects.filter(pk=self.reciente.pk).update(fecha_emision=date.today() - timedelta(days=400))
