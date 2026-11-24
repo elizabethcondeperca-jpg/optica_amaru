@@ -62,7 +62,7 @@ class Pedido(models.Model):
     # ahí cada trabajador es una línea del presupuesto.
     variante = models.ForeignKey("catalogo.ArmazonVariante", on_delete=models.PROTECT, null=True, blank=True,
                                  related_name="pedidos", verbose_name="armazón")
-    cristal = models.CharField(max_length=12, blank=True, help_text="OpcionLente.valor del cristal.")
+    cristal = models.CharField(max_length=20, blank=True, help_text="OpcionLente.valor del cristal.")
     plazo = models.CharField("plazo de entrega", max_length=30, help_text="Según el tipo de cristal (RF13).")
 
     # Montos en pesos al firmar (HU14, HU15)
@@ -387,7 +387,7 @@ class OpcionLente(models.Model):
     TIPOS = [("cristal", "Cristal"), ("tratamiento", "Tratamiento")]
 
     tipo = models.CharField(max_length=11, choices=TIPOS)
-    valor = models.SlugField(max_length=12, unique=True, editable=False, help_text="Lo que guarda el pedido.")
+    valor = models.SlugField(max_length=20, unique=True, editable=False, help_text="Lo que guarda el pedido.")
     nombre = models.CharField(max_length=40)
     detalle = models.CharField(max_length=80, blank=True)
     precio = models.PositiveIntegerField("precio (CLP)")

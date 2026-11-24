@@ -52,7 +52,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('tipo', models.CharField(choices=[('cristal', 'Cristal'), ('tratamiento', 'Tratamiento')], max_length=11)),
-                ('valor', models.SlugField(editable=False, help_text='Lo que guarda el pedido.', max_length=12, unique=True)),
+                ('valor', models.SlugField(editable=False, help_text='Lo que guarda el pedido.', max_length=20, unique=True)),
                 ('nombre', models.CharField(max_length=40)),
                 ('detalle', models.CharField(blank=True, max_length=80)),
                 ('precio', models.PositiveIntegerField(verbose_name='precio (CLP)')),
@@ -69,7 +69,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='pedido',
             name='cristal',
-            field=models.CharField(blank=True, help_text='OpcionLente.valor del cristal.', max_length=12),
+            field=models.CharField(blank=True, help_text='OpcionLente.valor del cristal.', max_length=20),
         ),
         migrations.RunPython(cargar, migrations.RunPython.noop),
     ]
