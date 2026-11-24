@@ -10,9 +10,10 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from . import presentar
 from .models import Pedido
 from .tests import ConDatosDelScript, cuenta
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 
 from apps.convenios.models import Convenio
 from apps.recetas.models import Cita, HoraBloqueada, Operativo
@@ -156,6 +157,35 @@ class HorarioDeCitasPruebas(ClienteBase):
         dia = self.client.get(reverse("pedidos:horario_citas")).context["dias"][0]
         self.assertTrue(dia["activo"])
         self.assertEqual([h["hora"] for h in dia["horas"] if not h["activa"]], ["10:30"])
+
+    def ajustar(self, desde, hasta):
+        self.client.force_login(self.gerente)
+        respuesta = self.client.post(reverse("pedidos:horario_citas"),
+                                     {"accion": "ajustar", "dia": self.dia["valor"], "desde": desde, "hasta": hasta},
+                                     follow=True)
+        self.client.force_login(self.cliente)
+        return respuesta
+
+    def test_abrir_mas_tarde_y_cerrar_mas_temprano(self):
+        self.horario("desactivar", "14:00")                       # ya apagada: se mantiene
+        self.ajustar("12:00", "16:30")
+        libres = self.libres()
+        self.assertEqual((libres[0], libres[-1]), ("12:00", "16:30"))
+        self.assertNotIn("14:00", libres)
+
+    def test_no_ajusta_con_citas_fuera_del_horario(self):
+        self.agendar(dia=self.dia["valor"], hora="10:00")
+        self.assertContains(self.ajustar("11:00", "18:30"), "tiene 1 cita(s) fuera de ese horario")
+        self.assertFalse(HoraBloqueada.objects.exists())
+
+    def test_ajuste_al_reves_no_se_guarda(self):
+        self.assertContains(self.ajustar("16:00", "12:00"), "no sea posterior")
+        self.assertFalse(HoraBloqueada.objects.exists())
+
+    def test_feriados_no_son_dias_habiles(self):
+        self.assertFalse(presentar.es_dia_habil(date(2026, 12, 8)))                     # Inmaculada Concepción
+        self.assertEqual(presentar.sumar_dias_habiles(date(2026, 12, 7), 1), date(2026, 12, 9))
+        self.assertTrue(all(presentar.es_dia_habil(d) for d in dias_habiles()))
 
     def test_solo_la_gerente(self):
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")

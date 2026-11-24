@@ -37,6 +37,9 @@
 {#   dia    = valor del día ("2026-11-25")                                 #}
 {#   hora   = "10:30" para una hora; vacío o sin enviar = el día completo  #}
 {#   motivo = opcional al desactivar (ej. "Capacitación"), máx. 100        #}
+{# Abrir más tarde o cerrar más temprano un día (POST):                    #}
+{#   accion = ajustar, dia, desde y hasta = "HH:MM" de "horas" (hasta es   #}
+{#   la última hora con citas). Desactiva las horas fuera de ese rango.    #}
 {# Vuelve a esta página con el día abierto (?dia=..., abierto) y un      #}
 {# mensaje (messages): éxito o error.                                      #}
 {# No deja desactivar un día u hora con citas agendadas (citas > 0): hay   #}
@@ -46,7 +49,7 @@
   <div class="admin__cabecera">
     <a href="{% url 'usuarios:inicio_gerencia' %}" class="admin__volver">{% include "iconos/flecha_izquierda.svg" %} Panel de gerencia</a>
     <h1 id="titulo-horario" class="admin__titulo">Horario de citas</h1>
-    <p class="admin__intro">La óptica atiende de lunes a viernes, de 10:00 a 18:30. Abre un día para desactivar una hora o el día completo (por ejemplo, por una capacitación).</p>
+    <p class="admin__intro">La óptica atiende de lunes a viernes (sin feriados), de 10:00 a 18:30. Abre un día para desactivar una hora, cambiar a qué hora empiezan o terminan las citas, o cerrar el día completo.</p>
     <a href="{% url 'pedidos:operativos_citas' %}" class="boton boton--secundario admin__accion">
       {% include "iconos/calendario.svg" %} Operativos en terreno
     </a>
@@ -95,6 +98,23 @@
                 </form>
               {% endfor %}
             </div>
+
+            <form method="post" class="horario__dia-completo">
+              {% csrf_token %}
+              <input type="hidden" name="dia" value="{{ dia.valor }}">
+              <input type="hidden" name="accion" value="ajustar">
+              <label>Primera cita
+                <select name="desde" class="formulario__control">
+                  {% for h in horas %}<option value="{{ h }}"{% if forloop.first %} selected{% endif %}>{{ h }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Última cita
+                <select name="hasta" class="formulario__control">
+                  {% for h in horas %}<option value="{{ h }}"{% if forloop.last %} selected{% endif %}>{{ h }}</option>{% endfor %}
+                </select>
+              </label>
+              <button type="submit" class="boton boton--secundario">Cambiar el horario del día</button>
+            </form>
           {% endif %}
 
           <form method="post" class="horario__dia-completo">

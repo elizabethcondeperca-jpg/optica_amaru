@@ -10,11 +10,12 @@ Del personal:
     personal/citas/         la agenda de los próximos días: marcar "Atendida",
                             "No asistió" o "Cancelada"
 De la gerente:
-    personal/citas/horario/     desactivar y volver a activar días u horas
+    personal/citas/horario/     desactivar y volver a activar días u horas, o
+                                cambiar a qué hora empiezan y terminan las citas de un día
     personal/citas/operativos/  programar operativos en terreno (Operativo)
 
-Horario: de lunes a viernes, de 10:00 a 18:30, cada 30 minutos, con una
-cita por hora. Se puede agendar desde mañana y hasta 30 días después, menos
+Horario: de lunes a viernes sin feriados, de 10:00 a 18:30, cada 30
+minutos, con una cita por hora. Se puede agendar desde mañana y hasta 30 días después, menos
 los días y horas que desactivó la gerente (HoraBloqueada).
 Operativo en terreno: el cliente con convenio ve los de su convenio y puede
 agendar ahí (citas/nueva/?operativo=<id>), hasta "cupo" citas por hora.
@@ -59,10 +60,10 @@ def hhmm(hora):
 
 
 def dias_habiles():
-    """De lunes a viernes, desde mañana hasta DIAS_ADELANTE días después."""
+    """De lunes a viernes sin feriados, desde mañana hasta DIAS_ADELANTE días después."""
     hoy = timezone.localdate()
     dias = (hoy + timedelta(days=n) for n in range(1, DIAS_ADELANTE + 1))
-    return [dia for dia in dias if dia.weekday() < 5]
+    return [dia for dia in dias if presentar.es_dia_habil(dia)]
 
 
 def citas_en_la_optica():
@@ -307,8 +308,33 @@ def agenda(request):
 # =============================================================================
 # GERENCIA: desactivar y activar días u horas
 # =============================================================================
+def ajustar_horario(request):
+    """Un día que se abre más tarde o se cierra más temprano: desactiva las horas antes de
+    "desde" y después de "hasta" (la última hora con citas). Las de en medio no se tocan."""
+    dia = next((d for d in dias_habiles() if d.isoformat() == request.POST.get("dia")), None)
+    horas = horas_del_dia()
+    desde, hasta = request.POST.get("desde"), request.POST.get("hasta")
+    if dia is None or desde not in horas or hasta not in horas or desde > hasta:
+        messages.error(request, "Elige un día y una primera cita que no sea posterior a la última.")
+        return redirect("pedidos:horario_citas")
+
+    fuera = [time.fromisoformat(h) for h in horas if h < desde or h > hasta]
+    cuantas = citas_en_la_optica().filter(dia=dia, hora__in=fuera).count()
+    if cuantas:
+        messages.error(request, f"No se puede cambiar el horario del {texto_dia(dia)}: tiene {cuantas} cita(s) "
+                                "fuera de ese horario. Cancélalas primero desde la agenda.")
+    else:
+        motivo = request.POST.get("motivo", "").strip()[:100] or f"Atención de {desde} a {hasta}"
+        for hora in fuera:
+            HoraBloqueada.objects.get_or_create(dia=dia, hora=hora, defaults={"motivo": motivo, "creada_por": request.user})
+        messages.success(request, f"El {texto_dia(dia)} se agendan citas de {desde} a {hasta}.")
+    return redirect(f"{reverse('pedidos:horario_citas')}?dia={dia.isoformat()}#dia-{dia.isoformat()}")
+
+
 @solo_gerente
 def horario_citas(request):
+    if request.method == "POST" and request.POST.get("accion") == "ajustar":
+        return ajustar_horario(request)
     if request.method == "POST":
         accion = request.POST.get("accion")
         dia = next((d for d in dias_habiles() if d.isoformat() == request.POST.get("dia")), None)
@@ -350,7 +376,7 @@ def horario_citas(request):
                      "citas": sum(h["citas"] for h in horas), "apagadas": sum(not h["activa"] for h in horas),
                      "horas": horas})
     return render(request, "citas/horario.html", {"dias": dias, "abierto": request.GET.get("dia"),
-                                                  "panel": panel_de(request.user)})
+                                                  "horas": horas_del_dia(), "panel": panel_de(request.user)})
 
 
 # =============================================================================
