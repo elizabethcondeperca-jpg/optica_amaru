@@ -32,7 +32,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import opciones
-from .models import ArchivoGarantia, Garantia, HistorialGarantia, Pedido, Retiro
+from .models import ArchivoGarantia, Garantia, HistorialGarantia, Pedido, PoliticaGarantia, Retiro
 from .views import solo_clientes
 from .views_personal import panel_de, solo_personal
 
@@ -60,7 +60,12 @@ ACCIONES = [
     "Ajuste en la óptica",
 ]
 
-MESES_GARANTIA = 6
+MESES_GARANTIA = 6          # si la gerente no ha dejado ninguna garantía activa
+
+
+def meses_garantia():
+    """Hasta cuántos meses desde el retiro se puede reclamar: el plazo más largo de las garantías activas."""
+    return max(PoliticaGarantia.objects.filter(activa=True).values_list("meses", flat=True), default=MESES_GARANTIA)
 FILTROS = [
     ("abiertas", "Abiertas"),
     ("en_laboratorio", "En laboratorio"),
@@ -200,17 +205,19 @@ def mis_garantias(request):
 
     return render(request, "garantia/mis_garantias.html", {
         "garantias": [_presentar_garantia(g) for g in registros],
-        "meses": MESES_GARANTIA,
+        "meses": meses_garantia(),
+        "politicas": PoliticaGarantia.objects.filter(activa=True),
     })
 
 
 @solo_clientes
 def nueva_garantia(request):
-    """Formulario del reclamo: solo pedidos del cliente retirados hace menos de 6 meses."""
+    """Formulario del reclamo: solo pedidos del cliente retirados dentro del plazo de garantía."""
+    meses = meses_garantia()
     pedidos_retirados = (
         Pedido.objects
         .filter(cliente=request.user, estado="retirado",
-                retiro__fecha__gte=_hace_meses(timezone.localtime(), MESES_GARANTIA))
+                retiro__fecha__gte=_hace_meses(timezone.localtime(), meses))
         .select_related("retiro")
         .prefetch_related("lineas")
         .order_by("-retiro__fecha")
@@ -286,7 +293,7 @@ def nueva_garantia(request):
         "errores": errores,
         "datos": request.POST,
         "elegido": request.GET.get("pedido", ""),
-        "meses": MESES_GARANTIA,
+        "meses": meses,
     })
 
 

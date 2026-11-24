@@ -212,8 +212,7 @@ class Receta(models.Model):
         return datos if tiene_algo else None
 
     def como_dict(self):
-        """Los datos que usan las plantillas (fechas como texto), con la misma
-        forma que tenían las recetas temporales del Ciclo 2."""
+        """Los datos que usan las plantillas (fechas como texto)."""
         persona = self.beneficiario
         if self.invitado:
             titular, rut = f"{self.invitado.get_full_name()} (sin cuenta)", self.invitado.rut
@@ -222,7 +221,7 @@ class Receta(models.Model):
         return {
             "pk": self.pk,
             "archivo": self.nombre_original,
-            "url": reverse("recetas:ver", args=[self.pk]),      # vista protegida (las temporales no tienen)
+            "url": reverse("recetas:ver", args=[self.pk]),      # vista protegida: solo el dueño y el personal
             "emitida": f"{self.fecha_emision:%d/%m/%Y}",
             "vence": f"{self.vence():%d/%m/%Y}",
             "vencida": self.esta_vencida(),
@@ -285,7 +284,7 @@ class Cita(models.Model):
     class Meta:
         ordering = ["dia", "hora"]
 
-    # Mismos nombres que usaban las citas TEMPORALES en las plantillas
+    # Los nombres que leen las plantillas
     @property
     def numero(self):
         return f"C-{self.pk:04d}"

@@ -1,9 +1,8 @@
 """Los pedidos y lotes de la base de datos como los leen las plantillas.
 
-Las plantillas se hicieron con los datos de temporal.py (diccionarios con
-textos ya formateados: "fecha", "total_clp", "pago", "orden"...). Este
-archivo arma esos mismos diccionarios desde los modelos, para no cambiar
-las plantillas. Para guardar se usan los modelos directamente.
+Las plantillas reciben diccionarios con textos ya formateados ("fecha",
+"total_clp", "pago", "orden"...). Este archivo los arma desde los modelos;
+para guardar se usan los modelos directamente.
 """
 
 from datetime import timedelta
@@ -38,7 +37,7 @@ def dia(momento):
 
 
 def dia_y_hora(momento):
-    """"24/11 · 16:05" (como el historial de temporal.py)."""
+    """"24/11 · 16:05" (fecha y hora del historial)."""
     return timezone.localtime(momento).strftime("%d/%m · %H:%M") if momento else ""
 
 
@@ -121,7 +120,7 @@ def paso(linea):
 
 
 def pedido_dict(pedido):
-    """Todo lo que muestran las plantillas de un pedido (mismas claves que temporal.py)."""
+    """Todo lo que muestran las plantillas de un pedido (las claves que leen las plantillas)."""
     persona = pedido.comprador()
     lineas = list(pedido.lineas.all())
     historial = list(pedido.historial.all())

@@ -58,7 +58,7 @@ def nombres_del_personal(actual=""):
     Usuario = get_user_model()
     nombres = [u.get_full_name() or u.username
                for u in Usuario.objects.filter(rol__in=["trabajador", "gerente"], is_active=True).order_by("first_name")]
-    if actual and actual not in nombres:          # responsables de los datos de ejemplo
+    if actual and actual not in nombres:          # responsable que ya no está activo
         nombres.insert(0, actual)
     return nombres
 

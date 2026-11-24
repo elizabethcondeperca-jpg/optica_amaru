@@ -1,7 +1,6 @@
 """Recetas: la del cliente (HU05) y la revisión de la óptica (HU06).
 
-Las plantillas reciben cada receta como diccionario (Receta.como_dict),
-con la misma forma que tenían los datos temporales.
+Las plantillas reciben cada receta como diccionario (Receta.como_dict).
 """
 
 from django.contrib import messages

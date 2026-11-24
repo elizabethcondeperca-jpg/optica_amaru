@@ -8,8 +8,8 @@ from django.conf import settings
 
 
 def carpeta_firmas():
-    # Fuera de MEDIA_ROOT: no se publica mediante MEDIA_URL.
-    return Path(settings.BASE_DIR) / "privado" / "firmas"
+    # Fuera de MEDIA_ROOT: no se publica mediante MEDIA_URL (settings.CARPETA_FIRMAS).
+    return Path(settings.CARPETA_FIRMAS)
 
 
 def guardar_imagen_firma(imagen_validada):

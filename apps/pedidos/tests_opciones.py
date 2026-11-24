@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from . import opciones
-from .models import Laboratorio, OpcionLente
+from .models import Laboratorio, OpcionLente, PoliticaGarantia
 
 
 class OpcionesPruebas(TestCase):
@@ -44,6 +44,19 @@ class OpcionesPruebas(TestCase):
         laboratorio = Laboratorio.objects.get(nombre="Lab Norte")
         self.client.post(reverse("pedidos:opciones_estado", args=["laboratorio", laboratorio.pk]))
         self.assertNotIn("Lab Norte", opciones.laboratorios())
+
+    def test_agregar_editar_y_desactivar_una_garantia(self):
+        self.assertEqual(PoliticaGarantia.objects.get().meses, 6)               # la que carga la migración
+        datos = {"nombre": "Armazón", "cobertura": "Soldaduras y bisagras.", "meses": 12}
+        self.assertRedirects(self.client.post(reverse("pedidos:garantias_nueva"), datos), reverse("pedidos:opciones"))
+        nueva = PoliticaGarantia.objects.get(nombre="Armazón")
+        self.client.post(reverse("pedidos:garantias_editar", args=[nueva.pk]), {**datos, "meses": 18})
+        nueva.refresh_from_db()
+        self.assertEqual(nueva.meses, 18)
+        self.client.post(reverse("pedidos:opciones_estado", args=["garantia", nueva.pk]))
+        nueva.refresh_from_db()
+        self.assertFalse(nueva.activa)
+        self.assertContains(self.client.post(reverse("pedidos:garantias_nueva"), {**datos, "meses": 0}), "entre 1 y 60")
 
     def test_solo_la_gerente(self):
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador",

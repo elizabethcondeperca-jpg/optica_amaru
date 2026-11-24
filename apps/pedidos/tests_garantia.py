@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import opciones
-from .models import Pedido, Garantia, Retiro
+from .models import Pedido, Garantia, PoliticaGarantia, Retiro
 from .views_garantia import _hace_meses
 
 class GarantiaPruebas(TestCase):
@@ -73,6 +73,21 @@ class GarantiaPruebas(TestCase):
         self.retirado_hace(200)
         self.assertContains(self.reclamar(), "lentes que ya retiraste")
         self.assertFalse(Garantia.objects.exists())
+
+    def test_el_cliente_ve_las_garantias_de_la_optica(self):
+        PoliticaGarantia.objects.create(nombre="Armazón", cobertura="Soldaduras y bisagras.", meses=12)
+        PoliticaGarantia.objects.create(nombre="Antigua", cobertura="x", meses=24, activa=False)
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get(reverse("pedidos:mis_garantias"))
+        self.assertContains(respuesta, "Soldaduras y bisagras.")
+        self.assertNotContains(respuesta, "Antigua")
+        self.assertEqual(respuesta.context["meses"], 12)
+
+    def test_una_garantia_mas_larga_alarga_el_plazo(self):
+        self.retirado_hace(300)
+        self.assertContains(self.reclamar(), "lentes que ya retiraste")         # con la de 6 meses
+        PoliticaGarantia.objects.create(nombre="Armazón", cobertura="Soldaduras.", meses=12)
+        self.assertRedirects(self.reclamar(), reverse("pedidos:mis_garantias"))
 
     def test_muestra_la_fecha_del_retiro(self):
         self.retirado_hace(10)

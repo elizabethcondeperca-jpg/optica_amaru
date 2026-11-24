@@ -21,7 +21,9 @@
 {# GARANTÍA: MIS RECLAMOS (HU17) · apps/pedidos/views_garantia.py          #}
 {#   garantias: reclamos del cliente con numero, fecha, pedido, motivo,    #}
 {#     estado, estado_texto, laboratorio, accion, respuesta e historial.   #}
-{#   meses: meses de garantía desde el retiro.                             #}
+{#   meses: meses de garantía desde el retiro (el plazo más largo).        #}
+{#   politicas: garantías de la óptica (nombre, cobertura, meses), las     #}
+{#     define la gerente. PENDIENTE (frontend · Elizabeth): diseño.        #}
 {# ======================================================================= #}
 <section class="garantia" aria-labelledby="titulo-garantia">
 
@@ -33,6 +35,17 @@
       <p class="garantia__texto">Si tienen un problema dentro de {{ meses }} meses desde que los retiraste, cuéntanos y la óptica lo revisa.</p>
     </div>
   </div>
+
+  {% if politicas %}
+    <ul class="garantia__politicas">
+      {% for politica in politicas %}
+        <li>
+          <strong>{{ politica.nombre }}</strong> · {{ politica.meses }} meses desde el retiro
+          <p class="garantia__texto">{{ politica.cobertura|linebreaksbr }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
 
   <a href="{% url 'pedidos:nueva_garantia' %}" class="boton boton--principal">{% include "iconos/mas.svg" %} Nuevo reclamo</a>
 

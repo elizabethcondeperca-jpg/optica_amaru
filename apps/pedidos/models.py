@@ -422,3 +422,24 @@ class Laboratorio(models.Model):
 
     def __str__(self):
         return self.nombre
+
+
+class PoliticaGarantia(models.Model):
+    """Garantía que ofrece la óptica (qué cubre y por cuántos meses desde el retiro).
+
+    La define la gerente y el cliente la ve en "Garantía". Se puede reclamar
+    hasta el plazo más largo de las activas; la óptica revisa cada caso.
+    """
+
+    nombre = models.CharField(max_length=60)
+    cobertura = models.TextField("qué cubre y qué no")
+    meses = models.PositiveSmallIntegerField("meses desde el retiro")
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "garantía de la óptica"
+        verbose_name_plural = "garantías de la óptica"
+
+    def __str__(self):
+        return f"{self.nombre} ({self.meses} meses)"

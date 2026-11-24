@@ -156,6 +156,11 @@ STATICFILES_DIRS = [BASE_DIR / "estaticos"]
 # Archivos que suben los usuarios (recetas, fotos de garantía)
 MEDIA_URL = "multimedia/"
 MEDIA_ROOT = BASE_DIR / "multimedia"
+# Firmas dibujadas: fuera de MEDIA_ROOT para que no tengan URL pública
+CARPETA_FIRMAS = BASE_DIR / "privado" / "firmas"
+
+# Las pruebas guardan los archivos en una carpeta temporal (apps/nucleo/pruebas.py)
+TEST_RUNNER = "apps.nucleo.pruebas.EjecutorPruebas"
 
 
 # =============================================================================

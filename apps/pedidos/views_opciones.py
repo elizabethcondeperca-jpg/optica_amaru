@@ -1,13 +1,15 @@
-"""Cristales, tratamientos y laboratorios que edita la gerente (antes fijos en opciones.py).
+"""Cristales, tratamientos, laboratorios y garantías que edita la gerente.
 
     personal/opciones/                      la lista, con "Agregar laboratorio"
     personal/opciones/nueva/?tipo=cristal   agregar un cristal o tratamiento
     personal/opciones/<pk>/editar/          editar nombre, detalle, precio y plazo
+    personal/opciones/garantias/nueva/      agregar una garantía de la óptica
+    personal/opciones/garantias/<pk>/editar/ editar qué cubre y por cuántos meses
     personal/opciones/<modelo>/<pk>/estado/ desactivar o activar (no se borran)
 
 Los pedidos ya firmados no cambian: copian el nombre y el precio al firmarse.
 Lo desactivado deja de ofrecerse al pedir lentes o al elegir el laboratorio.
-Modelos: OpcionLente y Laboratorio (models.py).
+Modelos: OpcionLente, Laboratorio y PoliticaGarantia (models.py).
 """
 
 from django import forms
@@ -18,7 +20,7 @@ from django.views.decorators.http import require_POST
 
 from apps.usuarios.decoradores import solo_gerente
 
-from .models import Laboratorio, OpcionLente
+from .models import Laboratorio, OpcionLente, PoliticaGarantia
 
 
 class OpcionLenteForm(forms.ModelForm):
@@ -48,6 +50,24 @@ class OpcionLenteForm(forms.ModelForm):
         return datos
 
 
+class PoliticaGarantiaForm(forms.ModelForm):
+    class Meta:
+        model = PoliticaGarantia
+        fields = ["nombre", "cobertura", "meses"]
+        widgets = {"cobertura": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            campo.widget.attrs["class"] = "formulario__control"
+
+    def clean_meses(self):
+        meses = self.cleaned_data["meses"]
+        if not 1 <= meses <= 60:
+            raise forms.ValidationError("Escribe entre 1 y 60 meses.")
+        return meses
+
+
 @solo_gerente
 def lista_opciones(request):
     if request.method == "POST":                 # agregar laboratorio
@@ -66,6 +86,7 @@ def lista_opciones(request):
         "secciones": [("Cristales", "cristal", [o for o in opciones_lente if o.tipo == "cristal"]),
                       ("Tratamientos", "tratamiento", [o for o in opciones_lente if o.tipo == "tratamiento"])],
         "laboratorios": Laboratorio.objects.all(),
+        "politicas": PoliticaGarantia.objects.all(),
     })
 
 
@@ -82,13 +103,26 @@ def formulario_opcion(request, pk=None):
 
 
 @solo_gerente
+def formulario_garantia(request, pk=None):
+    politica = get_object_or_404(PoliticaGarantia, pk=pk) if pk else None
+    form = PoliticaGarantiaForm(request.POST or None, instance=politica)
+    if form.is_valid():
+        guardada = form.save()
+        messages.success(request, f"Se guardó la garantía {guardada}.")
+        return redirect("pedidos:opciones")
+    return render(request, "opciones/opcion.html", {"form": form, "opcion": politica})
+
+
+@solo_gerente
 @require_POST
 def cambiar_estado(request, modelo, pk):
-    clase = {"opcion": OpcionLente, "laboratorio": Laboratorio}.get(modelo)
+    # (modelo, campo que dice si está activo)
+    clase, campo = {"opcion": (OpcionLente, "activo"), "laboratorio": (Laboratorio, "activo"),
+                    "garantia": (PoliticaGarantia, "activa")}.get(modelo, (None, None))
     if clase is None:
         return redirect("pedidos:opciones")
     objeto = get_object_or_404(clase, pk=pk)
-    objeto.activo = not objeto.activo
-    objeto.save(update_fields=["activo"])
-    messages.success(request, f"Se {'activó' if objeto.activo else 'desactivó'} {objeto}.")
+    setattr(objeto, campo, not getattr(objeto, campo))
+    objeto.save(update_fields=[campo])
+    messages.success(request, f"Se {'activó' if getattr(objeto, campo) else 'desactivó'} {objeto}.")
     return redirect("pedidos:opciones")
