@@ -16,6 +16,12 @@
 -- 0006 de apps/pedidos): temporal.py y reiniciar_datos_temporales ya no existen.
 -- Las órdenes de trabajo, la seña y el saldo, los lotes, los retiros y la cita de
 -- mañana de 33.333.333-3 que dejaba ese comando ahora están aquí.
+-- Actualizado el 24-11-2026 (noche; archivo renombrado a ..._2026-11-24.sql): incluye
+-- todos los modelos de main. Agrega los cristales y tratamientos (OpcionLente), los
+-- laboratorios y las garantías de la óptica (PoliticaGarantia), que edita la gerente
+-- en "Opciones de la óptica" (migraciones 0007 y 0008 de apps/pedidos), y los datos
+-- de la factura del pedido grupal OA-0010 (migración 0009). Las notificaciones vistas
+-- (usuarios 0008) quedan vacías: al importar, todos los avisos salen como nuevos.
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -25,7 +31,7 @@
 --   3. entorno\Scripts\python.exe manage.py migrate
 --
 -- IMPORTAR:
---   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-14.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-24.sql
 --   (o en phpMyAdmin: seleccionar la base optica_amaru > Importar)
 --
 -- DESPUÉS DE IMPORTAR: nada más. Ya no hay que correr reiniciar_datos_temporales
@@ -35,8 +41,9 @@
 -- ATENCIÓN: primero BORRA los datos que haya en estas tablas (pedidos, usuarios,
 -- datos de empresa, convenios y sus áreas, catálogo, contacto, cuentas para
 -- transferencia, beneficiarios, clientes invitados, recetas, garantías, citas,
--- horas bloqueadas, operativos, órdenes de trabajo, pagos, retiros y lotes), para
--- que todos tengan los mismos.
+-- horas bloqueadas, operativos, órdenes de trabajo, pagos, retiros, lotes,
+-- cristales y tratamientos, laboratorios y garantías de la óptica), para que todos
+-- tengan los mismos.
 -- Las fotos de garantías que se hayan subido antes quedan en multimedia\garantias\
 -- pero ya no se usan.
 -- Las sesiones abiertas también se borran: hay que volver a iniciar sesión.
@@ -95,6 +102,26 @@ DELETE FROM usuarios_usuario_user_permissions;
 DELETE FROM usuarios_usuario;
 DELETE FROM convenios_areaconvenio;
 DELETE FROM convenios_convenio;
+DELETE FROM pedidos_opcionlente;
+DELETE FROM pedidos_laboratorio;
+DELETE FROM pedidos_politicagarantia;
+
+-- Opciones de la óptica (las edita la gerente): los mismos valores que cargan las
+-- migraciones 0007 y 0008. Los pedidos guardan el "valor" del cristal (monofocal...).
+INSERT INTO `pedidos_opcionlente` (`id`, `tipo`, `valor`, `nombre`, `detalle`, `precio`, `plazo`, `dias_plazo`, `activo`) VALUES
+  (1,'cristal','monofocal','Monofocal','Una sola graduación',29990,'1 día hábil',1,1),
+  (2,'cristal','bifocal','Bifocal','Lejos y cerca, con línea',49990,'3 días hábiles',3,1),
+  (3,'cristal','multifocal','Multifocal','Todas las distancias, sin línea',89990,'7 a 10 días hábiles',10,1),
+  (4,'tratamiento','antirreflejo','Antirreflejo','Menos brillo y reflejos',14990,'',0,1),
+  (5,'tratamiento','antiempanante','Antiempañante','Para trabajo con cambios de temperatura',9990,'',0,1),
+  (6,'tratamiento','filtro_azul','Filtro de luz azul','Para pantallas',12990,'',0,1),
+  (7,'tratamiento','fotocromatico','Fotocromático','Se oscurece con el sol',24990,'',0,1);
+INSERT INTO `pedidos_laboratorio` (`id`, `nombre`, `activo`) VALUES
+  (1,'Taller de la óptica (Calama)',1),
+  (2,'Laboratorio Óptico Antofagasta',1),
+  (3,'Laboratorio Visión Norte (Santiago)',1);
+INSERT INTO `pedidos_politicagarantia` (`id`, `nombre`, `cobertura`, `meses`, `activa`) VALUES
+  (1,'Garantía de los lentes','Defectos de fabricación de los cristales, tratamientos y armazón, error de graduación o de montaje. No cubre golpes, caídas ni mal uso. La óptica revisa cada caso.',6,1);
 
 -- Convenios: 1 vigente con 50 %, 2 vencido, 3 vigente con monto fijo y áreas (HU43)
 INSERT INTO `convenios_convenio` (`id`, `empresa`, `codigo`, `vigente_hasta`, `cuotas_maximo`, `valor_descuento`, `tipo_descuento`) VALUES (1,'Empresa Vigente','PRUEBA-VIGENTE','2027-10-30',6,50,'porcentaje');
@@ -360,6 +387,14 @@ INSERT INTO `recetas_cita` (`id`, `titular_id`, `beneficiario_id`, `para`, `para
   (3, 3, NULL, 'Cliente Particular', '33.333.333-3', NULL, CURDATE() + INTERVAL 1 DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE(), '09:00:00') + INTERVAL 3 HOUR, NULL);
 INSERT INTO `recetas_horabloqueada` (`id`, `dia`, `hora`, `motivo`, `creada_por_id`, `creada`) VALUES
   (1, CURDATE() + INTERVAL 2 DAY, '12:00:00', 'Capacitación del personal', 1, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:00:00') + INTERVAL 3 HOUR);
+
+-- Pedido grupal (empresa sin convenio): los datos de la factura se copian al pedido
+-- al aceptarlo (HU41). Aquí se copian de los datos de la empresa de su encargado.
+UPDATE pedidos_pedido p
+  JOIN usuarios_datosempresa e ON e.usuario_id = p.cliente_id
+   SET p.factura_rut = e.rut, p.factura_razon_social = e.razon_social,
+       p.factura_giro = e.giro, p.factura_direccion = e.direccion
+ WHERE p.tipo_cliente = 'empresa';
 
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;
