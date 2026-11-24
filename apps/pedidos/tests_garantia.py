@@ -2,14 +2,17 @@
 
 import shutil
 import tempfile
+from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from . import opciones
-from .models import Pedido, Garantia
+from .models import Pedido, Garantia, Retiro
+from .views_garantia import _hace_meses
 
 class GarantiaPruebas(TestCase):
     def setUp(self):
@@ -50,7 +53,36 @@ class GarantiaPruebas(TestCase):
             estado="retirado",
         )
 
+        self.retiro = Retiro.objects.create(pedido=self.pedido, quien="titular", nombre="Ana", rut="33.333.333-3",
+                                            metodo="dibujo", responsable="Luis")
         self.numero = self.pedido.numero
+
+    def retirado_hace(self, dias):
+        Retiro.objects.filter(pk=self.retiro.pk).update(fecha=timezone.now() - timedelta(days=dias))
+
+    def test_hace_meses(self):
+        self.assertEqual(_hace_meses(datetime(2026, 8, 31), 6), datetime(2026, 2, 28))
+        self.assertEqual(_hace_meses(datetime(2026, 3, 15), 6), datetime(2025, 9, 15))
+        self.assertEqual(_hace_meses(datetime(2026, 6, 10), 6), datetime(2025, 12, 10))
+
+    def test_dentro_de_los_6_meses_se_puede_reclamar(self):
+        self.retirado_hace(170)
+        self.assertRedirects(self.reclamar(), reverse("pedidos:mis_garantias"))
+
+    def test_pasados_los_6_meses_no_se_puede_reclamar(self):
+        self.retirado_hace(200)
+        self.assertContains(self.reclamar(), "lentes que ya retiraste")
+        self.assertFalse(Garantia.objects.exists())
+
+    def test_muestra_la_fecha_del_retiro(self):
+        self.retirado_hace(10)
+        fecha = timezone.localtime(Retiro.objects.get(pk=self.retiro.pk).fecha).strftime("%d/%m/%Y")
+        self.client.force_login(self.cliente)
+        self.assertContains(self.client.get(reverse("pedidos:nueva_garantia")), fecha)
+        self.reclamar()
+        numero = Garantia.objects.get(pedido=self.pedido).numero
+        self.client.force_login(self.trabajador)
+        self.assertContains(self.client.get(reverse("pedidos:personal_garantia", args=[numero])), f"Retirado el {fecha}")
 
 
     def reclamar(self, **cambios):
