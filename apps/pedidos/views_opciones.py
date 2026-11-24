@@ -41,7 +41,7 @@ class OpcionLenteForm(forms.ModelForm):
         if tipo == "tratamiento":
             datos["plazo"], datos["dias_plazo"] = "", 0
         if not self.instance.pk:
-            valor = slugify(datos.get("nombre", "")).replace("-", "_")[:12]
+            valor = slugify(datos.get("nombre", "")).replace("-", "_")[:20]
             if not valor or OpcionLente.objects.filter(valor=valor).exists():
                 raise forms.ValidationError("Ya hay una opción con ese nombre: edítala o actívala.")
             self.instance.valor = valor

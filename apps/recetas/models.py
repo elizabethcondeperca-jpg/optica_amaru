@@ -70,6 +70,20 @@ class ClienteInvitado(models.Model):
     def get_full_name(self):
         return f"{self.nombres} {self.apellidos}"
 
+    @classmethod
+    def pasar_a_cuenta(cls, usuario):
+        """HU32: pasa a la cuenta nueva los pedidos y recetas que hizo como invitado.
+
+        Pide el mismo RUT y el mismo correo (ya verificado en los dos): el RUT
+        del invitado nadie lo comprueba, así que solo con el RUT cualquiera
+        podría quedarse con pedidos y recetas ajenos. Devuelve cuántos pedidos pasó.
+        """
+        pedidos = 0
+        for invitado in cls.objects.filter(rut=usuario.username, correo__iexact=usuario.email):
+            pedidos += invitado.pedidos.update(cliente=usuario, invitado=None)
+            invitado.recetas.update(titular=usuario, invitado=None)
+        return pedidos
+
     def __str__(self):
         return f"{self.get_full_name()} ({self.rut}, sin cuenta)"
 
