@@ -8,10 +8,14 @@ las plantillas. Para guardar se usan los modelos directamente.
 
 from datetime import timedelta
 
+import holidays
 from django.utils import timezone
 
 from . import opciones
 from .models import Pedido
+
+# Feriados de Chile; los años se agregan solos a medida que se consultan
+FERIADOS = holidays.country_holidays("CL")
 
 # Estados que todavía necesitan algo de la óptica (contador y filtro del panel)
 ESTADOS_ABIERTOS = ("recibido", "por_autorizar", "en_laboratorio", "listo", "rechazado")
@@ -38,12 +42,16 @@ def dia_y_hora(momento):
     return timezone.localtime(momento).strftime("%d/%m · %H:%M") if momento else ""
 
 
+def es_dia_habil(dia):
+    """De lunes a viernes y sin feriado."""
+    return dia.weekday() < 5 and dia not in FERIADOS
+
+
 def sumar_dias_habiles(fecha, dias):
-    """La fecha después de "dias" días hábiles (sin sábados ni domingos).
-    PENDIENTE: descontar también los feriados."""
+    """La fecha después de "dias" días hábiles (sin fines de semana ni feriados)."""
     while dias > 0:
         fecha += timedelta(days=1)
-        if fecha.weekday() < 5:
+        if es_dia_habil(fecha):
             dias -= 1
     return fecha
 
