@@ -19,6 +19,7 @@ Modelos: Garantia, HistorialGarantia y ArchivoGarantia (models.py).
 Los laboratorios salen de opciones.LABORATORIOS.
 """
 
+import calendar
 from pathlib import Path
 from uuid import uuid4
 
@@ -31,7 +32,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import opciones
-from .models import ArchivoGarantia, Garantia, HistorialGarantia, Pedido
+from .models import ArchivoGarantia, Garantia, HistorialGarantia, Pedido, Retiro
 from .views import solo_clientes
 from .views_personal import panel_de, solo_personal
 
@@ -92,6 +93,14 @@ def _buscar_garantia(numero):
     )
 
 
+def _hace_meses(fecha, meses):
+    """La misma fecha `meses` atrás; si ese día no existe, el último del mes (31/08 → 28/02)."""
+    total = fecha.year * 12 + fecha.month - 1 - meses
+    anio, mes = divmod(total, 12)
+    dia = min(fecha.day, calendar.monthrange(anio, mes + 1)[1])
+    return fecha.replace(year=anio, month=mes + 1, day=dia)
+
+
 def _fecha_texto(fecha):
     """Fecha en hora de Chile como texto: 24/11/2026."""
     if not fecha:
@@ -125,11 +134,11 @@ def _descripcion_pedido(pedido):
 
 
 def _presentar_pedido(pedido):
-    """Lo que muestra la plantilla de un pedido retirado: número, detalle y fecha."""
+    """Lo que muestra la plantilla de un pedido retirado: número, detalle y fecha del retiro."""
     return {
         "numero": pedido.numero,
         "descripcion": _descripcion_pedido(pedido),
-        "fecha": _fecha_texto(pedido.aceptado_en),
+        "fecha": _fecha_texto(pedido.retiro.fecha),
     }
 
 
@@ -197,12 +206,14 @@ def mis_garantias(request):
 
 @solo_clientes
 def nueva_garantia(request):
-    """Formulario del reclamo: solo sobre pedidos retirados del cliente."""
+    """Formulario del reclamo: solo pedidos del cliente retirados hace menos de 6 meses."""
     pedidos_retirados = (
         Pedido.objects
-        .filter(cliente=request.user, estado="retirado")
+        .filter(cliente=request.user, estado="retirado",
+                retiro__fecha__gte=_hace_meses(timezone.localtime(), MESES_GARANTIA))
+        .select_related("retiro")
         .prefetch_related("lineas")
-        .order_by("-aceptado_en")
+        .order_by("-retiro__fecha")
     )
     retirados = [_presentar_pedido(p) for p in pedidos_retirados]
     errores = []
@@ -429,16 +440,9 @@ def detalle_garantia(request, numero):
 
     garantia = _buscar_garantia(numero)
     archivo = garantia.archivos.order_by("-fecha_carga").first()
-    evento_retiro = (
-        garantia.pedido.historial
-        .filter(estado="retirado")
-        .order_by("-fecha")
-        .first()
-    )
+    retiro = Retiro.objects.filter(pedido=garantia.pedido).first()
     pedido_contexto = {
-        "retiro": {
-            "fecha": _fecha_texto(evento_retiro.fecha),
-        } if evento_retiro else None
+        "retiro": {"fecha": _fecha_texto(retiro.fecha)} if retiro else None
     }
 
     return render(request, "garantia/personal_detalle.html", {
