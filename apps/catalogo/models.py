@@ -1,10 +1,8 @@
 """Modelos del catálogo (HU34, HU35).
 
 Parten de la tabla ARMAZON de la Evaluación 2. El stock pasa a ArmazonVariante
-porque el cliente elige modelo, color y talla (HU09).
-
-PENDIENTE (backend): TipoCristal y Tratamiento, según el modelo de datos de la
-Evaluación 2.
+porque el cliente elige modelo, color y talla (HU09). Los tipos de cristal y
+los tratamientos están en apps/pedidos (modelo OpcionLente).
 """
 
 from django.core.validators import FileExtensionValidator

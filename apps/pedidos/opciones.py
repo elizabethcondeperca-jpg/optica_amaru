@@ -1,8 +1,7 @@
-"""Opciones del pedido mientras no existen sus modelos.
+"""Valores fijos del pedido y las funciones que leen las opciones que edita la gerente.
 
-TEMPORAL (frontend): tipos de cristal, tratamientos, cobertura y cuotas
-escritos aquí para que las pantallas funcionen.
-PENDIENTE (backend · Jorge): modelos TipoCristal y Tratamiento (Evaluación 2).
+Los cristales, tratamientos y laboratorios están en la base (OpcionLente y
+Laboratorio): cristales(), tratamientos() y laboratorios() los devuelven.
 La cobertura y el máximo de cuotas ya vienen del Convenio (los define la
 gerente al crearlo); los de abajo solo los usan los datos de ejemplo.
 """

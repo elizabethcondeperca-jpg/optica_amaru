@@ -708,6 +708,37 @@ class VerificacionCorreoPruebas(TestCase):
         self.assertRedirects(respuesta, reverse("usuarios:datos_personales"))
         self.assertEqual(self.client.session[SESSION_KEY], str(self.usuario.pk))
 
+    def test_al_verificar_pasan_a_la_cuenta_los_pedidos_de_invitado(self):
+        """HU32: mismo RUT y mismo correo pasan; con otro correo no (el RUT del invitado no se comprueba)."""
+        import tempfile
+        from datetime import date
+        from django.test import override_settings
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.pedidos.models import Pedido
+        from apps.recetas.models import ClienteInvitado, Receta
+
+        ahora = timezone.now()
+        datos = {"nombres": "Ana", "apellidos": "Rojas", "rut": "12345678-5", "telefono": "912345678",
+                 "correo_verificado_en": ahora, "datos_personales_version": "1", "datos_personales_leidos_en": ahora}
+        mio = ClienteInvitado.objects.create(correo="VERIFICACION@example.com", **datos)
+        ajeno = ClienteInvitado.objects.create(correo="otra@example.com", **datos)
+        pedido = {"tipo_cliente": "invitado", "cristal": "monofocal", "plazo": "1 día hábil", "total": 1000,
+                  "metodo_firma": "dibujo"}
+        Pedido.objects.create(invitado=mio, **pedido)
+        Pedido.objects.create(invitado=ajeno, **pedido)
+        carpeta = tempfile.TemporaryDirectory()          # el archivo de la receta no queda en multimedia/
+        self.addCleanup(carpeta.cleanup)
+        with override_settings(MEDIA_ROOT=carpeta.name):
+            Receta.objects.create(invitado=mio, archivo=SimpleUploadedFile("r.pdf", b"x"), fecha_emision=date.today())
+
+        self.crear_codigo()
+        self.preparar_sesion_pendiente()
+        self.client.post(reverse("usuarios:verificar_correo"), {"accion": "verificar", "codigo": self.CODIGO})
+
+        self.assertEqual(Pedido.objects.get(cliente=self.usuario).invitado, None)
+        self.assertEqual(Pedido.objects.filter(invitado=ajeno).count(), 1)
+        self.assertTrue(Receta.objects.filter(titular=self.usuario, invitado=None).exists())
+
     def test_codigo_usado_no_puede_reutilizarse(self):
         registro = self.crear_codigo(usado_en=timezone.now())
         # El usuario permanece pendiente para probar la condición del código,
