@@ -230,6 +230,23 @@ class OperativoPruebas(ClienteBase):
         self.assertEqual(self.client.get(reverse("pedidos:operativos_citas")).status_code, 302)
 
 
+class NotificacionesVistasPruebas(ClienteBase):
+    """HU19: lo leído queda en la base, no en la sesión (corre también en SQLite)."""
+
+    def test_lo_leido_sigue_leido_al_volver_a_entrar(self):
+        pedido = Pedido.objects.create(cliente=self.cliente, tipo_cliente="particular", cristal="monofocal",
+                                       plazo="5 días hábiles", total=50000, metodo_firma="dibujo")
+        pedido.registrar("Lentes listos", "Luis", "listo")
+        url = reverse("pedidos:notificaciones")
+        self.assertTrue(self.client.get(url).context["avisos"][0]["nuevo"])
+        self.client.logout()
+        self.client.force_login(self.cliente)
+        self.assertFalse(self.client.get(url).context["avisos"][0]["nuevo"])
+        # Un aviso posterior vuelve a ser nuevo
+        pedido.registrar("Pedido cancelado", "Luis", "cancelado")
+        self.assertEqual([a["nuevo"] for a in self.client.get(url).context["avisos"]], [True, False])
+
+
 class HistorialYAvisosPruebas(ClienteBase, ConDatosDelScript):
     """Con 33.333.333-3 del script: pedidos, retiros, una garantía y la cita de mañana."""
 
@@ -253,5 +270,8 @@ class HistorialYAvisosPruebas(ClienteBase, ConDatosDelScript):
         self.assertContains(inicio, "campana__numero")
         avisos = self.client.get(reverse("pedidos:notificaciones"))
         self.assertEqual(avisos.context["avisos"][0]["texto"], "El pedido OA-0013 quedó cancelado")
-        # Al abrirlas quedan vistas
+        # Al abrirlas quedan vistas, también después de cerrar la sesión
+        self.client.logout()
+        self.client.force_login(self.cliente)
         self.assertEqual(self.client.get(reverse("pedidos:notificaciones")).context["avisos"][0]["nuevo"], False)
+        self.assertNotContains(self.client.get(reverse("usuarios:inicio_cliente")), "campana__numero")

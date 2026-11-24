@@ -50,6 +50,9 @@ class Usuario(AbstractUser):
     datos_personales_leidos_en = models.DateTimeField("fecha de toma de conocimiento",null=True,blank=True,editable=False)
     datos_personales_version = models.CharField("versión del aviso leído",max_length=30,blank=True,default="",editable=False)
     correo_verificado_en = models.DateTimeField("fecha de verificación del correo",null=True,blank=True,editable=False,)
+    # HU19: los avisos anteriores a esta fecha ya los leyó (la campana no los cuenta)
+    notificaciones_vistas_en = models.DateTimeField("última vez que vio sus notificaciones", null=True, blank=True,
+                                                    editable=False)
 
     def necesita_aviso_datos(self):
         """Indica si el cliente debe confirmar el aviso vigente."""

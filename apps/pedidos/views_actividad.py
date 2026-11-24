@@ -9,9 +9,8 @@
 
 No se guardan aparte: se arman con lo que ya registra la óptica en
 HistorialPedido, Retiro, Cita, Garantia e HistorialGarantia. "Nuevos" son
-los que llegaron después de la última vez que abrió las notificaciones (se
-recuerda en la sesión).
-PENDIENTE (backend · Guido): modelo Notificacion (leída o no) por usuario.
+los que llegaron después de la última vez que abrió las notificaciones
+(Usuario.notificaciones_vistas_en, se mantiene al cerrar la sesión).
 """
 
 from datetime import datetime, timedelta
@@ -125,26 +124,27 @@ def avisos_de(usuario):
     return avisos
 
 
-def ultima_vista(request):
-    """Cuándo abrió las notificaciones por última vez (en la sesión)."""
-    texto = request.session.get("notificaciones_vistas")
-    return datetime.fromisoformat(texto) if texto else datetime.min
+def ultima_vista(usuario):
+    """Cuándo abrió las notificaciones por última vez (nunca: todas son nuevas)."""
+    vistas = usuario.notificaciones_vistas_en
+    return momento(vistas) if vistas else datetime.min
 
 
 def contar_nuevas(request):
     """Cuántos avisos llegaron después de la última vez (la campana del Inicio)."""
     if not request.user.is_authenticated or request.user.rol != "cliente":
         return 0
-    vista = ultima_vista(request)
+    vista = ultima_vista(request.user)
     return sum(1 for aviso in avisos_de(request.user) if aviso["momento"] > vista)
 
 
 @solo_clientes
 def notificaciones(request):
     avisos = avisos_de(request.user)
-    vista = ultima_vista(request)
+    vista = ultima_vista(request.user)
     for aviso in avisos:
         aviso["nuevo"] = aviso["momento"] > vista
     # Al abrirlas quedan vistas (la campana vuelve a 0)
-    request.session["notificaciones_vistas"] = timezone.localtime().replace(tzinfo=None).isoformat()
+    request.user.notificaciones_vistas_en = timezone.now()
+    request.user.save(update_fields=["notificaciones_vistas_en"])
     return render(request, "actividad/notificaciones.html", {"avisos": avisos})
