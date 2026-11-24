@@ -1,3 +1,26 @@
+"""Garantías y reclamos de los lentes (HU17 cliente, HU38 personal).
+
+Del cliente:
+    garantia/                   sus reclamos y en qué van
+    garantia/nueva/             elegir un pedido retirado, el motivo, el
+                                detalle y una foto opcional (JPG o PNG)
+Del personal:
+    personal/garantias/                 lista con filtros (abiertas, en
+                                        laboratorio, cerradas, todas)
+    personal/garantias/<numero>/        revisar, enviar a laboratorio,
+                                        resolver (con la acción) o rechazar
+                                        (con el motivo para el cliente)
+    garantia/<numero>/foto/             la foto (solo el dueño o el personal)
+
+Estados: recibida -> en_revision -> en_laboratorio -> resuelta | rechazada.
+Cada paso queda en HistorialGarantia con fecha y responsable.
+
+Modelos: Garantia, HistorialGarantia y ArchivoGarantia (models.py).
+Los laboratorios salen de temporal.LABORATORIOS.
+garantias() y con_textos() quedan solo para Mi historial y Notificaciones
+(views_actividad.py), que todavía leen temporal.py.
+"""
+
 from pathlib import Path
 from uuid import uuid4
 
@@ -48,6 +71,7 @@ FILTROS = [
 
 
 def _id_desde_numero(numero, prefijo):
+    """Convierte "G-0001" u "OA-0005" en su id (1, 5); None si no calza."""
     try:
         inicio, valor = numero.split("-", 1)
         if inicio == prefijo and valor.isdigit():
@@ -58,6 +82,7 @@ def _id_desde_numero(numero, prefijo):
 
 
 def _buscar_garantia(numero):
+    """La garantía activa con ese número (G-0001) o None."""
     pk = _id_desde_numero(numero, "G")
     if pk is None:
         return None
@@ -70,12 +95,14 @@ def _buscar_garantia(numero):
 
 
 def _fecha_texto(fecha):
+    """Fecha en hora de Chile como texto: 24/11/2026."""
     if not fecha:
         return ""
     return timezone.localtime(fecha).strftime("%d/%m/%Y")
 
 
 def _datos_cliente(pedido):
+    """Nombre, RUT, correo y teléfono de quien pidió (cliente o invitado)."""
     comprador = pedido.comprador()
     if comprador is None:
         return {"nombre": "", "rut": "", "correo": "", "telefono": ""}
@@ -93,12 +120,14 @@ def _datos_cliente(pedido):
 
 
 def _descripcion_pedido(pedido):
+    """Las líneas del pedido en una sola frase (armazón · cristales · ...)."""
     lineas = pedido.lineas.all()
     descripcion = " · ".join(linea.descripcion for linea in lineas)
     return descripcion or pedido.cristal or "Lentes"
 
 
 def _presentar_pedido(pedido):
+    """Lo que muestra la plantilla de un pedido retirado: número, detalle y fecha."""
     return {
         "numero": pedido.numero,
         "descripcion": _descripcion_pedido(pedido),
@@ -107,6 +136,7 @@ def _presentar_pedido(pedido):
 
 
 def _presentar_garantia(garantia):
+    """Diccionario con lo que muestran las plantillas de garantías."""
     historial = [
         {
             "texto": paso.texto,
@@ -137,6 +167,7 @@ def _presentar_garantia(garantia):
 
 
 def _registrar(garantia, texto, responsable, estado=""):
+    """Agrega un paso al historial y, si se indica, cambia el estado."""
     if estado:
         garantia.estado = estado
         garantia.save(update_fields=["estado"])
@@ -151,6 +182,7 @@ def _registrar(garantia, texto, responsable, estado=""):
 
 @solo_clientes
 def mis_garantias(request):
+    """Los reclamos del cliente, del más nuevo al más antiguo (HU17)."""
     registros = (
         Garantia.objects
         .filter(pedido__cliente=request.user, activa=True)
@@ -167,6 +199,7 @@ def mis_garantias(request):
 
 @solo_clientes
 def nueva_garantia(request):
+    """Formulario del reclamo: solo sobre pedidos retirados del cliente."""
     pedidos_retirados = (
         Pedido.objects
         .filter(cliente=request.user, estado="retirado")
@@ -249,6 +282,7 @@ def nueva_garantia(request):
 
 
 def ver_foto(request, numero):
+    """Entrega la foto del reclamo al dueño o al personal; a nadie más."""
     if not request.user.is_authenticated:
         raise Http404("No encontramos esa foto.")
 
@@ -266,6 +300,7 @@ def ver_foto(request, numero):
 
 @solo_personal
 def lista_garantias(request):
+    """Reclamos de todos los clientes para el personal, con filtros (HU38)."""
     registros = list(
         Garantia.objects
         .filter(activa=True)
@@ -297,6 +332,7 @@ def lista_garantias(request):
 
 @solo_personal
 def detalle_garantia(request, numero):
+    """Ver un reclamo y avanzar su estado (revisar, laboratorio, resolver o rechazar)."""
     garantia = _buscar_garantia(numero)
     if garantia is None:
         raise Http404("No encontramos ese reclamo.")

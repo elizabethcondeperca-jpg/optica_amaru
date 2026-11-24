@@ -1,8 +1,9 @@
 """python manage.py reiniciar_datos_temporales
 
-Deja los pedidos, lotes, garantías y citas TEMPORALES con los datos de
-muestra de las cuentas de prueba (apps/pedidos/datos_muestra.py). Sirve
-después de importar el script de datos ficticios y antes de mostrar la app.
+Deja los pedidos y lotes TEMPORALES con los datos de muestra de las cuentas
+de prueba (apps/pedidos/datos_muestra.py) y crea en la base la cita de
+mañana de 33.333.333-3. Va después de importar el script de datos ficticios,
+el mismo día (las fechas se cuentan desde hoy en los dos).
 PENDIENTE: borrar junto con temporal.py.
 """
 

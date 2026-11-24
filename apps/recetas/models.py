@@ -45,8 +45,7 @@ class ClienteInvitado(models.Model):
     Se crea al firmar el presupuesto, uno por pedido: el RUT lo escribe el
     invitado y nadie lo comprueba, así que no se reutiliza ni se mezcla con
     los datos de otro pedido. Está aquí, junto a Beneficiario, porque es el
-    dueño de la receta que sube.
-    PENDIENTE (backend · Jorge): Pedido.invitado apuntando a este modelo.
+    dueño de la receta que sube. Su pedido lo apunta con Pedido.invitado.
     """
 
     nombres = models.CharField(max_length=60)

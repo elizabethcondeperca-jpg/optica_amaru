@@ -4,9 +4,11 @@ Historias: HU10 (crear y gestionar pedidos), HU11 (cambiar y consultar el
 estado con fecha, hora y responsable) y HU12 (órdenes de trabajo
 compartidas que cualquier trabajador puede seguir).
 
-TEMPORAL (frontend): los pedidos se leen y guardan en temporal.py.
-PENDIENTE (backend · Jorge): modelos Pedido, HistorialPedido y
-OrdenTrabajo; reemplazar temporal.leer()/guardar() por consultas al ORM.
+TEMPORAL: los pedidos se leen y guardan en temporal.py; al guardar, el
+estado se copia al modelo Pedido (temporal.copiar_estados).
+PENDIENTE (backend · Jorge): modelo OrdenTrabajo; leer los pedidos con el
+ORM y registrar cada cambio en HistorialPedido (Pedido e HistorialPedido
+ya existen).
 """
 
 from django.contrib import messages

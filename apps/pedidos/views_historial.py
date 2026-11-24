@@ -10,9 +10,9 @@
 La normativa exige conservar el registro de al menos un año (RNF9): el
 informe es ese respaldo.
 
-Lee el modelo Pedido. Mientras las demás pantallas usen temporal.py, solo
-aparecen los pedidos firmados desde que existe el modelo (no los datos de
-muestra), y sus cambios de estado llegan con temporal.copiar_estados().
+Lee el modelo Pedido: los firmados en la app y los 13 de muestra del script
+de datos ficticios. Mientras las demás pantallas usen temporal.py, sus
+cambios de estado llegan con temporal.copiar_estados().
 El PDF lo genera el navegador (Imprimir > Guardar como PDF).
 """
 

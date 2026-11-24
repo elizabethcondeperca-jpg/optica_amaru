@@ -52,20 +52,52 @@ python manage.py runserver
 
 Abrir http://127.0.0.1:8000/
 
+### Datos de prueba (cuentas, pedidos, garantía y citas de muestra)
+
+1. Con la base ya migrada, importar `optica_amaru_datos_ficticios_2026-11-14.sql` (está junto a `manage.py`)
+   en phpMyAdmin: base `optica_amaru` → **Importar**. **Borra** los datos que haya en esas tablas.
+2. Copiar los PDF de las recetas en `multimedia\recetas\` (8 archivos; no se suben a git).
+3. El **mismo día** y **después** del script:
+
+```bash
+python manage.py reiniciar_datos_temporales
+```
+
+Las fechas de los pedidos se cuentan desde el día en que se importa. Las cuentas (todas con la misma
+contraseña de prueba; se entra con el RUT) están al inicio del script: gerente `11.111.111-1`,
+trabajador `22.222.222-2`, cliente particular `33.333.333-3`, empresa sin convenio `44.444.444-4`,
+cliente con convenio `55.555.555-5` y con convenio por áreas `77.777.777-7`. Los correos son alias
+`prueba.amaru+...@gmail.com`, así que ningún aviso llega a terceros.
+
 ## 3. Páginas disponibles
 
 | Ruta | Página |
 |---|---|
-| `/` | Ingreso del cliente |
+| `/` | Ingreso del cliente (y "Entrar como invitado") |
 | `/ingresar/personal/` | Ingreso del personal |
-| `/registro/` | Crear cuenta |
+| `/registro/` · `/verificar-correo/` | Crear cuenta y verificar el correo con código |
+| `/recuperar-contrasena/` | Recuperar la contraseña con código |
 | `/datos-personales/` | Toma de conocimiento Ley N° 21.719 |
-| `/cliente/inicio/` | Menú inicial del cliente |
+| `/cliente/inicio/` · `/cliente/cuenta/` | Inicio y datos de la cuenta del cliente |
 | `/trabajador/inicio/` | Panel del trabajador |
 | `/gerencia/inicio/` | Panel de gerencia |
-| `/personal/cuentas/` | Cuentas del personal |
-| `/catalogo/` | Catálogo |
-| `/contacto/` | Contáctanos |
+| `/catalogo/` · `/catalogo/administrar/` | Catálogo y su administración |
+| `/contacto/` · `/contacto/editar/` | Contáctanos y su edición |
+| `/receta/` · `/receta/por-revisar/` | Mi receta y recetas por revisar |
+| `/pedidos/solicitar/` | Solicitar lentes (3 pasos y firma); empresa: `/pedidos/solicitar/empresa/` |
+| `/pedidos/` | Mis pedidos, detalle, pago e imprimir |
+| `/pedidos/invitado/` | Modo invitado: pedir sin cuenta o revisar el estado |
+| `/pedidos/citas/` | Mis citas y agendar (`/pedidos/citas/nueva/`) |
+| `/pedidos/garantia/` | Mis garantías y nuevo reclamo |
+| `/pedidos/historial/` · `/pedidos/notificaciones/` | Historial y avisos del cliente |
+| `/pedidos/personal/` | Pedidos del personal: detalle, orden de trabajo y retiro |
+| `/pedidos/personal/garantias/` | Garantías del personal |
+| `/pedidos/personal/citas/` | Agenda; la gerente también `horario/` y `operativos/` |
+| `/pedidos/personal/historial/` | Historial de pedidos e informe anual (gerencia) |
+| `/lotes/` | Lotes de autorización para las empresas con convenio |
+| `/convenios/` | Convenios y sus áreas (gerencia) |
+| `/pagos/cuentas/` | Cuentas para transferencia (gerencia) |
+| `/personal/cuentas/` | Cuentas del personal (gerencia) |
 | `/administracion/` | Panel de administración de Django |
 
 ## 4. Estructura del proyecto
@@ -75,10 +107,15 @@ optica_amaru/
 ├── configuracion/        Configuración general (settings.py, urls.py)
 ├── apps/                 Un módulo por área del sistema
 │   ├── nucleo/           Plantilla base y redirección según el rol
-│   ├── usuarios/         Usuario (RUT y rol), ingreso, registro y Ley 21.719
+│   ├── usuarios/         Usuario (RUT y rol), ingreso, registro, códigos y Ley 21.719
 │   ├── personal/         Cuentas del personal (solo gerencia)
-│   ├── catalogo/         Catálogo de armazones
-│   └── contacto/         Sección Contáctanos
+│   ├── catalogo/         Catálogo de armazones (colores, tallas y stock)
+│   ├── contacto/         Sección Contáctanos
+│   ├── convenios/        Convenios con empresas y sus áreas
+│   ├── recetas/          Recetas, cargas familiares, invitados, citas y operativos
+│   ├── pedidos/          Pedidos, firma, garantías, retiro, historial y avisos
+│   ├── pagos/            Cuentas para transferencia
+│   └── lotes/            Lotes de autorización de descuentos (convenios)
 ├── plantillas/           HTML (base.html, parciales y una carpeta por módulo)
 ├── estaticos/            CSS, JavaScript e imágenes del sitio
 │   ├── css/              variables.css · base.css · componentes.css · utilidades.css
@@ -89,17 +126,23 @@ optica_amaru/
 └── manage.py
 ```
 
-Los módulos de los ciclos 2 y 3 (pedidos, recetas, convenios, entregas, historial) se agregan en su ciclo con `python manage.py startapp <nombre> apps/<nombre>`.
+**Datos temporales:** parte de los pedidos (orden de trabajo, pagos, retiro y lotes) todavía se guarda en
+`multimedia/temporal/datos_temporales.json` (`apps/pedidos/temporal.py`), que no se sube a git. El pedido
+también se guarda en la base al firmarlo y su estado se copia a la base cada vez que cambia. Cuando todo
+esté en modelos, se borran `temporal.py`, `datos_muestra.py` y el comando `reiniciar_datos_temporales`.
 
 ## 5. Cómo trabajamos con Git
 
 1. La rama `main` siempre funciona. **Nadie sube cambios directo a `main`.**
 2. Antes de empezar: `git checkout main` y `git pull`.
-3. Crear una rama por historia: `git checkout -b hu02-inicio-sesion`.
+3. Crear una rama por cambio: `git checkout -b Feature/<Nombre>/<fecha>/<descripcion>`
+   (ej.: `Feature/EConde/2026-11-24/datos-garantias-citas`).
 4. Commits pequeños, en español y en infinitivo: `git commit -m "Agregar formulario de ingreso del cliente"`.
-5. Subir la rama (`git push -u origin hu02-inicio-sesion`) y abrir un *pull request* en GitHub.
+5. Subir la rama (`git push -u origin <nombre-de-la-rama>`) y abrir un *pull request* en GitHub.
 6. Otro integrante revisa y aprueba el *pull request* antes de unirlo a `main` (definición de terminado).
 7. Al cambiar modelos: `python manage.py makemigrations` y subir también la migración generada.
+8. Después de `git pull`: `python manage.py migrate`. Si cambió el script de datos ficticios, volver a
+   importarlo y correr `reiniciar_datos_temporales`.
 
 ## 6. Pruebas
 
@@ -107,9 +150,13 @@ Los módulos de los ciclos 2 y 3 (pedidos, recetas, convenios, entregas, histori
 python manage.py test
 ```
 
+Las pruebas usan su propia base y `temporal.datos_de_ejemplo()`, no los datos del script.
+
 ## 7. Problemas comunes
 
 - **Error al instalar `mysqlclient`:** usar Python 3.12 o 3.13 (traen instalador listo). Si sigue fallando, instalar "Microsoft C++ Build Tools".
 - **`MariaDB 10.5 or later is required`:** el MariaDB de XAMPP es el antiguo (10.4); hay que actualizarlo.
 - **`Access denied for user 'root'`:** revisar `BD_USUARIO` y `BD_CLAVE` en `.env`.
 - **`Unknown database 'optica_amaru'`:** falta crear la base de datos en phpMyAdmin (paso 5).
+- **`#1054 No se reconoce la columna ...` al importar el script:** faltan migraciones; correr `python manage.py migrate` y volver a importar.
+- **Cambios de CSS o JS que no se ven:** reiniciar `runserver` y recargar con Ctrl+F5 (y revisar que se subió `VERSION_ESTATICOS`).

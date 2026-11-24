@@ -4,8 +4,18 @@ Un pedido nace al firmar el presupuesto. Guarda una copia de los montos y
 de las líneas del presupuesto tal como el cliente los aceptó: si después
 cambia el precio del catálogo o el descuento del convenio, el pedido no cambia.
 
-PENDIENTE (backend): pasar las vistas de temporal.py a estos modelos, y
-agregar OrdenTrabajo, Pago, Lote, Retiro y Garantia.
+Qué está en la base de datos y qué no (24-11-2026):
+    - Pedido, LineaPedido e HistorialPedido: se guardan al firmar el
+      presupuesto (views.guardar_pedido). El historial de la gerente (HU29) y
+      las garantías los leen de aquí.
+    - ContadorPedido: reparte los números OA-0001, OA-0002... sin repetir.
+    - Garantia, HistorialGarantia y ArchivoGarantia (HU17, HU38): las usa
+      views_garantia.py.
+    - Las demás pantallas de pedidos todavía leen temporal.py, que solo copia
+      aquí el estado de cada pedido (temporal.copiar_estados).
+
+PENDIENTE (backend · Jorge): que las vistas de temporal.py lean y guarden
+en estos modelos, y agregar OrdenTrabajo, Pago, Lote y Retiro.
 """
 
 from django.conf import settings
@@ -177,6 +187,12 @@ class ContadorPedido(models.Model):
         return f"Último número de pedido: {self.ultimo_numero}"
 
 class Garantia(models.Model):
+    """Reclamo de garantía de un pedido ya retirado (HU17, HU38).
+
+    Su número es G-0001, G-0002... (sale del id). "activa" en False la oculta
+    sin borrarla. Lo que pasa con ella queda en HistorialGarantia.
+    """
+
     TIPOS = [
         ("garantia", "Garantía"),
         ("reclamo", "Reclamo"),
@@ -218,6 +234,8 @@ class Garantia(models.Model):
 
 
 class HistorialGarantia(models.Model):
+    """Cada paso de la garantía: estado, texto, fecha y quién lo hizo."""
+
     garantia = models.ForeignKey(
         Garantia,
         on_delete=models.PROTECT,
@@ -236,6 +254,8 @@ class HistorialGarantia(models.Model):
 
 
 class ArchivoGarantia(models.Model):
+    """Foto que sube el cliente con su reclamo (JPG o PNG, en multimedia/garantias/)."""
+
     garantia = models.ForeignKey(
         Garantia,
         on_delete=models.PROTECT,

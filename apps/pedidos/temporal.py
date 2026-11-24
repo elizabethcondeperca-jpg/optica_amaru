@@ -1,8 +1,8 @@
-"""Datos TEMPORALES compartidos: pedidos, recetas y lotes (Ciclo 2 · frontend).
+"""Datos TEMPORALES compartidos: pedidos, órdenes, pagos, retiros y lotes.
 
 ¿Por qué existe este archivo?
-    Mientras no existan los modelos Pedido, Receta, OrdenTrabajo y Lote, las
-    pantallas del cliente y del personal necesitan ver LOS MISMOS datos:
+    Se hizo en el Ciclo 2, antes de los modelos, para que las pantallas del
+    cliente y del personal vieran LOS MISMOS datos:
     el cliente firma un pedido y el trabajador lo ve en su panel; el
     trabajador cambia el estado y el cliente lo ve en "Mis pedidos".
     La sesión no sirve para eso (cada usuario tiene la suya), así que se
@@ -14,8 +14,18 @@
     Para dejar los datos de muestra de las cuentas de prueba (datos_muestra.py):
         python manage.py reiniciar_datos_temporales
 
-PENDIENTE (backend · Jorge y Guido): reemplazar estas funciones por los
-modelos y BORRAR este archivo y la carpeta multimedia/temporal.
+Hoy (24-11-2026):
+    - El pedido ya se guarda también en la base al firmar (Pedido,
+      views.guardar_pedido) y aquí lleva su "pedido_id". Cada vez que se
+      guarda este archivo, copiar_estados() pasa los estados a la base.
+    - Las recetas, cargas, citas y garantías ya están en la base de datos:
+      lo que queda aquí de ellas son solo datos de muestra antiguos.
+    - Siguen solo aquí: la orden de trabajo, los pagos (seña y saldo), el
+      retiro, los lotes y el historial que se agrega después de firmar.
+
+PENDIENTE (backend · Jorge y Guido): pasar esas partes a modelos, que las
+pantallas lean la base de datos y BORRAR este archivo, datos_muestra.py,
+reiniciar_datos_temporales y la carpeta multimedia/temporal.
 """
 
 import json

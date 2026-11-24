@@ -3,13 +3,14 @@
 Historias: HU08 (beneficiario), HU05 (receta), HU09 (solicitar lentes),
 HU14 y HU15 (cobertura, cuotas y montos) y HU24 (firmar el presupuesto).
 
-TEMPORAL (frontend): mientras no existan los modelos Pedido, Receta y
-Beneficiario, lo que elige el cliente se guarda en la sesión
-(request.session["solicitud"]) para pasarlo de un paso a otro. Al firmar,
-el pedido se guarda en el archivo de datos temporales (temporal.py) para
-que el personal lo vea en su panel.
-PENDIENTE (backend · Jorge y Guido): guardar el pedido, la receta, el
-beneficiario y la firma; asignar el número del pedido.
+Mientras el cliente avanza, lo que elige va en la sesión
+(request.session["solicitud"]); la receta y la carga se guardan en la base
+en el paso 1. Al firmar, guardar_pedido() guarda el Pedido con sus líneas,
+historial, receta, carga y firma, le da el número (ContadorPedido) y además
+lo agrega a temporal.py, porque Mis pedidos y el panel del personal todavía
+leen de ahí.
+PENDIENTE (backend · Jorge): que Mis pedidos, el detalle y el pago lean el
+modelo Pedido en vez de temporal.py.
 """
 
 from pathlib import Path
@@ -140,7 +141,7 @@ def armar_resumen(request):
     paga = total - cubre
 
     return {
-        "numero": None,                       # PENDIENTE (backend): número del pedido
+        "numero": None,                       # se asigna al firmar (guardar_pedido)
         "con_convenio": con_convenio,
         "empresa": usuario.convenio.empresa if con_convenio else "",
         "lineas": [(texto, opciones.pesos(monto)) for texto, monto in lineas],
@@ -223,7 +224,7 @@ def solicitar_para_quien(request):
             else:
                 # Si la carga ya estaba registrada (mismo RUT) se reutiliza: no se duplica.
                 # Para el titular no se crea beneficiario: beneficiario_id queda en None.
-                # PENDIENTE (Jorge, HU10): Pedido.beneficiario y Pedido.receta a partir de la sesión.
+                # La carga y la receta quedan en la base; al firmar se enlazan al Pedido (HU10).
                 with transaction.atomic():
                     otra_persona = formulario.guardar(usuario) if formulario else None
                     if receta_form:
@@ -795,7 +796,8 @@ ESTADOS = temporal.ESTADOS
 
 
 def mis_pedidos_guardados(request):
-    """TEMPORAL: pedidos de este cliente en temporal.py. PENDIENTE (backend · Jorge): Pedido."""
+    """TEMPORAL: pedidos de este cliente en temporal.py.
+    PENDIENTE (backend · Jorge): leerlos del modelo Pedido (ya se guardan ahí)."""
     return temporal.pedidos_del_cliente(request.user.username)
 
 
@@ -883,7 +885,8 @@ def decidir_rechazado(request, numero):
         return redirect("pedidos:detalle", numero=numero)
 
     # TEMPORAL (frontend): cambia el estado en temporal.py.
-    # PENDIENTE (backend · Jorge): registrar la decisión con fecha, hora y usuario.
+    # Queda en el historial de temporal.py con fecha, hora y nombre.
+    # PENDIENTE (backend · Jorge): guardarla también en HistorialPedido.
     nombre = temporal.nombre_de(request.user)
     if request.POST.get("decision") == "pagar_total":
         pedido.update(estado="recibido", con_convenio=False, cubre=0, cubre_clp="$0",

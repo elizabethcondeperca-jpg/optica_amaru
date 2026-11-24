@@ -2,7 +2,7 @@
 
     python manage.py reiniciar_datos_temporales
 
-Deja pedidos, lotes, una garantía y una cita (crear_cita_de_muestra) de las cuentas de prueba
+Deja pedidos, lotes y una cita (crear_cita_de_muestra) de las cuentas de prueba
 (33.333.333-3, 44.444.444-4, 55.555.555-5, 77.777.777-7 y la invitada
 18.765.432-7), en todos los estados y repartidos en varios meses.
 
@@ -13,8 +13,12 @@ Los mismos pedidos están en el script como Pedido (OA-0001 a OA-0013):
 "pedido_id" hace que temporal.guardar() les copie los cambios de estado.
 Por eso este comando va DESPUÉS de importar el script.
 
+La garantía G-0001 de aquí es la misma del script: las pantallas de
+garantías leen la base, pero Mi historial y Notificaciones todavía leen esta.
+
 Las pruebas NO usan estos datos: usan temporal.datos_de_ejemplo().
-PENDIENTE: borrar junto con temporal.py cuando exista el modelo Pedido.
+PENDIENTE: borrar junto con temporal.py, cuando todas las pantallas lean la
+base de datos.
 """
 
 from datetime import date, timedelta
