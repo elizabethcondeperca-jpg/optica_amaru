@@ -199,7 +199,7 @@ class Receta(models.Model):
 
     def como_dict(self):
         """Los datos que usan las plantillas (fechas como texto), con la misma
-        forma que tenían las recetas TEMPORALES de apps/pedidos/temporal.py."""
+        forma que tenían las recetas temporales del Ciclo 2."""
         persona = self.beneficiario
         if self.invitado:
             titular, rut = f"{self.invitado.get_full_name()} (sin cuenta)", self.invitado.rut

@@ -10,13 +10,13 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pedidos.tests import ConDatosTemporales
+from apps.pedidos.tests import ConCarpeta, ConDatosDelScript, cuenta
 
 from .forms import RecetaForm
 from .models import Beneficiario, Receta
 
 
-class MiRecetaPruebas(ConDatosTemporales):
+class MiRecetaPruebas(ConCarpeta):
     def setUp(self):
         super().setUp()
         self.cliente = get_user_model().objects.create_user(
@@ -53,7 +53,7 @@ class MiRecetaPruebas(ConDatosTemporales):
         self.assertContains(self.client.get(self.url), "receta_dr_vargas.pdf")
 
 
-class RecetasPorRevisarPruebas(ConDatosTemporales):
+class RecetasPorRevisarPruebas(ConCarpeta):
     """La óptica revisa la fecha: revisada o vencida (HU06)."""
 
     def setUp(self):
@@ -149,20 +149,26 @@ class GraduacionPruebas(RecetasPorRevisarPruebas):
     def test_no_redirige_a_otro_sitio(self):
         self.assertRedirects(self.guardar(volver="https://malo.example/"), reverse("recetas:por_revisar"))
 
+
+
+class GraduacionEnLaOrdenPruebas(ConDatosDelScript):
+    """La graduación que copia el personal sale en la orden de trabajo (HU12). Datos del script."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(cuenta("22.222.222-2"))
+
     def test_sale_en_la_orden_de_trabajo(self):
-        from apps.pedidos import temporal
-        self.guardar()
-        datos = temporal.leer()
-        temporal.buscar_pedido(datos, "OA-0003")["receta_id"] = self.reciente.pk
-        temporal.guardar(datos)
-        orden = self.client.get(reverse("pedidos:personal_orden", args=["OA-0003"]))
-        self.assertContains(orden, "<td>-1.75</td>")
-        self.assertContains(orden, "Distancia pupilar: 62 mm")
-        # Sin graduación, la tabla sale en blanco para llenarla a mano
-        self.assertContains(self.client.get(reverse("pedidos:personal_orden", args=["OA-0004"])), "________ mm")
+        # OA-0003 (OT-0003) usa la receta 3, que aún no tiene graduación: la tabla sale en blanco
+        orden = reverse("pedidos:personal_orden", args=["OA-0003"])
+        self.assertContains(self.client.get(orden), "________ mm")
+        self.client.post(reverse("recetas:graduacion", args=[3]), GraduacionPruebas.DATOS)
+        respuesta = self.client.get(orden)
+        self.assertContains(respuesta, "<td>-1.75</td>")
+        self.assertContains(respuesta, "Distancia pupilar: 62 mm")
 
 
-class RecetaModeloPruebas(ConDatosTemporales):
+class RecetaModeloPruebas(ConCarpeta):
     """HU05: modelo Receta (archivo, beneficiario y vencimiento)."""
 
     def setUp(self):
@@ -198,7 +204,7 @@ class RecetaModeloPruebas(ConDatosTemporales):
             self.nueva(date.today() + timedelta(days=1)).full_clean()
 
 
-class RecetaFormPruebas(ConDatosTemporales):
+class RecetaFormPruebas(ConCarpeta):
     """HU05: validaciones del formulario de la receta."""
 
     def setUp(self):
@@ -227,7 +233,7 @@ class RecetaFormPruebas(ConDatosTemporales):
         self.assertFalse(self.formulario(fecha=date.today() + timedelta(days=1)).is_valid())
 
 
-class VerRecetaPruebas(ConDatosTemporales):
+class VerRecetaPruebas(ConCarpeta):
     """El archivo (dato de salud) solo lo ven el titular y el personal."""
 
     def setUp(self):
@@ -274,7 +280,7 @@ class VerRecetaPruebas(ConDatosTemporales):
         self.assertContains(self.client.get(reverse("recetas:mi_receta")), f'href="{self.url}"')
 
 
-class AvisoRecetaVencidaPruebas(ConDatosTemporales):
+class AvisoRecetaVencidaPruebas(ConCarpeta):
     """HU06: el inicio del cliente avisa si venció su receta o la de una carga."""
 
     def setUp(self):

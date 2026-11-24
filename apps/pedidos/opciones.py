@@ -56,15 +56,18 @@ TAMANO_COMPROBANTE_MB = 5
 # Cómo pagó el cliente (lo elige el personal al registrar el pago)
 MEDIOS_PAGO = ["Transferencia", "Efectivo", "Tarjeta"]
 
+# Laboratorios con los que trabaja la óptica (orden de trabajo y garantías)
+LABORATORIOS = [
+    "Taller de la óptica (Calama)",
+    "Laboratorio Óptico Antofagasta",
+    "Laboratorio Visión Norte (Santiago)",
+]
+
 
 def pesos_a_numero(texto):
     """"$25.000" -> 25000."""
     return int(str(texto).replace("$", "").replace(".", "").strip() or 0)
 
-
-# Cobertura y cuotas de los pedidos de ejemplo (temporal.py)
-PORCENTAJE_COBERTURA = 50
-CUOTAS_MAXIMO = 6
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
          "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]

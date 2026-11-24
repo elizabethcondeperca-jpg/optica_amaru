@@ -1,47 +1,36 @@
 """Pruebas del retiro de los lentes y de la firma con código (HU16, HU25, HU26, HU30, HU31)."""
 
 import re
-import shutil
-import tempfile
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
-from . import temporal
+from .models import Pedido, Retiro
+from .tests import ConDatosDelScript, cuenta, firma_dibujada, guardado
 from .views_retiro import run_del_qr
 
-# OA-0005 de los datos de ejemplo está "listo" para retiro
+# OA-0008 del script está "listo" para retiro (33.333.333-3, particular, falta el saldo)
 QR = "https://portal.sidiv.registrocivil.cl/docstatus?RUN={}&type=CEDULA&serial=A1&mrz=x"
 
 
-class RetiroBase(TestCase):
+class RetiroBase(ConDatosDelScript):
 
     def setUp(self):
-        carpeta = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, carpeta, ignore_errors=True)
-        ajuste = override_settings(MEDIA_ROOT=carpeta)
-        ajuste.enable()
-        self.addCleanup(ajuste.disable)
-        self.trabajador = get_user_model().objects.create_user(
-            username="22.222.222-2", password="x", rol="trabajador", email="t@optica.cl", first_name="Luis")
-        self.client.force_login(self.trabajador)
-        datos = temporal.leer()
-        self.pedido = next(p for p in temporal.todos_los_pedidos(datos) if p["estado"] == "listo")
-        # Que el titular tenga correo para el código y el aviso
-        for p in datos["pedidos"]:
-            if p["numero"] == self.pedido["numero"]:
-                p["cliente"]["correo"] = "titular@correo.cl"
-        temporal.guardar(datos)
-        self.numero = self.pedido["numero"]
+        super().setUp()
+        self.client.force_login(cuenta("22.222.222-2"))
+        self.numero = "OA-0008"
+        # Que el titular tenga un correo propio de la prueba para el código y el aviso
+        get_user_model().objects.filter(username="33.333.333-3").update(email="titular@correo.cl")
+        self.pedido = guardado(self.numero)
         self.url = reverse("pedidos:personal_retiro", args=[self.numero])
 
     def guardado(self):
-        return temporal.buscar_pedido(temporal.leer(), self.numero)
+        return guardado(self.numero)
 
     def registrar(self, **datos):
-        base = {"accion": "registrar", "quien": "titular", "metodo": "dibujo", "firma": "data:image/png;base64,x",
+        base = {"accion": "registrar", "quien": "titular", "metodo": "dibujo", "firma": firma_dibujada(),
                 "cedula_revisada": "on", "medio_saldo": "Efectivo"}
         return self.client.post(self.url, {**base, **datos})
 
@@ -62,7 +51,13 @@ class RetiroPruebas(RetiroBase):
         pedido = self.guardado()
         self.assertEqual(pedido["estado"], "retirado")
         self.assertEqual(pedido["retiro"]["metodo"], "firma dibujada")
-        self.assertEqual(pedido["retiro"]["responsable"], "Luis")
+        self.assertEqual(pedido["retiro"]["responsable"], "Trabajador Prueba")
+        self.assertEqual(pedido["pago"]["estado"], "pagado")                 # el saldo se cobró al retirar
+        self.assertRegex(Retiro.objects.get(pedido_id=8).firma_archivo, r"^[0-9a-f]{32}\.png$")
+
+    def test_firma_vacia_no_registra(self):
+        self.assertContains(self.registrar(firma="data:image/png;base64,x"), "Falta la firma dibujada.")
+        self.assertEqual(self.guardado()["estado"], "listo")
 
     def test_sin_cedula_revisada_no_registra(self):
         respuesta = self.registrar(cedula_revisada="")
@@ -107,8 +102,7 @@ class RetiroPruebas(RetiroBase):
         self.assertRedirects(self.client.get(self.url), reverse("pedidos:personal_detalle", args=[self.numero]))
 
     def test_cliente_no_entra(self):
-        cliente = get_user_model().objects.create_user(username="33.333.333-3", password="x", rol="cliente", email="c@c.cl")
-        self.client.force_login(cliente)
+        self.client.force_login(cuenta("33.333.333-3"))
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_leer_el_run_del_qr(self):
@@ -138,9 +132,9 @@ class FirmaConCodigoPruebas(TestCase):
         self.assertContains(self.client.get(self.firmar + "?metodo=codigo"), "Reenviar código")
         codigo = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
         self.client.post(self.firmar, {"metodo": "codigo", "codigo": codigo, "acepto": "on"})
-        self.assertEqual(temporal.pedidos_del_cliente("18.765.432-7")[0]["metodo_firma"], "Código por correo")
+        self.assertEqual(Pedido.objects.get(invitado__rut="18.765.432-7").get_metodo_firma_display(), "Código por correo")
 
     def test_codigo_incorrecto_no_firma(self):
         self.client.post(self.firmar, {"accion": "enviar_codigo"})
         self.client.post(self.firmar, {"metodo": "codigo", "codigo": "000000", "acepto": "on"})
-        self.assertEqual(temporal.pedidos_del_cliente("18.765.432-7"), [])
+        self.assertFalse(Pedido.objects.filter(invitado__rut="18.765.432-7").exists())

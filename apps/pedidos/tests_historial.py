@@ -12,7 +12,6 @@ from django.utils import timezone
 from apps.convenios.models import Convenio
 from apps.recetas.models import ClienteInvitado
 
-from . import temporal
 from .models import Pedido
 
 
@@ -87,11 +86,3 @@ class HistorialPruebas(TestCase):
         self.assertEqual(len(respuesta.context["meses"]), 12)
         self.assertEqual(respuesta.context["totales"]["cantidad"], 3)        # sin el de hace dos años
         self.assertContains(respuesta, self.particular.numero)
-
-    def test_los_cambios_de_estado_de_temporal_llegan_a_la_base(self):
-        datos = temporal.leer()
-        datos["pedidos"].insert(0, dict(datos["pedidos"][0], numero=self.convenio.numero, pedido_id=self.convenio.pk,
-                                        estado="rechazado"))
-        temporal.guardar(datos)
-        self.convenio.refresh_from_db()
-        self.assertEqual(self.convenio.estado, "rechazado")

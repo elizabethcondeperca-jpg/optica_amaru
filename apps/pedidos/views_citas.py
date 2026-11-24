@@ -39,7 +39,8 @@ from apps.recetas.models import MESES, Cita, HoraBloqueada, Operativo, texto_dia
 from apps.usuarios.decoradores import solo_gerente
 from apps.usuarios.validadores import normalizar_rut
 
-from . import correos, opciones, temporal
+from . import correos, opciones, presentar
+from .models import LineaPedido
 from .views import solo_clientes
 from .views_personal import panel_de, solo_personal
 
@@ -165,12 +166,12 @@ class TrabajadorForm(forms.Form):
 
 def trabajadores_de(usuario):
     """Los trabajadores de sus pedidos grupales anteriores (sin repetir y sin el encargado)."""
+    lineas = (LineaPedido.objects.filter(pedido__cliente=usuario, pedido__tipo_cliente="empresa")
+              .exclude(trabajador_rut__in=["", usuario.username]).order_by("trabajador_nombre"))
     vistos = {}
-    for pedido in temporal.pedidos_del_cliente(usuario.username):
-        for trabajador in pedido.get("trabajadores", []):
-            if trabajador["rut"] != usuario.username:
-                vistos.setdefault(trabajador["rut"], {"nombre": trabajador["nombre"], "rut": trabajador["rut"]})
-    return sorted(vistos.values(), key=lambda t: t["nombre"])
+    for linea in lineas:
+        vistos.setdefault(linea.trabajador_rut, {"nombre": linea.trabajador_nombre, "rut": linea.trabajador_rut})
+    return list(vistos.values())
 
 
 def buscar_cita(citas, numero):
@@ -239,7 +240,7 @@ def nueva_cita(request):
 
         if not errores:
             # Para quién es: el mismo cliente, una carga o un trabajador de la empresa
-            para_nombre, para_rut = temporal.nombre_de(request.user), request.user.username
+            para_nombre, para_rut = presentar.nombre_de(request.user), request.user.username
             if para == "otra" and es_empresa:
                 para_nombre, para_rut = formulario.cleaned_data["nombre_beneficiario"], formulario.cleaned_data["rut_beneficiario"]
             elif para == "otra":

@@ -21,11 +21,10 @@ DatosEmpresa de apps/usuarios, usuario.datos_empresa). En el paso 1 se
 muestran cerrados y se pueden cambiar; si la cuenta se creó antes de que el
 registro los pidiera, se piden ahí la primera vez y se guardan en el modelo.
 
-TEMPORAL (frontend): la lista se guarda en la sesión entre el paso 1 y 2, y
-al aceptar el pedido se guarda como Pedido (cada trabajador es una
-LineaPedido) y también en temporal.py, como los demás pedidos.
-PENDIENTE (backend): nombre, RUT y receta de cada trabajador en LineaPedido,
-y la factura.
+La lista va en la sesión entre el paso 1 y 2. Al aceptar se guarda como
+Pedido: cada trabajador es una LineaPedido con su nombre, RUT y receta.
+Los datos de la factura salen de DatosEmpresa (presentar.py).
+PENDIENTE (backend): N° de la factura.
 """
 
 import re
@@ -43,7 +42,7 @@ from apps.recetas.models import un_anio_despues
 from apps.usuarios.models import DatosEmpresa
 from apps.usuarios.validadores import normalizar_rut
 
-from . import correos, opciones, temporal
+from . import correos, opciones
 from .views import guardar_pedido, solo_clientes
 
 # Máximo de trabajadores en un pedido (para que el formulario no se desborde)
@@ -336,52 +335,21 @@ def resumen_empresa(request):
             messages.error(request, "Marca la casilla para aceptar el presupuesto.")
             return redirect("pedidos:empresa_resumen")
 
-        # Se guarda en la base y en temporal.py (views.guardar_pedido).
-        # PENDIENTE (backend): nombre, RUT y receta de cada trabajador en LineaPedido, y la factura.
         usuario = request.user
         nombre = usuario.get_full_name() or usuario.username
         empresa = factura["razon_social"]
-        cantidad = pedido["cantidad"]
-        nuevo = guardar_pedido({
-            "fecha": temporal.hoy(),
-            "cliente": {"nombre": nombre, "rut": usuario.username, "correo": usuario.email,
-                        "domicilio": usuario.domicilio, "telefono": usuario.telefono},
-            "beneficiario": f"{cantidad} trabajador{'es' if cantidad != 1 else ''} de {empresa}",
-            "estado": "recibido",
-            "descripcion": f"Pedido grupal · {cantidad} lente{'s' if cantidad != 1 else ''}",
-            "con_convenio": False,
-            "empresa": empresa,
-            "sindicato": "",
-            "plazo": pedido["plazo"],
-            "lineas": [(f"{t['nombre']} · {t['detalle']}", t["monto_clp"]) for t in pedido["trabajadores"]],
-            "total_clp": pedido["total_clp"],
-            "descuento_texto": "",
-            "cubre": 0,
-            "cubre_clp": "$0",
-            "paga_clp": pedido["total_clp"],
-            "cuotas": 0,
-            "valor_cuota_clp": "",
-            "mes_inicio": "",
-            "metodo_firma": "Aceptado por el encargado de la empresa",
-            "receta": "",
-            "receta_id": None,
-            # Lo propio del pedido grupal
-            "grupal": True,
-            "trabajadores": pedido["trabajadores"],
-            "factura": dict(factura, neto_clp=pedido["neto_clp"], iva_clp=pedido["iva_clp"]),
-            "historial": [
-                {"estado": "recibido", "texto": "Pedido grupal recibido desde la app", "fecha": temporal.ahora(), "responsable": nombre},
-                {"estado": "firmado", "texto": f"Presupuesto aceptado por {nombre} ({empresa})", "fecha": temporal.ahora(), "responsable": nombre},
-            ],
-            "orden": None,
-            "lote": "",
-            "respuesta_empresa": "",
-            "boleta": "",
-            "notas": "",
-        }, cliente=usuario, tipo_cliente="empresa", total=pedido["total"], metodo_firma="casilla")
+        nuevo = guardar_pedido(
+            lineas=[{"descripcion": f"{t['nombre']} · {t['detalle']}", "monto": t["monto"],
+                     "trabajador_nombre": t["nombre"], "trabajador_rut": t["rut"], "receta_id": t["receta_id"] or None}
+                    for t in pedido["trabajadores"]],
+            historial=[("recibido", "Pedido grupal recibido desde la app", nombre),
+                       ("firmado", f"Presupuesto aceptado por {nombre} ({empresa})", nombre)],
+            cliente=usuario, tipo_cliente="empresa", total=pedido["total"], plazo=pedido["plazo"],
+            metodo_firma="casilla",
+        )
         # El N° del pedido y su detalle llegan al correo del encargado
-        correos.enviar_pedido_recibido(request, nuevo, reverse("pedidos:detalle", args=[nuevo["numero"]]))
-        request.session["pedido_enviado"] = nuevo
+        correos.enviar_pedido_recibido(request, nuevo, reverse("pedidos:detalle", args=[nuevo.numero]))
+        request.session["pedido_enviado"] = nuevo.numero
         request.session.pop("pedido_empresa", None)
         return redirect("pedidos:enviado")
 

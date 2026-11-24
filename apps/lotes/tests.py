@@ -1,79 +1,95 @@
-"""Pruebas de los lotes y la autorización de descuento (HU28, HU37)."""
+"""Pruebas de los lotes y la autorización de descuento (HU28, HU37).
 
-from django.contrib.auth import get_user_model
+Usan el script de datos ficticios: esperan autorización, sin lote, OA-0011
+(Empresa Vigente, 55.555.555-5) y OA-0012 (Minera Ejemplo, 77.777.777-7).
+"""
+
 from django.core import mail
 from django.urls import reverse
 
-from apps.pedidos import temporal
-from apps.pedidos.tests import ConDatosTemporales
+from apps.pedidos.models import Lote
+from apps.pedidos.tests import ConDatosDelScript, cuenta, guardado
 
 
-class LotesPruebas(ConDatosTemporales):
+class LotesPruebas(ConDatosDelScript):
     def setUp(self):
         super().setUp()
-        Usuario = get_user_model()
-        self.trabajador = Usuario.objects.create_user(
-            username="12.345.678-5", password="clave12345", rol="trabajador",
-            first_name="Luis", last_name="Flores", email="t@correo.cl")
-        self.gerente = Usuario.objects.create_user(
-            username="11.111.111-1", password="clave12345", rol="gerente",
-            first_name="Marcela", last_name="Quispe", email="g@correo.cl")
-
-    def armar_lote_minera(self):
+        self.trabajador = cuenta("22.222.222-2")
+        self.gerente = cuenta("11.111.111-1")
         self.client.force_login(self.trabajador)
-        return self.client.post(reverse("lotes:lista"), {"empresa": "Minera Norte", "pedidos": ["OA-0007", "OA-0006"]})
+
+    def armar_lote(self, empresa, *pedidos):
+        """Arma el lote y lo devuelve (el número lo da la base)."""
+        self.client.force_login(self.trabajador)
+        respuesta = self.client.post(reverse("lotes:lista"), {"empresa": empresa, "pedidos": list(pedidos)})
+        lote = Lote.objects.latest("pk")
+        self.assertRedirects(respuesta, reverse("lotes:detalle", args=[lote.numero]))
+        return lote
+
+    def enviar(self, lote):
+        self.client.force_login(self.gerente)
+        self.client.post(reverse("lotes:accion", args=[lote.numero]), {"accion": "enviar"})
+        self.client.force_login(self.trabajador)
 
     def test_lista_agrupa_por_empresa(self):
-        self.client.force_login(self.trabajador)
         respuesta = self.client.get(reverse("lotes:lista"))
-        self.assertContains(respuesta, "Armar lote de Minera Norte")
-        self.assertContains(respuesta, "Armar lote de Constructora Altiplano")
+        self.assertContains(respuesta, "Armar lote de Empresa Vigente")
+        self.assertContains(respuesta, "Armar lote de Minera Ejemplo")
+        for numero in ("L-0001", "L-0002", "L-0003"):              # los respondidos del script
+            self.assertContains(respuesta, numero)
 
     def test_armar_lote(self):
-        respuesta = self.armar_lote_minera()
-        self.assertRedirects(respuesta, reverse("lotes:detalle", args=["L-0003"]))
-        datos = temporal.leer()
-        self.assertEqual(temporal.buscar_lote(datos, "L-0003")["estado"], "por_revisar")
-        self.assertEqual(temporal.buscar_pedido(datos, "OA-0007")["folio"], "L-0003/01")
+        lote = self.armar_lote("Empresa Vigente", "OA-0011")
+        self.assertEqual(lote.estado, "por_revisar")
+        self.assertEqual(guardado("OA-0011")["folio"], f"{lote.numero}/01")
+        self.assertEqual(guardado("OA-0011")["lote"], lote.numero)
+        self.assertEqual(guardado("OA-0011")["historial"][-1]["texto"], f"Agregado al lote {lote.numero}")
 
     def test_no_mezcla_empresas(self):
-        self.client.force_login(self.trabajador)
-        self.client.post(reverse("lotes:lista"), {"empresa": "Minera Norte", "pedidos": ["OA-0007", "OA-0005"]})
-        self.assertEqual(temporal.buscar_lote(temporal.leer(), "L-0003")["pedidos"], ["OA-0007"])
+        lote = self.armar_lote("Empresa Vigente", "OA-0011", "OA-0012")
+        self.assertEqual([p.numero for p in lote.pedidos.all()], ["OA-0011"])
+        self.assertEqual(guardado("OA-0012")["lote"], "")
 
     def test_solo_la_gerente_envia(self):
-        self.armar_lote_minera()
-        url = reverse("lotes:accion", args=["L-0003"])
+        lote = self.armar_lote("Empresa Vigente", "OA-0011")
+        url = reverse("lotes:accion", args=[lote.numero])
         self.assertEqual(self.client.post(url, {"accion": "enviar"}).status_code, 403)
-        self.client.force_login(self.gerente)
-        self.client.post(url, {"accion": "enviar"})
-        self.assertEqual(temporal.buscar_lote(temporal.leer(), "L-0003")["estado"], "enviado")
+        self.enviar(lote)
+        lote.refresh_from_db()
+        self.assertEqual((lote.estado, lote.enviado_por), ("enviado", "Gerente Prueba"))
 
     def test_respuestas_de_la_empresa(self):
-        self.armar_lote_minera()
-        url = reverse("lotes:accion", args=["L-0003"])
-        self.client.force_login(self.gerente)
-        self.client.post(url, {"accion": "enviar"})
-        self.client.force_login(self.trabajador)
-        self.client.post(url, {"accion": "responder", "pedido": "OA-0007", "respuesta": "autorizado"})
-        self.client.post(url, {"accion": "responder", "pedido": "OA-0006", "respuesta": "rechazado"})
-        datos = temporal.leer()
-        self.assertEqual(temporal.buscar_pedido(datos, "OA-0007")["estado"], "recibido")
-        self.assertEqual(temporal.buscar_pedido(datos, "OA-0006")["estado"], "rechazado")
-        self.assertEqual(temporal.buscar_lote(datos, "L-0003")["estado"], "respondido")
+        vigente = self.armar_lote("Empresa Vigente", "OA-0011")
+        minera = self.armar_lote("Minera Ejemplo", "OA-0012")
+        self.enviar(vigente)
+        self.enviar(minera)
+        self.client.post(reverse("lotes:accion", args=[vigente.numero]),
+                         {"accion": "responder", "pedido": "OA-0011", "respuesta": "autorizado"})
+        self.client.post(reverse("lotes:accion", args=[minera.numero]),
+                         {"accion": "responder", "pedido": "OA-0012", "respuesta": "rechazado"})
+        self.assertEqual(guardado("OA-0011")["estado"], "recibido")
+        self.assertEqual(guardado("OA-0011")["historial"][-1]["estado"], "autorizado")
+        self.assertEqual(guardado("OA-0012")["estado"], "rechazado")
+        vigente.refresh_from_db()
+        self.assertEqual(vigente.estado, "respondido")
         # HU19: solo el no autorizado recibe correo, con el enlace para decidir
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["camila.flores@correo.cl"])
-        self.assertIn("OA-0006", mail.outbox[0].subject)
-        self.assertIn("Minera Norte no autorizó", mail.outbox[0].body)
-        self.assertIn(reverse("pedidos:detalle", args=["OA-0006"]), mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].to, [cuenta("77.777.777-7").email])
+        self.assertIn("OA-0012", mail.outbox[0].subject)
+        self.assertIn("Minera Ejemplo no autorizó", mail.outbox[0].body)
+        self.assertIn(reverse("pedidos:detalle", args=["OA-0012"]), mail.outbox[0].body)
+
+    def test_quitar_el_ultimo_pedido_borra_el_lote(self):
+        lote = self.armar_lote("Empresa Vigente", "OA-0011")
+        self.client.post(reverse("lotes:accion", args=[lote.numero]), {"accion": "quitar", "pedido": "OA-0011"})
+        self.assertEqual(guardado("OA-0011")["lote"], "")
+        self.assertFalse(Lote.objects.filter(pk=lote.pk).exists())
 
     def test_pdf_y_autorizacion(self):
-        self.armar_lote_minera()
         respuesta = self.client.get(reverse("lotes:imprimir", args=["L-0003"]))
-        self.assertContains(respuesta, "Autorización de descuento por planilla", count=2)
-        autorizacion = self.client.get(reverse("lotes:autorizacion", args=["OA-0007"]))
-        self.assertContains(autorizacion, "16.234.561-3")
-        self.assertContains(autorizacion, "B-20431")
+        self.assertContains(respuesta, "Autorización de descuento por planilla", count=1)     # un pedido: OA-0006
+        autorizacion = self.client.get(reverse("lotes:autorizacion", args=["OA-0011"]))
+        self.assertContains(autorizacion, "55.555.555-5")
+        self.assertContains(autorizacion, "Empresa Vigente")
         # Un pedido particular no tiene autorización de descuento
-        self.assertEqual(self.client.get(reverse("lotes:autorizacion", args=["OA-0008"])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("lotes:autorizacion", args=["OA-0013"])).status_code, 404)

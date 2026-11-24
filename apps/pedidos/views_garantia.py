@@ -16,9 +16,7 @@ Estados: recibida -> en_revision -> en_laboratorio -> resuelta | rechazada.
 Cada paso queda en HistorialGarantia con fecha y responsable.
 
 Modelos: Garantia, HistorialGarantia y ArchivoGarantia (models.py).
-Los laboratorios salen de temporal.LABORATORIOS.
-garantias() y con_textos() quedan solo para Mi historial y Notificaciones
-(views_actividad.py), que todavía leen temporal.py.
+Los laboratorios salen de opciones.LABORATORIOS.
 """
 
 from pathlib import Path
@@ -32,7 +30,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import opciones, temporal
+from . import opciones
 from .models import ArchivoGarantia, Garantia, HistorialGarantia, Pedido
 from .views import solo_clientes
 from .views_personal import panel_de, solo_personal
@@ -356,7 +354,7 @@ def detalle_garantia(request, numero):
 
             elif accion == "laboratorio" and estado == "en_revision":
                 laboratorio = request.POST.get("laboratorio", "")
-                if laboratorio not in temporal.LABORATORIOS:
+                if laboratorio not in opciones.LABORATORIOS:
                     messages.error(request, "Elige el laboratorio.")
                     return redirect("pedidos:personal_garantia", numero=numero)
 
@@ -446,7 +444,7 @@ def detalle_garantia(request, numero):
     return render(request, "garantia/personal_detalle.html", {
         "garantia": _presentar_garantia(garantia),
         "pedido": pedido_contexto,
-        "laboratorios": temporal.LABORATORIOS,
+        "laboratorios": opciones.LABORATORIOS,
         "acciones": ACCIONES,
         "panel": panel_de(request.user),
         "url_foto": (
@@ -454,16 +452,3 @@ def detalle_garantia(request, numero):
             if archivo else ""
         ),
     })
-
-def garantias(datos):
-    """Compatibilidad temporal con el historial y las notificaciones antiguas."""
-    return datos.setdefault("garantias", [])
-
-
-def con_textos(garantia):
-    garantia["estado_texto"] = ESTADOS_GARANTIA.get(
-        garantia["estado"],
-        garantia["estado"],
-    )
-    garantia["abierta"] = garantia["estado"] not in ("resuelta", "rechazada")
-    return garantia

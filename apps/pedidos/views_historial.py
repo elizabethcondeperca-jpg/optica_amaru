@@ -10,9 +10,8 @@
 La normativa exige conservar el registro de al menos un año (RNF9): el
 informe es ese respaldo.
 
-Lee el modelo Pedido: los firmados en la app y los 13 de muestra del script
-de datos ficticios. Mientras las demás pantallas usen temporal.py, sus
-cambios de estado llegan con temporal.copiar_estados().
+Lee el modelo Pedido: los firmados en la app y los de muestra del script
+de datos ficticios.
 El PDF lo genera el navegador (Imprimir > Guardar como PDF).
 """
 
@@ -79,7 +78,7 @@ def buscar(pedidos, texto):
 
 
 def fila(pedido):
-    """Lo que muestran las plantillas de cada pedido (mismas claves que temporal.py)."""
+    """Lo que muestran las plantillas de cada pedido (las mismas claves que presentar.pedido_dict)."""
     persona = pedido.comprador()
     lineas = [linea.descripcion for linea in pedido.lineas.all()]
     if pedido.tipo_cliente == "empresa":
