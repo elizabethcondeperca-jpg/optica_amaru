@@ -8,6 +8,10 @@
 -- de apps/pedidos).
 -- Actualizado el 23-11-2026: agrega la columna tipo_cliente si falta (error
 -- #1054 "No se reconoce la columna 'tipo_cliente'").
+-- Actualizado el 24-11-2026: con las garantías en la base de datos (rama de
+-- Jorge, migraciones 0003 a 0005 de apps/pedidos) agrega la garantía de muestra
+-- G-0001 con su historial, el contador de pedidos, una cita de hoy, un
+-- operativo en terreno con una cita y una hora bloqueada (citas de Guido).
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -30,8 +34,10 @@
 --
 -- ATENCIÓN: primero BORRA los datos que haya en estas tablas (pedidos, usuarios,
 -- datos de empresa, convenios y sus áreas, catálogo, contacto, cuentas para
--- transferencia, beneficiarios, clientes invitados y recetas), para que todos
--- tengan los mismos.
+-- transferencia, beneficiarios, clientes invitados, recetas, garantías, citas,
+-- horas bloqueadas y operativos), para que todos tengan los mismos.
+-- Las fotos de garantías que se hayan subido antes quedan en multimedia\garantias\
+-- pero ya no se usan.
 -- Las sesiones abiertas también se borran: hay que volver a iniciar sesión.
 --
 -- Los PDF de las recetas NO van aquí: copiar la carpeta multimedia\recetas\
@@ -60,6 +66,13 @@ START TRANSACTION;
 -- Datos anteriores (orden: primero lo que depende de otras tablas)
 DELETE FROM django_session;
 DELETE FROM django_admin_log;
+DELETE FROM pedidos_archivogarantia;
+DELETE FROM pedidos_historialgarantia;
+DELETE FROM pedidos_garantia;
+DELETE FROM pedidos_contadorpedido;
+DELETE FROM recetas_cita;
+DELETE FROM recetas_horabloqueada;
+DELETE FROM recetas_operativo;
 DELETE FROM pedidos_historialpedido;
 DELETE FROM pedidos_lineapedido;
 DELETE FROM pedidos_pedido;
@@ -265,5 +278,34 @@ INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, 
   (13,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 0 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
   (13,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 0 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular');
 
+-- Contador de números de pedido: el último de muestra es OA-0013, así el
+-- siguiente pedido que se haga desde la app es OA-0014.
+INSERT INTO `pedidos_contadorpedido` (`id`, `ultimo_numero`) VALUES (1, 13);
+
+-- Garantía de muestra G-0001 (la misma de datos_muestra.py): pedido OA-0005 de
+-- 33.333.333-3, ya retirado, en revisión. Sin foto.
+INSERT INTO `pedidos_garantia` (`id`, `pedido_id`, `tipo`, `motivo`, `detalle`, `estado`, `laboratorio`, `accion`, `respuesta`, `creada`, `activa`) VALUES
+  (1, 5, 'garantia', 'Cristal rayado o dañado', 'El cristal derecho apareció rayado sin haberlo golpeado.', 'en_revision', '', '', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR, 1);
+INSERT INTO `pedidos_historialgarantia` (`garantia_id`, `estado`, `texto`, `fecha`, `responsable`) VALUES
+  (1,'recibida','Reclamo recibido desde la app: cristal rayado o dañado',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (1,'en_revision','La óptica está revisando el reclamo',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba');
+
+-- Citas (HU07). La cita de mañana de 33.333.333-3 la crea reiniciar_datos_temporales.
+-- C-0001: hoy a las 16:00, 55.555.555-5 en la óptica (sale en "citas de hoy" del trabajador).
+-- Operativo 1: en 7 días en Minera Ejemplo (convenio 3), con la cita C-0002 de 77.777.777-7.
+-- Hora bloqueada: en 2 días a las 12:00 (se ve en Horario de citas de la gerente).
+INSERT INTO `recetas_operativo` (`id`, `convenio_id`, `dia`, `desde`, `hasta`, `lugar`, `cupo`, `creado_por_id`, `creado`) VALUES
+  (1, 3, CURDATE() + INTERVAL 7 DAY, '09:00:00', '13:00:00', 'Faena Minera Ejemplo, policlínico', 2, 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '09:00:00') + INTERVAL 3 HOUR);
+INSERT INTO `recetas_cita` (`id`, `titular_id`, `beneficiario_id`, `para`, `para_rut`, `operativo_id`, `dia`, `hora`, `motivo`, `estado`, `creada`, `registrada_por_id`) VALUES
+  (1, 5, NULL, 'Cliente Convenio', '55.555.555-5', NULL, CURDATE(), '16:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '11:00:00') + INTERVAL 3 HOUR, NULL),
+  (2, 7, NULL, 'Cliente Áreas', '77.777.777-7', 1, CURDATE() + INTERVAL 7 DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '12:00:00') + INTERVAL 3 HOUR, NULL);
+INSERT INTO `recetas_horabloqueada` (`id`, `dia`, `hora`, `motivo`, `creada_por_id`, `creada`) VALUES
+  (1, CURDATE() + INTERVAL 2 DAY, '12:00:00', 'Capacitación del personal', 1, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:00:00') + INTERVAL 3 HOUR);
+
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- Los números nuevos siguen después de los de muestra (G-0002, C-0003...).
+-- Va después de COMMIT porque un ALTER TABLE confirma la transacción.
+ALTER TABLE pedidos_garantia AUTO_INCREMENT = 2;
+ALTER TABLE recetas_cita AUTO_INCREMENT = 3;
