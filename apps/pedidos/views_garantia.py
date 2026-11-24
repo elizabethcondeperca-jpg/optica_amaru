@@ -16,7 +16,7 @@ Estados: recibida -> en_revision -> en_laboratorio -> resuelta | rechazada.
 Cada paso queda en HistorialGarantia con fecha y responsable.
 
 Modelos: Garantia, HistorialGarantia y ArchivoGarantia (models.py).
-Los laboratorios salen de opciones.LABORATORIOS.
+Los laboratorios salen del modelo Laboratorio (opciones.laboratorios()).
 """
 
 import calendar
@@ -365,7 +365,7 @@ def detalle_garantia(request, numero):
 
             elif accion == "laboratorio" and estado == "en_revision":
                 laboratorio = request.POST.get("laboratorio", "")
-                if laboratorio not in opciones.LABORATORIOS:
+                if laboratorio not in opciones.laboratorios():
                     messages.error(request, "Elige el laboratorio.")
                     return redirect("pedidos:personal_garantia", numero=numero)
 
@@ -448,7 +448,7 @@ def detalle_garantia(request, numero):
     return render(request, "garantia/personal_detalle.html", {
         "garantia": _presentar_garantia(garantia),
         "pedido": pedido_contexto,
-        "laboratorios": opciones.LABORATORIOS,
+        "laboratorios": opciones.laboratorios(),
         "acciones": ACCIONES,
         "panel": panel_de(request.user),
         "url_foto": (

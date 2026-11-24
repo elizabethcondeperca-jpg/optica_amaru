@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}{% if opcion %}Editar {{ opcion.nombre }}{% else %}Nueva opción{% endif %} · Óptica Amaru{% endblock %}
+
+{% block estilos %}
+  <link rel="stylesheet" href="{% static 'css/paginas/panel_personal.css' %}?v={{ version }}">
+  <link rel="stylesheet" href="{% static 'css/paginas/administracion.css' %}?v={{ version }}">
+{% endblock %}
+
+{% block clase_cuerpo %}pagina-panel{% endblock %}
+
+{% block encabezado %}
+  {% include "parciales/_cabecera_panel.html" with panel="gerencia" activa="opciones" %}
+{% endblock %}
+
+{% block contenido %}
+{# ======================================================================= #}
+{# Agregar o editar un cristal o tratamiento · solo gerencia               #}
+{# PLANTILLA MÍNIMA (backend · Guido): el diseño le toca a Elizabeth.      #}
+{# form: OpcionLenteForm (views_opciones.py): tipo (solo al crear),        #}
+{#   nombre, detalle, precio, plazo y dias_plazo (estos dos solo cristal). #}
+{# opcion: la que se edita, o None si es nueva.                            #}
+{# ======================================================================= #}
+<section class="admin admin--formulario" aria-labelledby="titulo-opcion">
+  <div class="admin__cabecera">
+    <a href="{% url 'pedidos:opciones' %}" class="admin__volver">
+      {% include "iconos/flecha_izquierda.svg" %} Cristales y laboratorios
+    </a>
+    <h1 id="titulo-opcion" class="admin__titulo">{% if opcion %}Editar {{ opcion }}{% else %}Nueva opción{% endif %}</h1>
+    <p class="admin__intro">El nuevo precio vale para los pedidos que se firmen desde ahora.</p>
+  </div>
+
+  <form method="post" class="formulario datos-contacto" novalidate>
+    {% csrf_token %}
+    {% include "parciales/_alerta_formulario.html" with formulario=form %}
+    {% for campo in form %}
+      {% include "parciales/_campo_formulario.html" with campo=campo %}
+    {% endfor %}
+    <div class="tarjeta-formulario__botones">
+      <a href="{% url 'pedidos:opciones' %}" class="boton boton--secundario">Cancelar</a>
+      <button type="submit" class="boton boton--principal">Guardar cambios</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+{% endblock %}

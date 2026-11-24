@@ -105,7 +105,7 @@ def armar_resumen(request):
     """Desglose del pedido con la cobertura del convenio (HU14 y HU15)."""
     solicitud = leer_solicitud(request)
     armazon = armazon_elegido(request)
-    cristal = opciones.buscar(opciones.CRISTALES, solicitud.get("cristal"))
+    cristal = opciones.buscar(opciones.cristales(), solicitud.get("cristal"))
     if not armazon or not cristal:
         return None
 
@@ -113,8 +113,9 @@ def armar_resumen(request):
         (f"Armazón {armazon.modelo} · {solicitud.get('color')} · {solicitud.get('talla')}", armazon.precio),
         (f"Cristales {cristal['nombre'].lower()}", cristal["precio"]),
     ]
+    tratamientos = opciones.tratamientos()
     for valor in solicitud.get("tratamientos", []):
-        tratamiento = opciones.buscar(opciones.TRATAMIENTOS, valor)
+        tratamiento = opciones.buscar(tratamientos, valor)
         if tratamiento:
             lineas.append((tratamiento["nombre"], tratamiento["precio"]))
 
@@ -283,7 +284,7 @@ def solicitar_lente(request):
 
         if (
             not armazon
-            or not opciones.buscar(opciones.CRISTALES, datos["cristal"])
+            or not opciones.buscar(opciones.cristales(), datos["cristal"])
             or variante is None
         ):
             messages.error(
@@ -297,8 +298,8 @@ def solicitar_lente(request):
 
     return render(request, "pedidos/solicitar_lente.html", {
         "armazon": datos_armazon(armazon) if armazon else None,
-        "cristales": opciones.CRISTALES,
-        "tratamientos": opciones.TRATAMIENTOS,
+        "cristales": opciones.cristales(),
+        "tratamientos": opciones.tratamientos(),
         "seleccion": leer_solicitud(request),
         "paso_anterior": reverse("pedidos:solicitar"),
     })

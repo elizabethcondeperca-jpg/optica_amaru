@@ -292,10 +292,10 @@ class PanelPersonalPruebas(ConDatosDelScript):
         url = reverse("pedidos:personal_accion", args=["OA-0013"])
         # Particular: primero el adelanto del 50 % (pago 50/50)
         self.client.post(url, {"accion": "pago_adelanto", "medio": "Transferencia"})
-        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": opciones.LABORATORIOS[1]})
+        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": opciones.laboratorios()[1]})
         pedido = guardado("OA-0013")
         self.assertEqual(pedido["estado"], "en_laboratorio")
-        self.assertEqual(pedido["orden"]["laboratorio"], opciones.LABORATORIOS[1])
+        self.assertEqual(pedido["orden"]["laboratorio"], opciones.laboratorios()[1])
         # El historial va por fecha y el pedido del script es de hoy: se busca el paso, no el último
         enviado = next(p for p in pedido["historial"] if p["estado"] == "en_laboratorio")
         self.assertIn(pedido["orden"]["numero"], enviado["texto"])
@@ -304,7 +304,7 @@ class PanelPersonalPruebas(ConDatosDelScript):
 
     def test_sin_adelanto_no_se_envia_a_fabricar(self):
         url = reverse("pedidos:personal_accion", args=["OA-0013"])
-        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": opciones.LABORATORIOS[1]})
+        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": opciones.laboratorios()[1]})
         self.assertEqual(guardado("OA-0013")["estado"], "recibido")
 
     def test_pago_adelanto_y_saldo(self):
@@ -328,7 +328,7 @@ class PanelPersonalPruebas(ConDatosDelScript):
     def test_listo_y_reasignar_orden(self):
         url = reverse("pedidos:personal_accion", args=["OA-0009"])
         self.client.post(url, {"accion": "orden", "responsable": "Luis Flores",
-                               "laboratorio": opciones.LABORATORIOS[0], "observaciones": "Urgente"})
+                               "laboratorio": opciones.laboratorios()[0], "observaciones": "Urgente"})
         self.client.post(url, {"accion": "listo"})
         pedido = guardado("OA-0009")
         self.assertEqual(pedido["estado"], "listo")

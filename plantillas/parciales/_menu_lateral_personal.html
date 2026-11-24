@@ -96,6 +96,12 @@
           </a>
         </li>
         <li>
+          <a href="{% url 'pedidos:opciones' %}" class="menu-lateral__enlace"
+             {% if activa == "opciones" %}aria-current="page"{% endif %}>
+            {% include "iconos/receta.svg" %} Cristales y laboratorios
+          </a>
+        </li>
+        <li>
           <a href="{% url 'convenios:listado' %}" class="menu-lateral__enlace"
              {% if activa == "convenios" %}aria-current="page"{% endif %}>           {# HU04 #}
             {% include "iconos/sobre.svg" %} Convenios

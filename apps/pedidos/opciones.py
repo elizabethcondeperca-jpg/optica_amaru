@@ -15,22 +15,30 @@ def pesos(monto):
     return "$" + f"{monto:,}".replace(",", ".")
 
 
-# plazo: tiempo de entrega según el tipo de cristal (RF13)
-CRISTALES = [
-    {"valor": "monofocal", "nombre": "Monofocal", "detalle": "Una sola graduación", "precio": 29990, "plazo": "1 día hábil"},
-    {"valor": "bifocal", "nombre": "Bifocal", "detalle": "Lejos y cerca, con línea", "precio": 49990, "plazo": "3 días hábiles"},
-    {"valor": "multifocal", "nombre": "Multifocal", "detalle": "Todas las distancias, sin línea", "precio": 89990, "plazo": "7 a 10 días hábiles"},
-]
+# Cristales, tratamientos y laboratorios: los edita la gerente (modelos
+# OpcionLente y Laboratorio). Estas funciones devuelven los activos con la
+# misma forma que tenían las listas fijas, para no cambiar las plantillas.
+def _opciones_lente(tipo):
+    from .models import OpcionLente          # aquí: models.py importa este archivo
+    return [{"valor": o.valor, "nombre": o.nombre, "detalle": o.detalle, "precio": o.precio,
+             "precio_clp": pesos(o.precio), "plazo": o.plazo, "dias_plazo": o.dias_plazo}
+            for o in OpcionLente.objects.filter(tipo=tipo, activo=True)]
 
-TRATAMIENTOS = [
-    {"valor": "antirreflejo", "nombre": "Antirreflejo", "detalle": "Menos brillo y reflejos", "precio": 14990},
-    {"valor": "antiempanante", "nombre": "Antiempañante", "detalle": "Para trabajo con cambios de temperatura", "precio": 9990},
-    {"valor": "filtro_azul", "nombre": "Filtro de luz azul", "detalle": "Para pantallas", "precio": 12990},
-    {"valor": "fotocromatico", "nombre": "Fotocromático", "detalle": "Se oscurece con el sol", "precio": 24990},
-]
 
-for _opcion in CRISTALES + TRATAMIENTOS:
-    _opcion["precio_clp"] = pesos(_opcion["precio"])
+def cristales():
+    """[{valor, nombre, detalle, precio, precio_clp, plazo, dias_plazo}] (plazo: RF13)."""
+    return _opciones_lente("cristal")
+
+
+def tratamientos():
+    """[{valor, nombre, detalle, precio, precio_clp}]."""
+    return _opciones_lente("tratamiento")
+
+
+def laboratorios():
+    """Los nombres de los laboratorios activos (orden de trabajo y garantías)."""
+    from .models import Laboratorio
+    return list(Laboratorio.objects.filter(activo=True).values_list("nombre", flat=True))
 
 PARENTESCOS = [
     ("hijo", "Hijo o hija"),
@@ -55,13 +63,6 @@ TAMANO_COMPROBANTE_MB = 5
 
 # Cómo pagó el cliente (lo elige el personal al registrar el pago)
 MEDIOS_PAGO = ["Transferencia", "Efectivo", "Tarjeta"]
-
-# Laboratorios con los que trabaja la óptica (orden de trabajo y garantías)
-LABORATORIOS = [
-    "Taller de la óptica (Calama)",
-    "Laboratorio Óptico Antofagasta",
-    "Laboratorio Visión Norte (Santiago)",
-]
 
 
 def pesos_a_numero(texto):

@@ -354,7 +354,7 @@ def lente_invitado(request):
             "cristal": request.POST.get("cristal", ""),
             "tratamientos": request.POST.getlist("tratamientos"),
         }
-        if not armazon or not datos["color"] or not datos["talla"] or not opciones.buscar(opciones.CRISTALES, datos["cristal"]):
+        if not armazon or not datos["color"] or not datos["talla"] or not opciones.buscar(opciones.cristales(), datos["cristal"]):
             messages.error(request, "Elige el armazón, el color, la talla y el tipo de cristal.")
             return redirect("pedidos:invitado_lente")
         guardar_solicitud(request, datos)
@@ -362,8 +362,8 @@ def lente_invitado(request):
 
     return render(request, "pedidos/solicitar_lente.html", {
         "armazon": datos_armazon(armazon) if armazon else None,
-        "cristales": opciones.CRISTALES,
-        "tratamientos": opciones.TRATAMIENTOS,
+        "cristales": opciones.cristales(),
+        "tratamientos": opciones.tratamientos(),
         "seleccion": leer_solicitud(request),
         "paso_anterior": reverse("pedidos:invitado_pedido"),
         "invitado": True,
