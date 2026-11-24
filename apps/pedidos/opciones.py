@@ -2,8 +2,8 @@
 
 Los cristales, tratamientos y laboratorios están en la base (OpcionLente y
 Laboratorio): cristales(), tratamientos() y laboratorios() los devuelven.
-La cobertura y el máximo de cuotas ya vienen del Convenio (los define la
-gerente al crearlo); los de abajo solo los usan los datos de ejemplo.
+La cobertura y el máximo de cuotas vienen del Convenio (los define la
+gerente al crearlo).
 """
 
 from datetime import date

@@ -82,7 +82,7 @@ def solo_invitados(vista):
 
 
 def datos_invitado(request):
-    """Los datos que el invitado escribió en el paso 1 (TEMPORAL: sesión), o None."""
+    """Los datos que el invitado escribió en el paso 1 (borrador en la sesión hasta firmar), o None."""
     return request.session.get("invitado")
 
 

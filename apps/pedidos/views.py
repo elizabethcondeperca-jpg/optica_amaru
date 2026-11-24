@@ -58,7 +58,7 @@ def solo_clientes(vista):
 
 
 def leer_solicitud(request):
-    """Lo que el cliente lleva elegido en esta solicitud (TEMPORAL: sesión)."""
+    """Lo que el cliente lleva elegido en esta solicitud (borrador en la sesión hasta firmar)."""
     return request.session.get("solicitud", {})
 
 
