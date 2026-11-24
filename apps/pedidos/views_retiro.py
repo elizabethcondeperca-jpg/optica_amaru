@@ -19,7 +19,8 @@ Cómo se usa (personal/<numero>/retiro/, solo pedidos "Listos para retiro"):
 Al registrarlo, el pedido queda "Retirado". Si retiró otra persona, al
 titular le llega un correo avisándole.
 
-TEMPORAL (frontend): el retiro se guarda en temporal.py (pedido["retiro"]).
+TEMPORAL: el retiro se guarda en temporal.py (pedido["retiro"]); a la base
+solo llega el estado "retirado" (temporal.copiar_estados).
 PENDIENTE (backend · Jorge): modelo Retiro (pedido, quién, RUT, relación,
 método de conformidad, imagen de la firma, fecha y responsable).
 """

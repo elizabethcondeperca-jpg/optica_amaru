@@ -8,6 +8,8 @@ Uso en una plantilla:
 Se hizo como etiqueta para no tocar las vistas de inicio (apps/usuarios).
 También: pedidos_en_curso (Inicio del cliente) y resumen_gerencia
 (números del panel de gerencia).
+Los pedidos y garantías los cuenta en temporal.py; las citas de hoy, en el
+modelo Cita. Por eso el contador de garantías no suma las nuevas.
 PENDIENTE (backend · Jorge): calcularlos en inicio_trabajador e
 inicio_gerencia con el ORM y borrar este archivo.
 """

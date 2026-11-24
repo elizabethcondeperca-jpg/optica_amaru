@@ -5,10 +5,8 @@ from django.shortcuts import redirect
 
 def redirigir_inicio(request):
     """
-    Envía a cada usuario a su página de inicio según su rol.
-
-    PENDIENTE (backend): cuando el inicio de sesión funcione, redirigir
-    a cliente, trabajador o gerencia según request.user.rol.
+    Envía a cada usuario a su página de inicio según su rol
+    (cliente, trabajador o gerente). Sin sesión, al ingreso del cliente.
     """
     if not request.user.is_authenticated:
         return redirect("usuarios:ingresar")

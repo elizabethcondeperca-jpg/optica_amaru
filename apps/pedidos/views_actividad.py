@@ -12,7 +12,9 @@ historial de cada pedido y garantía. "Nuevos" son los que llegaron después
 de la última vez que abrió las notificaciones (se recuerda en la sesión).
 Los correos (HU19) ya salen al recibir el pedido, al retirar y al agendar.
 
-TEMPORAL (frontend): lee temporal.py.
+TEMPORAL: lee temporal.py (pedidos y garantías) y el modelo Cita (citas).
+PENDIENTE (backend · Jorge): leer las garantías del modelo Garantia; hoy
+una garantía nueva no sale aquí (garantias() lee la lista de temporal.py).
 PENDIENTE (backend · Guido): modelo Notificacion (leída o no) por usuario.
 """
 

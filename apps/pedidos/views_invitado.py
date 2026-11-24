@@ -29,8 +29,10 @@ Mientras llena los pasos, los datos del invitado van en la sesión
 multimedia/temporal/recetas_invitado/. Al firmar se guardan en la base de
 datos: un ClienteInvitado y su Receta (apps/recetas), que pasa por
 "Recetas por revisar" como las demás.
-TEMPORAL: el pedido queda en temporal.py con "invitado": True,
-"invitado_id" y "receta_id". PENDIENTE (backend · Jorge): modelo Pedido.
+El Pedido también se guarda en la base (Pedido.invitado y Pedido.receta,
+views.guardar_pedido) y en temporal.py con "invitado": True, "invitado_id"
+y "receta_id", porque el estado del invitado todavía se lee de ahí.
+PENDIENTE (backend · Jorge): leer el estado del modelo Pedido.
 """
 
 from datetime import datetime
