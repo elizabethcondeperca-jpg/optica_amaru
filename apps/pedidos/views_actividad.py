@@ -7,26 +7,22 @@
                       La campana del Inicio muestra cuántos avisos nuevos hay
                       (etiqueta notificaciones_nuevas, panel_temporal.py).
 
-No se guardan aparte: se arman con lo que ya registra la óptica en el
-historial de cada pedido y garantía. "Nuevos" son los que llegaron después
-de la última vez que abrió las notificaciones (se recuerda en la sesión).
-Los correos (HU19) ya salen al recibir el pedido, al retirar y al agendar.
-
-TEMPORAL: lee temporal.py (pedidos y garantías) y el modelo Cita (citas).
-PENDIENTE (backend · Jorge): leer las garantías del modelo Garantia; hoy
-una garantía nueva no sale aquí (garantias() lee la lista de temporal.py).
+No se guardan aparte: se arman con lo que ya registra la óptica en
+HistorialPedido, Retiro, Cita, Garantia e HistorialGarantia. "Nuevos" son
+los que llegaron después de la última vez que abrió las notificaciones (se
+recuerda en la sesión).
 PENDIENTE (backend · Guido): modelo Notificacion (leída o no) por usuario.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import temporal
+from . import presentar
+from .models import Garantia, HistorialGarantia, HistorialPedido, Retiro
 from .views import solo_clientes
-from .views_garantia import con_textos as garantia_con_textos, garantias
 
 # Avisos de cada cambio que hace la óptica en un pedido
 AVISOS_PEDIDO = {
@@ -48,56 +44,49 @@ AVISOS_GARANTIA = {
 }
 
 
-def cuando(texto):
-    """
-    Convierte las fechas guardadas a datetime para ordenar.
-    "16/11/2026" (día), "2026-11-19" (cita) o "16/11 · 16:38" (historial, del año actual).
-    """
-    try:
-        if "·" in texto:
-            dia, hora = [parte.strip() for parte in texto.split("·")]
-            return datetime.strptime(f"{dia}/{timezone.localdate().year} {hora}", "%d/%m/%Y %H:%M")
-        if "-" in texto:
-            return datetime.combine(date.fromisoformat(texto), datetime.min.time())
-        return datetime.strptime(texto, "%d/%m/%Y")
-    except ValueError:
-        return datetime.min
+def momento(fecha):
+    """Fecha y hora de Chile sin zona, para ordenar y comparar con la última vista."""
+    return timezone.localtime(fecha).replace(tzinfo=None)
+
+
+def del_dia(dia):
+    return datetime.combine(dia, datetime.min.time())
 
 
 # =============================================================================
 # HISTORIAL DEL CLIENTE (HU18)
 # =============================================================================
-def actividad_de(usuario, datos):
+def actividad_de(usuario):
     """Pedidos, retiros, citas y garantías del cliente, del más nuevo al más antiguo."""
-    rut = usuario.username
     items = []
-    for pedido in temporal.pedidos_del_cliente(rut):
-        url = reverse("pedidos:detalle", args=[pedido["numero"]])
-        items.append({"tipo": "pedido", "fecha": pedido["fecha"], "titulo": f"Pedido {pedido['numero']}",
-                      "detalle": pedido["descripcion"], "estado": pedido["estado_texto"], "url": url})
-        if pedido.get("retiro"):
-            retiro = pedido["retiro"]
-            quien = "Retiraste" if retiro["quien"] == "titular" else f"Retiró {retiro['nombre']}"
-            items.append({"tipo": "retiro", "fecha": retiro["fecha"], "titulo": f"{quien} el pedido {pedido['numero']}",
-                          "detalle": f"Conformidad con {retiro['metodo']}", "estado": "", "url": url})
+    for pedido in usuario.pedidos.prefetch_related("lineas"):
+        descripcion = " · ".join(linea.descripcion for linea in pedido.lineas.all()[:2]).replace("Armazón ", "")
+        items.append({"tipo": "pedido", "momento": momento(pedido.aceptado_en), "titulo": f"Pedido {pedido.numero}",
+                      "detalle": descripcion, "estado": pedido.get_estado_display(),
+                      "url": reverse("pedidos:detalle", args=[pedido.numero])})
+    for retiro in Retiro.objects.filter(pedido__cliente=usuario).select_related("pedido"):
+        quien = "Retiraste" if retiro.quien == "titular" else f"Retiró {retiro.nombre}"
+        items.append({"tipo": "retiro", "momento": momento(retiro.fecha), "titulo": f"{quien} el pedido {retiro.pedido.numero}",
+                      "detalle": f"Conformidad con {retiro.get_metodo_display()}", "estado": "",
+                      "url": reverse("pedidos:detalle", args=[retiro.pedido.numero])})
     for cita in usuario.citas.all():
-        items.append({"tipo": "cita", "fecha": f"{cita.dia:%d/%m/%Y}", "titulo": f"Cita {cita.dia_texto} · {cita.hora:%H:%M}",
+        items.append({"tipo": "cita", "momento": del_dia(cita.dia), "titulo": f"Cita {cita.dia_texto} · {cita.hora:%H:%M}",
                       "detalle": f"{cita.motivo} · para {cita.para}", "estado": cita.estado_texto,
                       "url": reverse("pedidos:mis_citas")})
-    for garantia in garantias(datos):
-        if garantia["cliente"]["rut"] == rut:
-            garantia_con_textos(garantia)
-            items.append({"tipo": "garantia", "fecha": garantia["fecha"], "titulo": f"Reclamo {garantia['numero']}",
-                          "detalle": f"{garantia['motivo']} · pedido {garantia['pedido']}",
-                          "estado": garantia["estado_texto"], "url": reverse("pedidos:mis_garantias")})
-    items.sort(key=lambda item: cuando(item["fecha"]), reverse=True)
+    for garantia in Garantia.objects.filter(pedido__cliente=usuario, activa=True).select_related("pedido"):
+        items.append({"tipo": "garantia", "momento": momento(garantia.creada), "titulo": f"Reclamo {garantia.numero}",
+                      "detalle": f"{garantia.motivo} · pedido {garantia.pedido.numero}",
+                      "estado": garantia.get_estado_display(), "url": reverse("pedidos:mis_garantias")})
+    items.sort(key=lambda item: item["momento"], reverse=True)
+    for item in items:
+        item["fecha"] = item["momento"].strftime("%d/%m/%Y")
     return items
 
 
 @solo_clientes
 def historial_cliente(request):
     filtro = request.GET.get("tipo", "")
-    items = actividad_de(request.user, temporal.leer())
+    items = actividad_de(request.user)
     if filtro:
         items = [i for i in items if i["tipo"] == filtro]
     return render(request, "actividad/historial.html", {
@@ -110,35 +99,29 @@ def historial_cliente(request):
 # =============================================================================
 # NOTIFICACIONES (HU19)
 # =============================================================================
-def avisos_de(usuario, datos):
+def avisos_de(usuario):
     """Los avisos de la óptica para el cliente, del más nuevo al más antiguo."""
-    rut = usuario.username
-    nombre = temporal.nombre_de(usuario)
     avisos = []
-    for pedido in temporal.pedidos_del_cliente(rut):
-        url = reverse("pedidos:detalle", args=[pedido["numero"]])
-        for paso in pedido.get("historial", []):
-            texto = AVISOS_PEDIDO.get(paso.get("estado"))
-            # Solo lo que hizo la óptica (no lo que hizo el mismo cliente)
-            if texto and paso.get("responsable") != nombre:
-                avisos.append({"texto": texto.format(numero=pedido["numero"]), "fecha": paso["fecha"],
-                               "url": url, "tipo": "pedido"})
-    for garantia in garantias(datos):
-        if garantia["cliente"]["rut"] != rut:
-            continue
-        for paso in garantia.get("historial", []):
-            texto = AVISOS_GARANTIA.get(paso.get("estado"))
-            if texto:
-                avisos.append({"texto": texto.format(numero=garantia["numero"]), "fecha": paso["fecha"],
-                               "url": reverse("pedidos:mis_garantias"), "tipo": "garantia"})
+    # Solo lo que hizo la óptica (no lo que hizo el mismo cliente)
+    pasos = (HistorialPedido.objects.filter(pedido__cliente=usuario, estado__in=AVISOS_PEDIDO)
+             .exclude(responsable=presentar.nombre_de(usuario)).select_related("pedido"))
+    for paso in pasos:
+        numero = paso.pedido.numero
+        avisos.append({"texto": AVISOS_PEDIDO[paso.estado].format(numero=numero), "momento": momento(paso.fecha),
+                       "url": reverse("pedidos:detalle", args=[numero]), "tipo": "pedido"})
+    pasos = HistorialGarantia.objects.filter(garantia__pedido__cliente=usuario, garantia__activa=True,
+                                             estado__in=AVISOS_GARANTIA).select_related("garantia")
+    for paso in pasos:
+        avisos.append({"texto": AVISOS_GARANTIA[paso.estado].format(numero=paso.garantia.numero),
+                       "momento": momento(paso.fecha), "url": reverse("pedidos:mis_garantias"), "tipo": "garantia"})
     # Recordatorio de las citas de hoy y mañana
     hoy = timezone.localdate()
     for cita in usuario.citas.filter(estado="agendada", dia__in=[hoy, hoy + timedelta(days=1)]):
         avisos.append({"texto": f"Recuerda tu cita {'hoy' if cita.dia == hoy else 'mañana'} a las {cita.hora:%H:%M}",
-                       "fecha": hoy.strftime("%d/%m/%Y"), "url": reverse("pedidos:mis_citas"), "tipo": "cita"})
-    for aviso in avisos:
-        aviso["momento"] = cuando(aviso["fecha"])
+                       "momento": del_dia(hoy), "url": reverse("pedidos:mis_citas"), "tipo": "cita"})
     avisos.sort(key=lambda aviso: aviso["momento"], reverse=True)
+    for aviso in avisos:
+        aviso["fecha"] = aviso["momento"].strftime("%d/%m · %H:%M") if aviso["tipo"] != "cita" else hoy.strftime("%d/%m/%Y")
     return avisos
 
 
@@ -153,12 +136,12 @@ def contar_nuevas(request):
     if not request.user.is_authenticated or request.user.rol != "cliente":
         return 0
     vista = ultima_vista(request)
-    return sum(1 for aviso in avisos_de(request.user, temporal.leer()) if aviso["momento"] > vista)
+    return sum(1 for aviso in avisos_de(request.user) if aviso["momento"] > vista)
 
 
 @solo_clientes
 def notificaciones(request):
-    avisos = avisos_de(request.user, temporal.leer())
+    avisos = avisos_de(request.user)
     vista = ultima_vista(request)
     for aviso in avisos:
         aviso["nuevo"] = aviso["momento"] > vista

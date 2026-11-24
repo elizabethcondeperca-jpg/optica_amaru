@@ -12,6 +12,10 @@
 -- Jorge, migraciones 0003 a 0005 de apps/pedidos) agrega la garantía de muestra
 -- G-0001 con su historial, el contador de pedidos, una cita de hoy, un
 -- operativo en terreno con una cita y una hora bloqueada (citas de Guido).
+-- Actualizado el 24-11-2026 (modelos OrdenTrabajo, Pago, Retiro y Lote, migración
+-- 0006 de apps/pedidos): temporal.py y reiniciar_datos_temporales ya no existen.
+-- Las órdenes de trabajo, la seña y el saldo, los lotes, los retiros y la cita de
+-- mañana de 33.333.333-3 que dejaba ese comando ahora están aquí.
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -24,18 +28,15 @@
 --   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-14.sql
 --   (o en phpMyAdmin: seleccionar la base optica_amaru > Importar)
 --
--- DESPUÉS DE IMPORTAR (el mismo día, siempre DESPUÉS del script):
---   entorno\Scripts\python.exe manage.py reiniciar_datos_temporales
---   Los pedidos OA-0001 a OA-0013 están aquí (los lee el historial de la
---   gerente, HU29) y también en el archivo temporal que todavía usan las demás
---   pantallas (apps/pedidos/datos_muestra.py). Los dos tienen los mismos números,
---   y los cambios de estado del archivo temporal se copian a la base. Las fechas
---   se cuentan desde el día en que se importa, igual que en datos_muestra.py.
+-- DESPUÉS DE IMPORTAR: nada más. Ya no hay que correr reiniciar_datos_temporales
+-- (se borró): todos los pedidos de muestra (OA-0001 a OA-0013) están aquí. Las
+-- fechas se cuentan desde el día en que se importa.
 --
 -- ATENCIÓN: primero BORRA los datos que haya en estas tablas (pedidos, usuarios,
 -- datos de empresa, convenios y sus áreas, catálogo, contacto, cuentas para
 -- transferencia, beneficiarios, clientes invitados, recetas, garantías, citas,
--- horas bloqueadas y operativos), para que todos tengan los mismos.
+-- horas bloqueadas, operativos, órdenes de trabajo, pagos, retiros y lotes), para
+-- que todos tengan los mismos.
 -- Las fotos de garantías que se hayan subido antes quedan en multimedia\garantias\
 -- pero ya no se usan.
 -- Las sesiones abiertas también se borran: hay que volver a iniciar sesión.
@@ -73,9 +74,13 @@ DELETE FROM pedidos_contadorpedido;
 DELETE FROM recetas_cita;
 DELETE FROM recetas_horabloqueada;
 DELETE FROM recetas_operativo;
+DELETE FROM pedidos_pago;
+DELETE FROM pedidos_retiro;
+DELETE FROM pedidos_ordentrabajo;
 DELETE FROM pedidos_historialpedido;
 DELETE FROM pedidos_lineapedido;
 DELETE FROM pedidos_pedido;
+DELETE FROM pedidos_lote;
 DELETE FROM usuarios_codigoverificacion;
 DELETE FROM recetas_receta;
 DELETE FROM recetas_beneficiario;
@@ -158,64 +163,63 @@ INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision
 -- Receta de la invitada (sin titular)
 INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision`, `subida_en`, `estado`, `revisada_en`, `beneficiario_id`, `revisada_por_id`, `titular_id`, `invitado_id`) VALUES (7,'recetas/4e1f0a9c7b2d4c6e8a3f5d7b9c1e2a40.pdf','receta_rosa_mamani.pdf','2026-09-20','2026-11-16 18:00:00.000000','por_revisar',NULL,NULL,NULL,NULL,1);
 -- Receta de la cuenta con áreas (77.777.777-7), ya revisada: la usan sus pedidos
--- de muestra OA-0002 y OA-0012 (datos_muestra.py, RECETA_AREAS)
+-- de muestra OA-0002 y OA-0012
 INSERT INTO `recetas_receta` (`id`, `archivo`, `nombre_original`, `fecha_emision`, `subida_en`, `estado`, `revisada_en`, `beneficiario_id`, `revisada_por_id`, `titular_id`, `invitado_id`) VALUES (8,'recetas/8a3c5e7f9b1d4f2a6c8e0b2d4f6a8c11.pdf','receta_cliente_areas.pdf','2026-04-10','2026-11-16 18:00:00.000000','revisada','2026-11-16 18:00:00.000000',NULL,2,7,NULL);
 -- Graduación de las recetas 1 y 8 (ya revisadas): sale en la orden de trabajo (HU12)
 UPDATE `recetas_receta` SET `od_esfera` = -1.75, `od_cilindro` = -0.50, `od_eje` = 90, `oi_esfera` = -1.25, `oi_cilindro` = -0.75, `oi_eje` = 85, `distancia_pupilar` = 62.0 WHERE `id` = 1;
 UPDATE `recetas_receta` SET `od_esfera` = -0.75, `od_cilindro` = -0.25, `od_eje` = 180, `oi_esfera` = -1.00, `oi_cilindro` = NULL, `oi_eje` = NULL, `distancia_pupilar` = 64.0 WHERE `id` = 8;
 
--- Pedidos de muestra (los mismos de apps/pedidos/datos_muestra.py, OA-0001 a OA-0013).
+-- Pedidos de muestra (OA-0001 a OA-0013).
 -- Hora de Chile guardada en UTC (+3 horas), como la guarda Django. variante_id
 -- queda en NULL cuando ese color y talla no están en el catálogo de arriba.
--- Generado desde datos_muestra.py: si cambian esos pedidos, cambiar aquí también.
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (1, 3, NULL, 'particular', NULL, 1, 1, 'monofocal', '1 día hábil', 62980, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (2, 7, NULL, 'convenio', NULL, 8, NULL, 'monofocal', '1 día hábil', 68970, 3, 'Planta', 'Planta · $40.000', 40000, 4, 'Diciembre 2026', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 200 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (3, 5, NULL, 'convenio', NULL, 3, 3, 'bifocal', '3 días hábiles', 82980, 1, '', '50 %', 41490, 3, 'Diciembre 2026', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 150 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (4, 3, NULL, 'particular', NULL, 1, NULL, 'bifocal', '3 días hábiles', 104970, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 95 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (5, 3, NULL, 'particular', NULL, 1, NULL, 'multifocal', '7 a 10 días hábiles', 150970, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 40 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (6, 5, NULL, 'convenio', NULL, 3, NULL, 'monofocal', '1 día hábil', 58980, 1, '', '50 %', 29490, 6, 'Diciembre 2026', 'rechazado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 12 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (7, NULL, 1, 'invitado', NULL, 7, NULL, 'monofocal', '1 día hábil', 69980, NULL, '', '', 0, 0, '', 'en_laboratorio', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (8, 3, NULL, 'particular', NULL, 1, NULL, 'monofocal', '1 día hábil', 82970, NULL, '', '', 0, 0, '', 'listo', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (9, 3, NULL, 'particular', NULL, 1, 2, 'bifocal', '3 días hábiles', 82980, NULL, '', '', 0, 0, '', 'en_laboratorio', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (10, 4, NULL, 'empresa', NULL, NULL, NULL, '', '1 día hábil', 150950, NULL, '', '', 0, 0, '', 'recibido', 'casilla', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:35:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (11, 5, NULL, 'convenio', NULL, 3, 1, 'monofocal', '1 día hábil', 72970, 1, '', '50 %', 36485, 3, 'Diciembre 2026', 'por_autorizar', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (12, 7, NULL, 'convenio', NULL, 8, 2, 'bifocal', '3 días hábiles', 82980, 3, 'Operaciones mina', 'Operaciones mina · 70 %', 58086, 6, 'Diciembre 2026', 'por_autorizar', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`) VALUES (13, 3, NULL, 'particular', NULL, 1, NULL, 'monofocal', '1 día hábil', 103960, NULL, '', '', 0, 0, '', 'recibido', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 0 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '');
-INSERT INTO `pedidos_lineapedido` (`pedido_id`, `descripcion`, `monto`) VALUES
-  (1,'Armazón Andes · Negro · M',32990),
-  (1,'Cristales monofocal',29990),
-  (2,'Armazón Atacama · Negro · M',28990),
-  (2,'Cristales monofocal',29990),
-  (2,'Antiempañante',9990),
-  (3,'Armazón Andes · Gris · M',32990),
-  (3,'Cristales bifocal',49990),
-  (4,'Armazón Austral · Negro · M',39990),
-  (4,'Cristales bifocal',49990),
-  (4,'Antirreflejo',14990),
-  (5,'Armazón Pacífico · Negro · M',45990),
-  (5,'Cristales multifocal',89990),
-  (5,'Antirreflejo',14990),
-  (6,'Armazón Atacama · Negro · M',28990),
-  (6,'Cristales monofocal',29990),
-  (7,'Armazón Austral · Negro · M',39990),
-  (7,'Cristales monofocal',29990),
-  (8,'Armazón Austral · Negro · M',39990),
-  (8,'Cristales monofocal',29990),
-  (8,'Filtro de luz azul',12990),
-  (9,'Armazón Andes · Negro · L',32990),
-  (9,'Cristales bifocal',49990),
-  (10,'Cliente Empresa · Andes · Negro · talla M · cristal monofocal',62980),
-  (10,'Carla Vega Muñoz · Atacama · Negro · talla M · cristal monofocal',58980),
-  (10,'Héctor Ramos Cortés · Atacama · Negro · talla L · sin graduación',28990),
-  (11,'Armazón Andes · Negro · M',32990),
-  (11,'Cristales monofocal',29990),
-  (11,'Antiempañante',9990),
-  (12,'Armazón Andes · Negro · L',32990),
-  (12,'Cristales bifocal',49990),
-  (13,'Armazón Pacífico · Negro · M',45990),
-  (13,'Cristales monofocal',29990),
-  (13,'Antirreflejo',14990),
-  (13,'Filtro de luz azul',12990);
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (1, 3, NULL, 'particular', NULL, 1, 1, 'monofocal', '1 día hábil', 62980, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (2, 7, NULL, 'convenio', NULL, 8, NULL, 'monofocal', '1 día hábil', 68970, 3, 'Planta', 'Planta · $40.000', 40000, 4, 'Diciembre 2026', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 200 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', 1, 'L-0001/01', 'autorizado');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (3, 5, NULL, 'convenio', NULL, 3, 3, 'bifocal', '3 días hábiles', 82980, 1, '', '50 %', 41490, 3, 'Diciembre 2026', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 150 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', 2, 'L-0002/01', 'autorizado');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (4, 3, NULL, 'particular', NULL, 1, NULL, 'bifocal', '3 días hábiles', 104970, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 95 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (5, 3, NULL, 'particular', NULL, 1, NULL, 'multifocal', '7 a 10 días hábiles', 150970, NULL, '', '', 0, 0, '', 'retirado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 40 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (6, 5, NULL, 'convenio', NULL, 3, NULL, 'monofocal', '1 día hábil', 58980, 1, '', '50 %', 29490, 6, 'Diciembre 2026', 'rechazado', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 12 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', 3, 'L-0003/01', 'rechazado');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (7, NULL, 1, 'invitado', NULL, 7, NULL, 'monofocal', '1 día hábil', 69980, NULL, '', '', 0, 0, '', 'en_laboratorio', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (8, 3, NULL, 'particular', NULL, 1, NULL, 'monofocal', '1 día hábil', 82970, NULL, '', '', 0, 0, '', 'listo', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (9, 3, NULL, 'particular', NULL, 1, 2, 'bifocal', '3 días hábiles', 82980, NULL, '', '', 0, 0, '', 'en_laboratorio', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (10, 4, NULL, 'empresa', NULL, NULL, NULL, '', '1 día hábil', 150950, NULL, '', '', 0, 0, '', 'recibido', 'casilla', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:35:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (11, 5, NULL, 'convenio', NULL, 3, 1, 'monofocal', '1 día hábil', 72970, 1, '', '50 %', 36485, 3, 'Diciembre 2026', 'por_autorizar', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (12, 7, NULL, 'convenio', NULL, 8, 2, 'bifocal', '3 días hábiles', 82980, 3, 'Operaciones mina', 'Operaciones mina · 70 %', 58086, 6, 'Diciembre 2026', 'por_autorizar', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_pedido` (`id`, `cliente_id`, `invitado_id`, `tipo_cliente`, `beneficiario_id`, `receta_id`, `variante_id`, `cristal`, `plazo`, `total`, `convenio_id`, `area`, `descuento_texto`, `cubre`, `cuotas`, `mes_inicio`, `estado`, `metodo_firma`, `firma_archivo`, `codigo_firma_id`, `presupuesto_huella`, `aceptado_en`, `boleta`, `notas`, `lote_id`, `folio`, `respuesta_empresa`) VALUES (13, 3, NULL, 'particular', NULL, 1, NULL, 'monofocal', '1 día hábil', 103960, NULL, '', '', 0, 0, '', 'recibido', 'dibujo', '', NULL, '', TIMESTAMP(CURDATE() - INTERVAL 0 DAY, '10:15:00') + INTERVAL 3 HOUR, '', '', NULL, '', '');
+INSERT INTO `pedidos_lineapedido` (`pedido_id`, `descripcion`, `monto`, `trabajador_nombre`, `trabajador_rut`, `receta_id`) VALUES
+  (1,'Armazón Andes · Negro · M',32990,'','',NULL),
+  (1,'Cristales monofocal',29990,'','',NULL),
+  (2,'Armazón Atacama · Negro · M',28990,'','',NULL),
+  (2,'Cristales monofocal',29990,'','',NULL),
+  (2,'Antiempañante',9990,'','',NULL),
+  (3,'Armazón Andes · Gris · M',32990,'','',NULL),
+  (3,'Cristales bifocal',49990,'','',NULL),
+  (4,'Armazón Austral · Negro · M',39990,'','',NULL),
+  (4,'Cristales bifocal',49990,'','',NULL),
+  (4,'Antirreflejo',14990,'','',NULL),
+  (5,'Armazón Pacífico · Negro · M',45990,'','',NULL),
+  (5,'Cristales multifocal',89990,'','',NULL),
+  (5,'Antirreflejo',14990,'','',NULL),
+  (6,'Armazón Atacama · Negro · M',28990,'','',NULL),
+  (6,'Cristales monofocal',29990,'','',NULL),
+  (7,'Armazón Austral · Negro · M',39990,'','',NULL),
+  (7,'Cristales monofocal',29990,'','',NULL),
+  (8,'Armazón Austral · Negro · M',39990,'','',NULL),
+  (8,'Cristales monofocal',29990,'','',NULL),
+  (8,'Filtro de luz azul',12990,'','',NULL),
+  (9,'Armazón Andes · Negro · L',32990,'','',NULL),
+  (9,'Cristales bifocal',49990,'','',NULL),
+  (10,'Cliente Empresa · Andes · Negro · talla M · cristal monofocal',62980,'Cliente Empresa','44.444.444-4',2),
+  (10,'Carla Vega Muñoz · Atacama · Negro · talla M · cristal monofocal',58980,'Carla Vega Muñoz','18.222.222-4',4),
+  (10,'Héctor Ramos Cortés · Atacama · Negro · talla L · sin graduación',28990,'Héctor Ramos Cortés','15.111.111-6',NULL),
+  (11,'Armazón Andes · Negro · M',32990,'','',NULL),
+  (11,'Cristales monofocal',29990,'','',NULL),
+  (11,'Antiempañante',9990,'','',NULL),
+  (12,'Armazón Andes · Negro · L',32990,'','',NULL),
+  (12,'Cristales bifocal',49990,'','',NULL),
+  (13,'Armazón Pacífico · Negro · M',45990,'','',NULL),
+  (13,'Cristales monofocal',29990,'','',NULL),
+  (13,'Antirreflejo',14990,'','',NULL),
+  (13,'Filtro de luz azul',12990,'','',NULL);
 INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, `responsable`) VALUES
   (1,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
   (1,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular'),
@@ -282,7 +286,60 @@ INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, 
 -- siguiente pedido que se haga desde la app es OA-0014.
 INSERT INTO `pedidos_contadorpedido` (`id`, `ultimo_numero`) VALUES (1, 13);
 
--- Garantía de muestra G-0001 (la misma de datos_muestra.py): pedido OA-0005 de
+-- Lotes de autorización (HU28): L-0001 (OA-0002) y L-0002 (OA-0003) autorizados,
+-- L-0003 (OA-0006) no autorizado. Cada pedido lleva su lote, folio y respuesta (arriba).
+INSERT INTO `pedidos_lote` (`id`, `convenio_id`, `estado`, `creado`, `creado_por`, `enviado`, `enviado_por`, `respondido`) VALUES
+  (1, 3, 'respondido', TIMESTAMP(CURDATE() - INTERVAL 199 DAY, '09:40:00') + INTERVAL 3 HOUR, 'Trabajador Prueba', TIMESTAMP(CURDATE() - INTERVAL 199 DAY, '12:00:00') + INTERVAL 3 HOUR, 'Gerente Prueba', TIMESTAMP(CURDATE() - INTERVAL 196 DAY, '15:20:00') + INTERVAL 3 HOUR),
+  (2, 1, 'respondido', TIMESTAMP(CURDATE() - INTERVAL 149 DAY, '09:40:00') + INTERVAL 3 HOUR, 'Trabajador Prueba', TIMESTAMP(CURDATE() - INTERVAL 149 DAY, '12:00:00') + INTERVAL 3 HOUR, 'Gerente Prueba', TIMESTAMP(CURDATE() - INTERVAL 146 DAY, '15:20:00') + INTERVAL 3 HOUR),
+  (3, 1, 'respondido', TIMESTAMP(CURDATE() - INTERVAL 11 DAY, '09:40:00') + INTERVAL 3 HOUR, 'Trabajador Prueba', TIMESTAMP(CURDATE() - INTERVAL 11 DAY, '12:00:00') + INTERVAL 3 HOUR, 'Gerente Prueba', TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '15:20:00') + INTERVAL 3 HOUR);
+
+-- Órdenes de trabajo OT-0001 a OT-0008 (HU12) y su historial (estado "orden")
+INSERT INTO `pedidos_ordentrabajo` (`id`, `pedido_id`, `laboratorio`, `responsable`, `observaciones`, `creada`) VALUES
+  (1, 1, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 269 DAY, '11:30:00') + INTERVAL 3 HOUR),
+  (2, 2, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 194 DAY, '11:30:00') + INTERVAL 3 HOUR),
+  (3, 3, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 144 DAY, '11:30:00') + INTERVAL 3 HOUR),
+  (4, 4, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 94 DAY, '11:30:00') + INTERVAL 3 HOUR),
+  (5, 5, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 39 DAY, '11:30:00') + INTERVAL 3 HOUR),
+  (6, 7, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:30:00') + INTERVAL 3 HOUR),
+  (7, 8, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 7 DAY, '11:30:00') + INTERVAL 3 HOUR),
+  (8, 9, 'Laboratorio Óptico Antofagasta', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR);
+INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, `responsable`) VALUES
+  (1,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 269 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (1,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 267 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 194 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 192 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 144 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 142 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 94 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 92 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (5,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 39 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (5,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 37 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (7,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (8,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 7 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (8,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (9,'orden','Orden creada · Laboratorio Óptico Antofagasta',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba');
+
+-- Seña y saldo del 50 % (particulares e invitada). OA-0010 y OA-0013 tienen la seña pendiente.
+INSERT INTO `pedidos_pago` (`pedido_id`, `tipo`, `monto`, `medio`, `comprobante`, `recibido`, `fecha`, `registrado_por`) VALUES
+  (1, 'sena', 31490, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 270 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (1, 'saldo', 31490, 'Efectivo', '', 1, TIMESTAMP(CURDATE() - INTERVAL 265 DAY, '11:15:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (4, 'sena', 52485, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 95 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (4, 'saldo', 52485, 'Efectivo', '', 1, TIMESTAMP(CURDATE() - INTERVAL 90 DAY, '11:15:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (5, 'sena', 75485, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 40 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (5, 'saldo', 75485, 'Efectivo', '', 1, TIMESTAMP(CURDATE() - INTERVAL 35 DAY, '11:15:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (7, 'sena', 34990, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (8, 'sena', 41485, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (9, 'sena', 41490, 'Tarjeta', '', 1, TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba');
+
+-- Retiros con conformidad (HU16, HU26). OA-0004 lo retiró un familiar.
+INSERT INTO `pedidos_retiro` (`pedido_id`, `quien`, `nombre`, `rut`, `relacion`, `metodo`, `firma_archivo`, `fecha`, `responsable`) VALUES
+  (1, 'titular', 'Cliente Particular', '33.333.333-3', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 265 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (2, 'titular', 'Cliente Áreas', '77.777.777-7', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 190 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (3, 'titular', 'Cliente Convenio', '55.555.555-5', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 140 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (4, 'tercero', 'Marcela Díaz Rojas', '12.345.678-5', 'Familiar', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 90 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (5, 'titular', 'Cliente Particular', '33.333.333-3', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 35 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba');
+
+-- Garantía de muestra G-0001: pedido OA-0005 de
 -- 33.333.333-3, ya retirado, en revisión. Sin foto.
 INSERT INTO `pedidos_garantia` (`id`, `pedido_id`, `tipo`, `motivo`, `detalle`, `estado`, `laboratorio`, `accion`, `respuesta`, `creada`, `activa`) VALUES
   (1, 5, 'garantia', 'Cristal rayado o dañado', 'El cristal derecho apareció rayado sin haberlo golpeado.', 'en_revision', '', '', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR, 1);
@@ -290,22 +347,24 @@ INSERT INTO `pedidos_historialgarantia` (`garantia_id`, `estado`, `texto`, `fech
   (1,'recibida','Reclamo recibido desde la app: cristal rayado o dañado',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR,'Cliente Particular'),
   (1,'en_revision','La óptica está revisando el reclamo',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba');
 
--- Citas (HU07). La cita de mañana de 33.333.333-3 la crea reiniciar_datos_temporales.
+-- Citas (HU07).
 -- C-0001: hoy a las 16:00, 55.555.555-5 en la óptica (sale en "citas de hoy" del trabajador).
 -- Operativo 1: en 7 días en Minera Ejemplo (convenio 3), con la cita C-0002 de 77.777.777-7.
+-- C-0003: mañana a las 10:00, 33.333.333-3 (sale el recordatorio en sus Notificaciones).
 -- Hora bloqueada: en 2 días a las 12:00 (se ve en Horario de citas de la gerente).
 INSERT INTO `recetas_operativo` (`id`, `convenio_id`, `dia`, `desde`, `hasta`, `lugar`, `cupo`, `creado_por_id`, `creado`) VALUES
   (1, 3, CURDATE() + INTERVAL 7 DAY, '09:00:00', '13:00:00', 'Faena Minera Ejemplo, policlínico', 2, 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '09:00:00') + INTERVAL 3 HOUR);
 INSERT INTO `recetas_cita` (`id`, `titular_id`, `beneficiario_id`, `para`, `para_rut`, `operativo_id`, `dia`, `hora`, `motivo`, `estado`, `creada`, `registrada_por_id`) VALUES
   (1, 5, NULL, 'Cliente Convenio', '55.555.555-5', NULL, CURDATE(), '16:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '11:00:00') + INTERVAL 3 HOUR, NULL),
-  (2, 7, NULL, 'Cliente Áreas', '77.777.777-7', 1, CURDATE() + INTERVAL 7 DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '12:00:00') + INTERVAL 3 HOUR, NULL);
+  (2, 7, NULL, 'Cliente Áreas', '77.777.777-7', 1, CURDATE() + INTERVAL 7 DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '12:00:00') + INTERVAL 3 HOUR, NULL),
+  (3, 3, NULL, 'Cliente Particular', '33.333.333-3', NULL, CURDATE() + INTERVAL 1 DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE(), '09:00:00') + INTERVAL 3 HOUR, NULL);
 INSERT INTO `recetas_horabloqueada` (`id`, `dia`, `hora`, `motivo`, `creada_por_id`, `creada`) VALUES
   (1, CURDATE() + INTERVAL 2 DAY, '12:00:00', 'Capacitación del personal', 1, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:00:00') + INTERVAL 3 HOUR);
 
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;
 
--- Los números nuevos siguen después de los de muestra (G-0002, C-0003...).
+-- Los números nuevos siguen después de los de muestra (G-0002, C-0004...).
 -- Va después de COMMIT porque un ALTER TABLE confirma la transacción.
 ALTER TABLE pedidos_garantia AUTO_INCREMENT = 2;
-ALTER TABLE recetas_cita AUTO_INCREMENT = 3;
+ALTER TABLE recetas_cita AUTO_INCREMENT = 4;

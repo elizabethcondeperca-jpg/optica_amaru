@@ -1,19 +1,24 @@
-"""Pruebas de solicitar lentes (Ciclo 2 · frontend con vistas TEMPORALES)."""
+"""Pruebas de solicitar lentes, Mis pedidos, el panel del personal y la seña (Ciclo 2)."""
 
 import base64
+import re
 import shutil
 import tempfile
 from datetime import date
 from io import BytesIO
+from pathlib import Path
+from unittest import skipUnless
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image, ImageDraw
 
-from . import temporal
+from . import opciones, presentar
 from .models import Pedido
 
 from apps.catalogo.models import Armazon, ArmazonVariante
@@ -30,9 +35,37 @@ def firma_dibujada():
     return "data:image/png;base64," + base64.b64encode(salida.getvalue()).decode("ascii")
 
 
-class ConDatosTemporales(TestCase):
-    """Cada prueba usa su propia carpeta multimedia (y su propio archivo de
-    datos temporales con los datos de ejemplo), que se borra al terminar."""
+def guardado(numero):
+    """El pedido de la base como lo reciben las plantillas."""
+    return presentar.pedido_dict(presentar.buscar(numero))
+
+
+def cuenta(rut):
+    """Una cuenta del script de datos ficticios (11.111.111-1 gerente, 22.222.222-2 trabajador...)."""
+    return get_user_model().objects.get(username=rut)
+
+
+# El mismo script que importa el equipo (está junto a manage.py)
+SCRIPT = Path(settings.BASE_DIR) / "optica_amaru_datos_ficticios_2026-11-14.sql"
+
+
+def cargar_script():
+    """
+    Ejecuta el script de datos ficticios en la base de pruebas.
+
+    Se salta START TRANSACTION, COMMIT y ALTER TABLE: confirmarían la
+    transacción de la prueba y los datos no se borrarían al terminar. Los
+    ALTER TABLE del script no hacen falta aquí (la base ya está migrada).
+    """
+    for sentencia in re.split(r";\s*\n", SCRIPT.read_text(encoding="utf-8")):
+        sentencia = "\n".join(l for l in sentencia.splitlines() if not l.lstrip().startswith("--")).strip()
+        if sentencia and not sentencia.upper().startswith(("START TRANSACTION", "COMMIT", "ALTER TABLE")):
+            with connection.cursor() as cursor:
+                cursor.execute(sentencia)
+
+
+class ConCarpeta(TestCase):
+    """Cada prueba usa su propia carpeta multimedia, que se borra al terminar."""
 
     def setUp(self):
         carpeta = tempfile.mkdtemp()
@@ -42,7 +75,29 @@ class ConDatosTemporales(TestCase):
         self.addCleanup(ajuste.disable)
 
 
-class ClienteConConvenio(ConDatosTemporales):
+@skipUnless(connection.vendor == "mysql", "Carga el script de datos ficticios: necesita MariaDB (USAR_SQLITE=0)")
+class ConDatosDelScript(ConCarpeta):
+    """
+    Los datos del script del equipo: cuentas, catálogo y los pedidos OA-0001 a
+    OA-0013 (el siguiente es OA-0014). Se cargan una vez por clase y cada
+    prueba los deja como estaban. Los que más se usan:
+
+        OA-0001  33.333.333-3  retirado         OA-0008  33.333.333-3  listo, falta el saldo
+        OA-0006  55.555.555-5  rechazado (L-0003) OA-0009  33.333.333-3  en laboratorio (OT-0008)
+        OA-0007  invitada      en laboratorio   OA-0011  55.555.555-5  por autorizar, sin lote
+        OA-0010  44.444.444-4  grupal           OA-0012  77.777.777-7  por autorizar, sin lote
+        OA-0013  33.333.333-3  recibido, seña pendiente
+
+    Los números que da la base (OT-, L-, G-) no vuelven atrás entre pruebas:
+    no se comparan con un número fijo.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cargar_script()
+
+
+class ClienteConConvenio(ConCarpeta):
     """Datos comunes: un cliente con convenio y un armazón con stock."""
 
     def setUp(self):
@@ -101,7 +156,7 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.assertContains(self.client.get(reverse("pedidos:enviado")), "Por autorizar")
 
         # El N° del pedido y su detalle llegan al correo del cliente (todos los pedidos)
-        pedido = temporal.pedidos_del_cliente(self.cliente.username)[0]
+        pedido = presentar.pedidos_del_cliente(self.cliente)[0]
         correo = mail.outbox[-1]
         self.assertEqual(correo.to, ["carlos@correo.cl"])
         self.assertIn(pedido["numero"], correo.subject)
@@ -161,10 +216,10 @@ class FirmaPruebas(ClienteConConvenio):
         self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
         self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
         self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": "x", "acepto": "on"})
-        self.assertEqual(temporal.pedidos_del_cliente(self.cliente.username), [])
+        self.assertFalse(self.cliente.pedidos.exists())
 
 
-class MisPedidosPruebas(ClienteConConvenio):
+class MisPedidosPruebas(ClienteConConvenio, ConDatosDelScript):
     """Después de firmar, el pedido aparece en "Mis pedidos" con su estado."""
 
     def enviar_pedido(self):
@@ -181,9 +236,11 @@ class MisPedidosPruebas(ClienteConConvenio):
 
     def test_pedido_en_la_lista_y_detalle(self):
         self.enviar_pedido()
-        # Los datos de ejemplo llegan hasta OA-0008: el nuevo es OA-0009
-        self.assertContains(self.client.get(reverse("pedidos:mis_pedidos")), "OA-0009")
-        detalle = self.client.get(reverse("pedidos:detalle", args=["OA-0009"]))
+        # Los pedidos del script llegan hasta OA-0013: el nuevo es OA-0014
+        mis_pedidos = self.client.get(reverse("pedidos:mis_pedidos"))
+        self.assertContains(mis_pedidos, "OA-0014")
+        self.assertNotContains(mis_pedidos, "OA-0013")                    # es de otro cliente
+        detalle = self.client.get(reverse("pedidos:detalle", args=["OA-0014"]))
         self.assertContains(detalle, "Esperando la autorización de Minera Norte")
         self.assertContains(detalle, "Autorizado por tu empresa")
 
@@ -193,21 +250,21 @@ class MisPedidosPruebas(ClienteConConvenio):
 
     def test_rechazado_pagar_total(self):
         self.enviar_pedido()
-        datos = temporal.leer()
-        temporal.buscar_pedido(datos, "OA-0009")["estado"] = "rechazado"
-        temporal.guardar(datos)
-        self.assertContains(self.client.get(reverse("pedidos:detalle", args=["OA-0009"])), "Pagar el 100 %")
-        self.client.post(reverse("pedidos:decidir", args=["OA-0009"]), {"decision": "pagar_total"})
-        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0009")
+        Pedido.objects.filter(pk=14).update(estado="rechazado")
+        self.assertContains(self.client.get(reverse("pedidos:detalle", args=["OA-0014"])), "Pagar el 100 %")
+        self.client.post(reverse("pedidos:decidir", args=["OA-0014"]), {"decision": "pagar_total"})
+        pedido = guardado("OA-0014")
         self.assertEqual(pedido["estado"], "recibido")
         self.assertFalse(pedido["con_convenio"])
+        self.assertEqual(pedido["pago"]["estado"], "falta_adelanto")        # ahora paga la seña del 50 %
+        self.assertEqual(pedido["historial"][-1]["estado"], "pago_total")
 
     def test_pedido_que_no_existe(self):
         self.client.force_login(self.cliente)
         self.assertEqual(self.client.get(reverse("pedidos:detalle", args=["OA-9999"])).status_code, 404)
 
 
-class PanelPersonalPruebas(ConDatosTemporales):
+class PanelPersonalPruebas(ConDatosDelScript):
     """El trabajador ve los pedidos, cambia su estado y gestiona la orden (HU10-HU12)."""
 
     def setUp(self):
@@ -227,76 +284,79 @@ class PanelPersonalPruebas(ConDatosTemporales):
     def test_lista_y_filtros(self):
         self.assertContains(self.client.get(reverse("pedidos:personal_lista")), "OA-0008")
         listos = self.client.get(reverse("pedidos:personal_lista") + "?estado=listo")
-        self.assertContains(listos, "OA-0004")
-        self.assertNotContains(listos, "OA-0008")
-        self.assertContains(self.client.get(reverse("pedidos:personal_lista") + "?estado=todos&q=19654872"), "Ana Gutiérrez")
+        self.assertContains(listos, "OA-0008")
+        self.assertNotContains(listos, "OA-0013")
+        self.assertContains(self.client.get(reverse("pedidos:personal_lista") + "?estado=todos&q=55555555"), "Cliente Convenio")
 
     def test_enviar_a_laboratorio_crea_la_orden(self):
-        url = reverse("pedidos:personal_accion", args=["OA-0008"])
+        url = reverse("pedidos:personal_accion", args=["OA-0013"])
         # Particular: primero el adelanto del 50 % (pago 50/50)
         self.client.post(url, {"accion": "pago_adelanto", "medio": "Transferencia"})
-        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": temporal.LABORATORIOS[1]})
-        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0008")
+        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": opciones.LABORATORIOS[1]})
+        pedido = guardado("OA-0013")
         self.assertEqual(pedido["estado"], "en_laboratorio")
-        self.assertEqual(pedido["orden"]["numero"], "OT-0004")
-        self.assertEqual(pedido["historial"][-1]["responsable"], "Luis Flores")
-        self.assertEqual(self.client.get(reverse("pedidos:personal_orden", args=["OA-0008"])).status_code, 200)
+        self.assertEqual(pedido["orden"]["laboratorio"], opciones.LABORATORIOS[1])
+        # El historial va por fecha y el pedido del script es de hoy: se busca el paso, no el último
+        enviado = next(p for p in pedido["historial"] if p["estado"] == "en_laboratorio")
+        self.assertIn(pedido["orden"]["numero"], enviado["texto"])
+        self.assertEqual(enviado["responsable"], "Luis Flores")
+        self.assertEqual(self.client.get(reverse("pedidos:personal_orden", args=["OA-0013"])).status_code, 200)
 
     def test_sin_adelanto_no_se_envia_a_fabricar(self):
-        url = reverse("pedidos:personal_accion", args=["OA-0008"])
-        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": temporal.LABORATORIOS[1]})
-        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["estado"], "recibido")
+        url = reverse("pedidos:personal_accion", args=["OA-0013"])
+        self.client.post(url, {"accion": "enviar_laboratorio", "laboratorio": opciones.LABORATORIOS[1]})
+        self.assertEqual(guardado("OA-0013")["estado"], "recibido")
 
     def test_pago_adelanto_y_saldo(self):
-        url = reverse("pedidos:personal_accion", args=["OA-0008"])
-        pago = temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]
+        url = reverse("pedidos:personal_accion", args=["OA-0013"])
+        pago = guardado("OA-0013")["pago"]
         self.assertEqual(pago["estado"], "falta_adelanto")
         self.assertEqual(pago["adelanto"] + pago["saldo"], pago["total"])
         # El saldo no se puede registrar antes del adelanto
         self.client.post(url, {"accion": "pago_saldo", "medio": "Efectivo"})
-        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]["estado"], "falta_adelanto")
+        self.assertEqual(guardado("OA-0013")["pago"]["estado"], "falta_adelanto")
         self.client.post(url, {"accion": "pago_adelanto", "medio": "Transferencia"})
-        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]["estado"], "falta_saldo")
+        self.assertEqual(guardado("OA-0013")["pago"]["estado"], "falta_saldo")
         self.client.post(url, {"accion": "pago_saldo", "medio": "Efectivo"})
-        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]["estado"], "pagado")
+        self.assertEqual(guardado("OA-0013")["pago"]["estado"], "pagado")
 
     def test_filtro_por_cobrar(self):
         respuesta = self.client.get(reverse("pedidos:personal_lista") + "?estado=por_cobrar")
-        self.assertContains(respuesta, "OA-0008")
+        self.assertContains(respuesta, "OA-0013")
         self.assertContains(respuesta, "Seña pendiente")
 
     def test_listo_y_reasignar_orden(self):
-        url = reverse("pedidos:personal_accion", args=["OA-0003"])
+        url = reverse("pedidos:personal_accion", args=["OA-0009"])
         self.client.post(url, {"accion": "orden", "responsable": "Luis Flores",
-                               "laboratorio": temporal.LABORATORIOS[0], "observaciones": "Urgente"})
+                               "laboratorio": opciones.LABORATORIOS[0], "observaciones": "Urgente"})
         self.client.post(url, {"accion": "listo"})
-        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0003")
+        pedido = guardado("OA-0009")
         self.assertEqual(pedido["estado"], "listo")
         self.assertEqual(pedido["orden"]["responsable"], "Luis Flores")
         self.assertIn("Reasignada a Luis Flores", [p["texto"] for p in pedido["orden"]["historial"]])
 
     def test_listo_avisa_al_cliente_por_correo(self):
         """HU19: al quedar listo, el cliente recibe dónde y cuándo retirar."""
-        self.client.post(reverse("pedidos:personal_accion", args=["OA-0003"]), {"accion": "listo"})
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0009"]), {"accion": "listo"})
         self.assertEqual(len(mail.outbox), 1)
         correo = mail.outbox[0]
-        self.assertEqual(correo.to, ["jorge.mamani@correo.cl"])
-        self.assertIn("OA-0003", correo.subject)
+        self.assertEqual(correo.to, [cuenta("33.333.333-3").email])
+        self.assertIn("OA-0009", correo.subject)
         self.assertIn("cédula de identidad", correo.body)
-        self.assertIn(reverse("pedidos:detalle", args=["OA-0003"]), correo.body)
-        self.assertNotIn("saldo", correo.body)                 # con convenio no hay pago 50/50
+        self.assertIn(reverse("pedidos:detalle", args=["OA-0009"]), correo.body)
+        self.assertIn("Al retirar pagas el saldo", correo.body)       # particular: pago 50/50
 
     def test_si_el_correo_falla_el_pedido_queda_listo_y_se_anota(self):
         with override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
                                EMAIL_HOST="localhost", EMAIL_PORT=1, EMAIL_TIMEOUT=1):
-            self.client.post(reverse("pedidos:personal_accion", args=["OA-0003"]), {"accion": "listo"})
-        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0003")
+            self.client.post(reverse("pedidos:personal_accion", args=["OA-0009"]), {"accion": "listo"})
+        pedido = guardado("OA-0009")
         self.assertEqual(pedido["estado"], "listo")
         self.assertIn("No se pudo enviar el correo de aviso", pedido["historial"][-1]["texto"])
 
     def test_accion_que_no_corresponde_no_cambia_nada(self):
         self.client.post(reverse("pedidos:personal_accion", args=["OA-0001"]), {"accion": "listo"})
-        self.assertEqual(temporal.buscar_pedido(temporal.leer(), "OA-0001")["estado"], "retirado")
+        self.assertEqual(guardado("OA-0001")["estado"], "retirado")
 
 
 class BeneficiarioPruebas(ClienteConConvenio):
@@ -395,7 +455,7 @@ class RecetaEnPaso1Pruebas(ClienteConConvenio):
 # =============================================================================
 # PEDIDO GRUPAL DE EMPRESA SIN CONVENIO (views_empresa.py)
 # =============================================================================
-class PedidoEmpresaPruebas(ConDatosTemporales):
+class PedidoEmpresaPruebas(ConCarpeta):
     """El encargado pide lentes para varios trabajadores y se factura a la empresa."""
 
     def setUp(self):
@@ -434,15 +494,16 @@ class PedidoEmpresaPruebas(ConDatosTemporales):
         self.assertContains(resumen, "$50.000")
 
         self.assertRedirects(self.client.post(reverse("pedidos:empresa_resumen"), {"acepto": "1"}), reverse("pedidos:enviado"))
-        pedido = temporal.pedidos_del_cliente(self.encargado.username)[0]
+        pedido = presentar.pedidos_del_cliente(self.encargado)[0]
         self.assertIn(pedido["numero"], mail.outbox[-1].subject)        # también le llega por correo
         self.assertTrue(pedido["grupal"])
         self.assertEqual(len(pedido["trabajadores"]), 2)
         self.assertEqual(pedido["factura"]["rut"], "76.086.428-5")
-        guardado = Pedido.objects.get()                                 # también en la base
+        guardado = Pedido.objects.get()                                   # también en la base
         self.assertEqual((guardado.numero, guardado.tipo_cliente, guardado.total), (pedido["numero"], "empresa", 50000))
         self.assertEqual(guardado.metodo_firma, "casilla")
         self.assertEqual(guardado.lineas.count(), 2)                    # una línea por trabajador
+        self.assertEqual(list(guardado.lineas.values_list("trabajador_rut", flat=True)), ["11.111.111-1", "22.222.222-2"])
 
     def test_rut_repetido_o_invalido_no_avanza(self):
         datos = {**self.fila(0, "Juan Pérez", "11.111.111-1"), **self.fila(1, "Otro", "11.111.111-1"),
@@ -491,42 +552,43 @@ class PedidoEmpresaPruebas(ConDatosTemporales):
         self.assertRedirects(self.client.get(reverse("pedidos:empresa")), reverse("pedidos:solicitar"), fetch_redirect_response=False)
 
 
-class SenaClientePruebas(ConDatosTemporales):
+class SenaClientePruebas(ConDatosDelScript):
     """El cliente elige cómo pagar la seña del 50 % (pagar en la óptica o subir el comprobante)."""
 
     def setUp(self):
         super().setUp()
-        from django.conf import settings
-        from django.utils import timezone
-        datos = temporal.leer()
-        self.pedido = temporal.buscar_pedido(datos, "OA-0008")       # particular, seña pendiente
-        self.cliente = get_user_model().objects.create_user(
-            username=self.pedido["cliente"]["rut"], password="x", rol="cliente", tipo_cliente="particular",
-            email="ana@correo.cl", correo_verificado_en=timezone.now(), datos_personales_leidos_en=timezone.now(),
-            datos_personales_version=settings.VERSION_AVISO_DATOS)
+        self.cliente = cuenta("33.333.333-3")                 # OA-0013: particular, seña pendiente
         self.client.force_login(self.cliente)
-        self.url = reverse("pedidos:pago", args=["OA-0008"])
+        self.url = reverse("pedidos:pago", args=["OA-0013"])
 
     def pago(self):
-        return temporal.buscar_pedido(temporal.leer(), "OA-0008")["pago"]
+        return guardado("OA-0013")["pago"]
 
     def test_muestra_opciones_y_plazo(self):
-        respuesta = self.client.get(reverse("pedidos:detalle", args=["OA-0008"]))
+        respuesta = self.client.get(reverse("pedidos:detalle", args=["OA-0013"]))
         self.assertContains(respuesta, "Pagaré en la óptica")
         self.assertContains(respuesta, "Pagar por transferencia")
         self.assertContains(respuesta, self.pago()["limite"])
 
     def test_pagare_en_la_optica_queda_en_el_historial(self):
         self.client.post(self.url, {"accion": "presencial"})
-        pedido = temporal.buscar_pedido(temporal.leer(), "OA-0008")
+        pedido = guardado("OA-0013")
         self.assertEqual(pedido["pago"]["metodo"], "presencial")
-        self.assertIn("en la óptica", pedido["historial"][-1]["texto"])
+        paso = next(p for p in pedido["historial"] if p["estado"] == "pago_presencial")
+        self.assertIn("en la óptica", paso["texto"])
 
     def test_subir_comprobante(self):
         archivo = SimpleUploadedFile("comprobante.pdf", b"%PDF-1.4 prueba", content_type="application/pdf")
         self.client.post(self.url, {"accion": "comprobante", "comprobante": archivo})
         self.assertEqual(self.pago()["metodo"], "transferencia")
-        self.assertEqual(self.client.get(reverse("pedidos:comprobante", args=["OA-0008"])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("pedidos:comprobante", args=["OA-0013"])).status_code, 200)
+        # El personal registra la seña: se completa el mismo Pago y conserva el comprobante
+        self.client.force_login(cuenta("22.222.222-2"))
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0013"]), {"accion": "pago_adelanto", "medio": "Transferencia"})
+        sena = Pedido.objects.get(pk=13).pagos.get()
+        self.assertTrue(sena.recibido)
+        self.assertEqual(sena.registrado_por, "Trabajador Prueba")
+        self.assertTrue(sena.comprobante)
 
     def test_comprobante_con_extension_no_permitida(self):
         archivo = SimpleUploadedFile("virus.exe", b"MZ", content_type="application/octet-stream")
@@ -538,8 +600,8 @@ class SenaClientePruebas(ConDatosTemporales):
         self.client.post(self.url, {"accion": "comprobante", "comprobante": archivo})
         otro = get_user_model().objects.create_user(username="12.345.678-5", password="x", rol="cliente", email="o@c.cl")
         self.client.force_login(otro)
-        self.assertEqual(self.client.get(reverse("pedidos:comprobante", args=["OA-0008"])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("pedidos:comprobante", args=["OA-0013"])).status_code, 404)
 
     def test_plazo_de_cinco_dias_habiles(self):
         from datetime import date
-        self.assertEqual(temporal.sumar_dias_habiles(date(2026, 11, 13), 5), date(2026, 11, 20))   # viernes -> viernes
+        self.assertEqual(presentar.sumar_dias_habiles(date(2026, 11, 13), 5), date(2026, 11, 20))   # viernes -> viernes

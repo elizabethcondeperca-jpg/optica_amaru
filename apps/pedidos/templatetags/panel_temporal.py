@@ -1,4 +1,4 @@
-"""Contadores del panel del personal (TEMPORAL).
+"""Contadores del Inicio del cliente, del trabajador y de gerencia.
 
 Uso en una plantilla:
     {% load panel_temporal %}
@@ -7,18 +7,16 @@ Uso en una plantilla:
 
 Se hizo como etiqueta para no tocar las vistas de inicio (apps/usuarios).
 También: pedidos_en_curso (Inicio del cliente) y resumen_gerencia
-(números del panel de gerencia).
-Los pedidos y garantías los cuenta en temporal.py; las citas de hoy, en el
-modelo Cita. Por eso el contador de garantías no suma las nuevas.
-PENDIENTE (backend · Jorge): calcularlos en inicio_trabajador e
-inicio_gerencia con el ORM y borrar este archivo.
+(números del panel de gerencia). Todo se cuenta en la base de datos.
+El nombre "panel_temporal" se mantiene porque así lo cargan las plantillas.
 """
 
 from django import template
 from django.contrib.auth import get_user_model
 
 from apps.catalogo.models import Armazon
-from apps.pedidos import temporal
+from apps.pedidos import presentar
+from apps.pedidos.models import Garantia, Lote, Pedido
 from apps.recetas.models import Receta
 
 register = template.Library()
@@ -29,24 +27,25 @@ def senas_pendientes(usuario):
     """Pedidos del cliente que esperan la seña del 50 % (aviso en Inicio y en el menú)."""
     if not usuario.is_authenticated:
         return 0
-    return temporal.senas_pendientes(usuario.username)
+    return presentar.senas_pendientes(usuario)
 
 
 @register.simple_tag
 def pendientes_personal():
-    datos = temporal.leer()
-    pedidos = datos["pedidos"]
+    pedidos = Pedido.objects.all()
+    # Pago 50/50: solo los pedidos sin convenio pueden tener algo por cobrar
+    con_pago = presentar.con_todo(pedidos.filter(convenio=None))
     return {
-        "por_atender": sum(1 for p in pedidos if p["estado"] in ("recibido", "en_laboratorio")),
-        "listos": sum(1 for p in pedidos if p["estado"] == "listo"),
-        "sin_lote": sum(1 for p in pedidos if p["estado"] == "por_autorizar" and not p.get("lote")),
-        "recetas": Receta.objects.filter(estado="por_revisar").count(),      # HU06: ya es un modelo
-        "lotes_por_revisar": sum(1 for l in datos["lotes"] if l["estado"] == "por_revisar"),
-        "lotes_por_responder": sum(1 for l in datos["lotes"] if l["estado"] == "enviado"),
+        "por_atender": pedidos.filter(estado__in=["recibido", "en_laboratorio"]).count(),
+        "listos": pedidos.filter(estado="listo").count(),
+        "sin_lote": pedidos.filter(estado="por_autorizar", lote=None).count(),
+        "recetas": Receta.objects.filter(estado="por_revisar").count(),      # HU06
+        "lotes_por_revisar": Lote.objects.filter(estado="por_revisar").count(),
+        "lotes_por_responder": Lote.objects.filter(estado="enviado").count(),
         # Pago 50/50: pedidos con algo por cobrar y cuánto (particular y sin convenio)
-        "por_cobrar": temporal.por_cobrar(temporal.todos_los_pedidos(datos)),
+        "por_cobrar": presentar.por_cobrar([presentar.pedido_dict(p) for p in con_pago]),
         # Garantías: reclamos que aún no se resuelven (HU17, HU38)
-        "garantias": sum(1 for g in datos.get("garantias", []) if g["estado"] not in ("resuelta", "rechazada")),
+        "garantias": Garantia.objects.filter(activa=True).exclude(estado__in=["resuelta", "rechazada"]).count(),
     }
 
 
@@ -59,8 +58,8 @@ def pedidos_en_curso(usuario):
     """
     if not usuario.is_authenticated:
         return {"ultimo": None, "otros": 0}
-    activos = [p for p in temporal.pedidos_del_cliente(usuario.username)
-               if p["estado"] not in ("retirado", "cancelado")]
+    activos = [presentar.pedido_dict(p) for p in
+               presentar.con_todo(usuario.pedidos.exclude(estado__in=["retirado", "cancelado"]))]
     return {"ultimo": activos[0] if activos else None, "otros": max(len(activos) - 1, 0)}
 
 

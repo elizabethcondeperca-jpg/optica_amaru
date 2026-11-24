@@ -57,11 +57,6 @@ Abrir http://127.0.0.1:8000/
 1. Con la base ya migrada, importar `optica_amaru_datos_ficticios_2026-11-14.sql` (está junto a `manage.py`)
    en phpMyAdmin: base `optica_amaru` → **Importar**. **Borra** los datos que haya en esas tablas.
 2. Copiar los PDF de las recetas en `multimedia\recetas\` (8 archivos; no se suben a git).
-3. El **mismo día** y **después** del script:
-
-```bash
-python manage.py reiniciar_datos_temporales
-```
 
 Las fechas de los pedidos se cuentan desde el día en que se importa. Las cuentas (todas con la misma
 contraseña de prueba; se entra con el RUT) están al inicio del script: gerente `11.111.111-1`,
@@ -126,10 +121,8 @@ optica_amaru/
 └── manage.py
 ```
 
-**Datos temporales:** parte de los pedidos (orden de trabajo, pagos, retiro y lotes) todavía se guarda en
-`multimedia/temporal/datos_temporales.json` (`apps/pedidos/temporal.py`), que no se sube a git. El pedido
-también se guarda en la base al firmarlo y su estado se copia a la base cada vez que cambia. Cuando todo
-esté en modelos, se borran `temporal.py`, `datos_muestra.py` y el comando `reiniciar_datos_temporales`.
+**Pedidos:** todo está en la base de datos (`apps/pedidos/models.py`: Pedido, OrdenTrabajo, Pago, Retiro,
+Lote y Garantia). Las plantillas reciben los pedidos como diccionarios que arma `apps/pedidos/presentar.py`.
 
 ## 5. Cómo trabajamos con Git
 
@@ -142,7 +135,7 @@ esté en modelos, se borran `temporal.py`, `datos_muestra.py` y el comando `rein
 6. Otro integrante revisa y aprueba el *pull request* antes de unirlo a `main` (definición de terminado).
 7. Al cambiar modelos: `python manage.py makemigrations` y subir también la migración generada.
 8. Después de `git pull`: `python manage.py migrate`. Si cambió el script de datos ficticios, volver a
-   importarlo y correr `reiniciar_datos_temporales`.
+   importarlo.
 
 ## 6. Pruebas
 
@@ -150,7 +143,9 @@ esté en modelos, se borran `temporal.py`, `datos_muestra.py` y el comando `rein
 python manage.py test
 ```
 
-Las pruebas usan su propia base y `temporal.datos_de_ejemplo()`, no los datos del script.
+Las pruebas usan su propia base (`test_optica_amaru`). Las de pedidos, lotes, retiro y notificaciones
+cargan ahí el mismo script de datos ficticios (`ConDatosDelScript` en `apps/pedidos/tests.py`), así que
+necesitan MariaDB encendido. Con `USAR_SQLITE=1` esas pruebas se saltan y las demás corren igual.
 
 ## 7. Problemas comunes
 

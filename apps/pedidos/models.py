@@ -4,23 +4,16 @@ Un pedido nace al firmar el presupuesto. Guarda una copia de los montos y
 de las líneas del presupuesto tal como el cliente los aceptó: si después
 cambia el precio del catálogo o el descuento del convenio, el pedido no cambia.
 
-Qué está en la base de datos y qué no (24-11-2026):
-    - Pedido, LineaPedido e HistorialPedido: se guardan al firmar el
-      presupuesto (views.guardar_pedido). El historial de la gerente (HU29) y
-      las garantías los leen de aquí.
-    - ContadorPedido: reparte los números OA-0001, OA-0002... sin repetir.
-    - Garantia, HistorialGarantia y ArchivoGarantia (HU17, HU38): las usa
-      views_garantia.py.
-    - Las demás pantallas de pedidos todavía leen temporal.py, que solo copia
-      aquí el estado de cada pedido (temporal.copiar_estados).
-
-PENDIENTE (backend · Jorge): que las vistas de temporal.py lean y guarden
-en estos modelos, y agregar OrdenTrabajo, Pago, Lote y Retiro.
+Además del pedido están aquí su orden de trabajo (OrdenTrabajo), la seña y
+el saldo (Pago), el retiro (Retiro), el lote de autorización del convenio
+(Lote), las garantías y el contador de números (ContadorPedido). Las
+plantillas los reciben como diccionarios armados en presentar.py.
 """
 
 from django.conf import settings
 from django.db import models, transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from . import opciones
 
@@ -97,6 +90,12 @@ class Pedido(models.Model):
     boleta = models.CharField(max_length=30, blank=True)
     notas = models.TextField(blank=True)
 
+    # Convenio: lote de autorización en que va y respuesta de la empresa (HU28, HU37)
+    RESPUESTAS = [("autorizado", "Autorizado"), ("rechazado", "No autorizado")]
+    lote = models.ForeignKey("Lote", on_delete=models.SET_NULL, null=True, blank=True, related_name="pedidos")
+    folio = models.CharField(max_length=12, blank=True, help_text="Folio de la autorización: L-0003/01.")
+    respuesta_empresa = models.CharField("respuesta de la empresa", max_length=10, choices=RESPUESTAS, blank=True)
+
     class Meta:
         ordering = ["-id"]
         constraints = [
@@ -148,6 +147,10 @@ class LineaPedido(models.Model):
     pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="lineas")
     descripcion = models.CharField("descripción", max_length=200)
     monto = models.PositiveIntegerField("monto (CLP)")
+    # Solo en el pedido grupal de una empresa sin convenio: de quién son los lentes
+    trabajador_nombre = models.CharField("trabajador", max_length=150, blank=True)
+    trabajador_rut = models.CharField("RUT del trabajador", max_length=12, blank=True)
+    receta = models.ForeignKey("recetas.Receta", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
 
     class Meta:
         ordering = ["id"]
@@ -163,7 +166,7 @@ class HistorialPedido(models.Model):
 
     pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="historial")
     # Estado al que pasó, o un hito sin cambio de estado ("firmado", "lote"); vacío si es solo una nota
-    estado = models.CharField(max_length=15, blank=True)
+    estado = models.CharField(max_length=20, blank=True)       # "pago_comprobante" tiene 16 letras
     texto = models.CharField(max_length=200)
     fecha = models.DateTimeField(auto_now_add=True)
     # Nombre y no ForeignKey: puede ser un invitado o "Sistema", y debe seguir
@@ -268,3 +271,108 @@ class ArchivoGarantia(models.Model):
 
     def __str__(self):
         return f"Archivo de {self.garantia.numero}"
+
+class OrdenTrabajo(models.Model):
+    """Orden de trabajo del laboratorio (HU12): cualquier trabajador la sigue.
+
+    Su número es OT-0001, OT-0002... (sale del id). Lo que pasa con ella
+    (creada, reasignada, recibida) queda en HistorialPedido con estado "orden".
+    """
+
+    pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, related_name="orden")
+    laboratorio = models.CharField(max_length=100)
+    responsable = models.CharField(max_length=150)
+    observaciones = models.TextField(blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "orden de trabajo"
+        verbose_name_plural = "órdenes de trabajo"
+
+    @property
+    def numero(self):
+        return f"OT-{self.pk:04d}" if self.pk else "Orden nueva"
+
+    def __str__(self):
+        return f"{self.numero} · {self.pedido.numero}"
+
+
+class Pago(models.Model):
+    """Seña del 50 % o saldo al retirar (particular y empresa sin convenio).
+
+    recibido=False: el cliente avisó cómo pagará la seña (en la óptica, o
+    subió el comprobante de la transferencia) y falta que el personal la
+    registre. Al registrarla pasa a recibido=True con el medio, la fecha y
+    quién la registró.
+    """
+
+    TIPOS = [("sena", "Seña"), ("saldo", "Saldo")]
+
+    pedido = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name="pagos")
+    tipo = models.CharField(max_length=5, choices=TIPOS)
+    monto = models.PositiveIntegerField("monto (CLP)")
+    medio = models.CharField("medio de pago", max_length=15, blank=True)          # opciones.MEDIOS_PAGO
+    comprobante = models.FileField(upload_to="comprobantes/", blank=True)
+    recibido = models.BooleanField(default=True)
+    fecha = models.DateTimeField(default=timezone.now)
+    registrado_por = models.CharField(max_length=150)
+
+    class Meta:
+        ordering = ["fecha", "id"]
+        constraints = [models.UniqueConstraint(fields=["pedido", "tipo"], name="un_pago_de_cada_tipo")]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} de {self.pedido.numero}: {opciones.pesos(self.monto)}"
+
+
+class Retiro(models.Model):
+    """Retiro de los lentes con la conformidad de quien retira (HU16, HU25, HU26, HU30)."""
+
+    QUIEN = [("titular", "Titular"), ("tercero", "Otra persona")]
+    METODOS = [("dibujo", "firma dibujada"), ("codigo", "código por correo"), ("qr", "QR de la cédula")]
+
+    pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, related_name="retiro")
+    quien = models.CharField(max_length=7, choices=QUIEN)
+    nombre = models.CharField(max_length=150)
+    rut = models.CharField("RUT", max_length=12)
+    relacion = models.CharField("relación con el titular", max_length=30, blank=True)
+    metodo = models.CharField("método de conformidad", max_length=6, choices=METODOS)
+    firma_archivo = models.CharField(max_length=40, blank=True, editable=False,
+                                     help_text="PNG en privado/firmas/ (archivos_firma.py).")
+    fecha = models.DateTimeField(auto_now_add=True)
+    responsable = models.CharField(max_length=150)
+
+    def __str__(self):
+        return f"Retiro de {self.pedido.numero} · {self.nombre}"
+
+
+class Lote(models.Model):
+    """Lote de autorización de descuento por planilla para una empresa (HU28, HU37).
+
+    Flujo: por_revisar (lo arma el trabajador) -> enviado (la gerente lo
+    envía) -> respondido (todos sus pedidos tienen respuesta_empresa).
+    """
+
+    ESTADOS = [
+        ("por_revisar", "Por revisar"),
+        ("enviado", "Enviado a la empresa"),
+        ("respondido", "Respondido"),
+    ]
+
+    convenio = models.ForeignKey("convenios.Convenio", on_delete=models.PROTECT, related_name="lotes")
+    estado = models.CharField(max_length=11, choices=ESTADOS, default="por_revisar")
+    creado = models.DateTimeField(auto_now_add=True)
+    creado_por = models.CharField(max_length=150)
+    enviado = models.DateTimeField(null=True, blank=True)
+    enviado_por = models.CharField(max_length=150, blank=True)
+    respondido = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    @property
+    def numero(self):
+        return f"L-{self.pk:04d}" if self.pk else "Lote nuevo"
+
+    def __str__(self):
+        return f"{self.numero} · {self.convenio.empresa}"

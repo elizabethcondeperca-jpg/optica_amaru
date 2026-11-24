@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from . import temporal
+from . import opciones
 from .models import Pedido, Garantia
 
 class GarantiaPruebas(TestCase):
@@ -66,10 +66,12 @@ class GarantiaPruebas(TestCase):
     def test_el_cliente_hace_un_reclamo_con_foto(self):
         foto = SimpleUploadedFile("foto.jpg", b"\xff\xd8\xff prueba", content_type="image/jpeg")
         self.assertRedirects(self.reclamar(foto=foto), reverse("pedidos:mis_garantias"))
+        # El número lo da la base (en MariaDB no vuelve atrás entre pruebas)
+        numero = Garantia.objects.get(pedido=self.pedido).numero
         respuesta = self.client.get(reverse("pedidos:mis_garantias"))
-        self.assertContains(respuesta, "G-0001")
+        self.assertContains(respuesta, numero)
         self.assertContains(respuesta, "Recibida")
-        self.assertEqual(self.client.get(reverse("pedidos:garantia_foto", args=["G-0001"])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("pedidos:garantia_foto", args=[numero])).status_code, 200)
 
     def test_sin_detalle_no_se_guarda(self):
         self.assertContains(self.reclamar(detalle="malo"), "Cuéntanos un poco más")
@@ -99,7 +101,7 @@ class GarantiaPruebas(TestCase):
         self.accion(
             garantia.numero,
             accion="laboratorio",
-            laboratorio=temporal.LABORATORIOS[0],
+            laboratorio=opciones.LABORATORIOS[0],
         )
 
         garantia.refresh_from_db()

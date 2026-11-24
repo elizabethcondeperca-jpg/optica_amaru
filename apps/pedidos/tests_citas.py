@@ -10,7 +10,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from . import temporal
+from .models import Pedido
+from .tests import ConDatosDelScript, cuenta
 from datetime import time, timedelta
 
 from apps.convenios.models import Convenio
@@ -27,11 +28,8 @@ class ClienteBase(TestCase):
         ajuste = override_settings(MEDIA_ROOT=carpeta)
         ajuste.enable()
         self.addCleanup(ajuste.disable)
-        datos = temporal.leer()
-        self.pedido = datos["pedidos"][0]
-        Usuario = get_user_model()
-        self.cliente = Usuario.objects.create_user(
-            username=self.pedido["cliente"]["rut"], password="x", rol="cliente", tipo_cliente="particular",
+        self.cliente = get_user_model().objects.create_user(
+            username="19.654.872-6", password="x", rol="cliente", tipo_cliente="particular",
             email="ana@correo.cl", first_name="Ana", last_name="Soto", correo_verificado_en=timezone.now(),
             datos_personales_leidos_en=timezone.now(), datos_personales_version=settings.VERSION_AVISO_DATOS)
         self.client.force_login(self.cliente)
@@ -232,24 +230,28 @@ class OperativoPruebas(ClienteBase):
         self.assertEqual(self.client.get(reverse("pedidos:operativos_citas")).status_code, 302)
 
 
-class HistorialYAvisosPruebas(ClienteBase):
+class HistorialYAvisosPruebas(ClienteBase, ConDatosDelScript):
+    """Con 33.333.333-3 del script: pedidos, retiros, una garantía y la cita de mañana."""
+
+    def setUp(self):
+        super().setUp()
+        self.cliente = cuenta("33.333.333-3")
+        self.client.force_login(self.cliente)
+
 
     def test_historial_junta_pedidos_y_citas(self):
         self.agendar()
         respuesta = self.client.get(reverse("pedidos:historial_cliente"))
         tipos = {item["tipo"] for item in respuesta.context["items"]}
-        self.assertEqual(tipos, {"pedido", "cita"})
+        self.assertEqual(tipos, {"pedido", "retiro", "cita", "garantia"})
         solo_citas = self.client.get(reverse("pedidos:historial_cliente"), {"tipo": "cita"})
         self.assertTrue(all(i["tipo"] == "cita" for i in solo_citas.context["items"]))
 
     def test_aviso_cuando_la_optica_cambia_el_estado(self):
-        datos = temporal.leer()
-        pedido = temporal.buscar_pedido(datos, self.pedido["numero"])
-        temporal.registrar(pedido, "Listo para retiro", "Luis", "listo")
-        temporal.guardar(datos)
+        Pedido.objects.get(pk=13).registrar("Pedido cancelado", "Luis", "cancelado")
         inicio = self.client.get(reverse("usuarios:inicio_cliente"))
         self.assertContains(inicio, "campana__numero")
         avisos = self.client.get(reverse("pedidos:notificaciones"))
-        self.assertContains(avisos, "están listos para retirar")
+        self.assertEqual(avisos.context["avisos"][0]["texto"], "El pedido OA-0013 quedó cancelado")
         # Al abrirlas quedan vistas
         self.assertEqual(self.client.get(reverse("pedidos:notificaciones")).context["avisos"][0]["nuevo"], False)

@@ -42,7 +42,7 @@ from apps.contacto.models import DatosContacto
 from apps.pagos.models import DatosTransferencia
 from apps.usuarios.servicios import ESPERA_REENVIO_SEGUNDOS, MAX_INTENTOS, VIGENCIA_MINUTOS
 
-from . import temporal
+from . import presentar
 
 
 def enviar(asunto, plantilla, contexto, correo):
@@ -71,22 +71,19 @@ def enviar_pedido_recibido(request, pedido, url_estado):
     el dominio de la página. Si el correo no sale, el pedido sigue igual y
     queda anotado en su historial para que la óptica lo sepa.
     """
-    correo = pedido["cliente"].get("correo")
+    datos = presentar.pedido_dict(pedido)
+    correo = datos["cliente"]["correo"]
     if not correo:
         return False
     contexto = {
-        "pedido": pedido,
+        "pedido": datos,
         "url_estado": request.build_absolute_uri(url_estado),
-        "cuentas": DatosTransferencia.activas() if pedido.get("pago") else [],
+        "cuentas": DatosTransferencia.activas() if datos["pago"] else [],
     }
-    enviado = enviar(f"Recibimos tu pedido {pedido['numero']} · Óptica Amaru",
+    enviado = enviar(f"Recibimos tu pedido {pedido.numero} · Óptica Amaru",
                      "correos/pedido_recibido.txt", contexto, correo)
     if not enviado:
-        datos = temporal.leer()
-        guardado = temporal.buscar_pedido(datos, pedido["numero"])
-        if guardado:
-            temporal.registrar(guardado, f"No se pudo enviar el correo con el pedido a {correo}", "Sistema")
-            temporal.guardar(datos)
+        pedido.registrar(f"No se pudo enviar el correo con el pedido a {correo}", "Sistema")
     return enviado
 
 
@@ -105,24 +102,24 @@ def enviar_aviso_pedido(request, pedido, aviso):
     Avisa al cliente un cambio de estado de su pedido. aviso: "listo" o
     "no_autorizado". Devuelve True si el correo salió.
 
-    Si no sale, lo anota en el historial del pedido. No guarda: lo hace la
-    vista que llama, que ya tiene los datos abiertos (temporal.guardar).
+    Si no sale, lo anota en el historial del pedido.
     """
-    correo = pedido["cliente"].get("correo")
+    datos = presentar.pedido_dict(pedido)
+    correo = datos["cliente"]["correo"]
     if not correo:
         return False
     asunto, plantilla = AVISOS_PEDIDO[aviso]
     # Sin cuenta, el estado se ve con el N° del pedido y el RUT
-    url = reverse("pedidos:invitado_estado") if pedido.get("invitado") \
-        else reverse("pedidos:detalle", args=[pedido["numero"]])
+    url = reverse("pedidos:invitado_estado") if pedido.invitado_id \
+        else reverse("pedidos:detalle", args=[pedido.numero])
     contexto = {
-        "pedido": pedido,
+        "pedido": datos,
         "url_estado": request.build_absolute_uri(url),
         "contacto": DatosContacto.obtener(),
     }
-    enviado = enviar(asunto.format(numero=pedido["numero"]) + " · Óptica Amaru", plantilla, contexto, correo)
+    enviado = enviar(asunto.format(numero=pedido.numero) + " · Óptica Amaru", plantilla, contexto, correo)
     if not enviado:
-        temporal.registrar(pedido, f"No se pudo enviar el correo de aviso a {correo}", "Sistema")
+        pedido.registrar(f"No se pudo enviar el correo de aviso a {correo}", "Sistema")
     return enviado
 
 
