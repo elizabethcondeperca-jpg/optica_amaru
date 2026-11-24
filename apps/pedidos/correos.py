@@ -137,6 +137,8 @@ def enviar_receta_vencida(request, receta):
         "emitida": f"{receta.fecha_emision:%d/%m/%Y}",
         "url_contacto": request.build_absolute_uri(reverse("contacto:contacto")),
         "contacto": DatosContacto.obtener(),
+        # El invitado no tiene cuenta para agendar en la app: solo WhatsApp
+        "url_cita": "" if receta.invitado else request.build_absolute_uri(reverse("pedidos:nueva_cita")),
     }
     return enviar("Tu receta venció: agenda tu examen visual · Óptica Amaru",
                   "correos/receta_vencida.txt", contexto, correo)
