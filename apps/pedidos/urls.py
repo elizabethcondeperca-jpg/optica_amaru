@@ -50,10 +50,12 @@ urlpatterns = [
     path("historial/", views_actividad.historial_cliente, name="historial_cliente"),
     path("notificaciones/", views_actividad.notificaciones, name="notificaciones"),
 
-    # Cristales, tratamientos y laboratorios que edita la gerente
+    # Cristales, tratamientos, laboratorios y garantías que edita la gerente
     path("personal/opciones/", views_opciones.lista_opciones, name="opciones"),
     path("personal/opciones/nueva/", views_opciones.formulario_opcion, name="opciones_nueva"),
     path("personal/opciones/<int:pk>/editar/", views_opciones.formulario_opcion, name="opciones_editar"),
+    path("personal/opciones/garantias/nueva/", views_opciones.formulario_garantia, name="garantias_nueva"),
+    path("personal/opciones/garantias/<int:pk>/editar/", views_opciones.formulario_garantia, name="garantias_editar"),
     path("personal/opciones/<str:modelo>/<int:pk>/estado/", views_opciones.cambiar_estado, name="opciones_estado"),
 
     # Historial de todos los pedidos e informe anual (HU29 · gerencia)
