@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.convenios.models import Convenio
-
+from .models import Pedido, Garantia
 from . import temporal
 
 CUENTAS = {"33.333.333-3", "44.444.444-4", "55.555.555-5", "77.777.777-7", "18.765.432-7"}
@@ -31,6 +31,27 @@ class DatosDeMuestraPruebas(TestCase):
         call_command("reiniciar_datos_temporales", verbosity=0, stdout=open(carpeta + "/salida.txt", "w"))
         self.datos = temporal.leer()
         self.pedidos = {p["numero"]: p for p in temporal.todos_los_pedidos(self.datos)}
+        # Pedido real de muestra para las pruebas de garantías.
+        pedido = Pedido.objects.create(
+            pk=5,
+            cliente=self.particular,
+            tipo_cliente="particular",
+            cristal="multifocal",
+            plazo="7 a 10 días hábiles",
+            total=150970,
+            metodo_firma="dibujo",
+            estado="retirado",
+        )
+
+        # Garantía real asociada al pedido OA-0005.
+        Garantia.objects.create(
+            pk=1,
+            pedido=pedido,
+            tipo="garantia",
+            motivo="Cristal rayado o dañado",
+            detalle="El cristal presenta rayaduras.",
+            estado="recibida",
+        )
 
     def crear(self, rut, nombre, apellido, rol="cliente", **extra):
         return get_user_model().objects.create_user(
