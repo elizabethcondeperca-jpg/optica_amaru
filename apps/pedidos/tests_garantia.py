@@ -133,7 +133,7 @@ class GarantiaPruebas(TestCase):
         self.accion(
             garantia.numero,
             accion="laboratorio",
-            laboratorio=opciones.LABORATORIOS[0],
+            laboratorio=opciones.laboratorios()[0],
         )
 
         garantia.refresh_from_db()

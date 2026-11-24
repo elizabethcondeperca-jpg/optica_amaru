@@ -36,7 +36,6 @@ class Pedido(models.Model):
         ("codigo", "Código por correo"),
         ("casilla", "Casilla de aceptación"),      # pedido grupal de una empresa sin convenio
     ]
-    CRISTALES = [(c["valor"], c["nombre"]) for c in opciones.CRISTALES]
     # Los mismos tipos que filtra el historial de la gerente (HU29)
     TIPOS_CLIENTE = [
         ("particular", "Particular"),
@@ -63,7 +62,7 @@ class Pedido(models.Model):
     # ahí cada trabajador es una línea del presupuesto.
     variante = models.ForeignKey("catalogo.ArmazonVariante", on_delete=models.PROTECT, null=True, blank=True,
                                  related_name="pedidos", verbose_name="armazón")
-    cristal = models.CharField(max_length=12, choices=CRISTALES, blank=True)
+    cristal = models.CharField(max_length=12, blank=True, help_text="OpcionLente.valor del cristal.")
     plazo = models.CharField("plazo de entrega", max_length=30, help_text="Según el tipo de cristal (RF13).")
 
     # Montos en pesos al firmar (HU14, HU15)
@@ -376,3 +375,50 @@ class Lote(models.Model):
 
     def __str__(self):
         return f"{self.numero} · {self.convenio.empresa}"
+
+
+class OpcionLente(models.Model):
+    """Cristal o tratamiento que se ofrece al pedir lentes; lo edita la gerente.
+
+    El pedido guarda el "valor" (y copia nombre y precio en sus líneas), así
+    que no se borra: se desactiva y deja de ofrecerse.
+    """
+
+    TIPOS = [("cristal", "Cristal"), ("tratamiento", "Tratamiento")]
+
+    tipo = models.CharField(max_length=11, choices=TIPOS)
+    valor = models.SlugField(max_length=12, unique=True, editable=False, help_text="Lo que guarda el pedido.")
+    nombre = models.CharField(max_length=40)
+    detalle = models.CharField(max_length=80, blank=True)
+    precio = models.PositiveIntegerField("precio (CLP)")
+    plazo = models.CharField("plazo de entrega", max_length=30, blank=True, help_text="Solo cristales. Ej.: 3 días hábiles")
+    dias_plazo = models.PositiveSmallIntegerField("máximo de días hábiles", default=0,
+                                                  help_text="Solo cristales: el pedido grupal toma el plazo mayor.")
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["tipo", "id"]
+        verbose_name = "cristal o tratamiento"
+        verbose_name_plural = "cristales y tratamientos"
+
+    def precio_clp(self):
+        return opciones.pesos(self.precio)
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} {self.nombre}"
+
+
+class Laboratorio(models.Model):
+    """Laboratorio al que se envían las órdenes de trabajo y las garantías.
+
+    La orden copia el nombre, así que no se borra: se desactiva.
+    """
+
+    nombre = models.CharField(max_length=100, unique=True)
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.nombre

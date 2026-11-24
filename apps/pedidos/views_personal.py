@@ -130,7 +130,7 @@ def detalle_pedido(request, numero):
         "pedido": datos,
         "receta": receta_del_pedido(pedido),
         "lote": presentar.lote_dict(pedido.lote)[0] if pedido.lote else None,
-        "laboratorios": opciones.LABORATORIOS,
+        "laboratorios": opciones.laboratorios(),
         "medios_pago": opciones.MEDIOS_PAGO,
         "personal": nombres_del_personal(orden["responsable"] if orden else ""),
         # El historial se muestra del más nuevo al más antiguo
@@ -169,7 +169,7 @@ def accion_pedido(request, numero):
             messages.error(request, "Primero registra la seña del 50 %.")
             return redirect("pedidos:personal_detalle", numero=numero)
         laboratorio = request.POST.get("laboratorio", "")
-        if laboratorio not in opciones.LABORATORIOS:
+        if laboratorio not in opciones.laboratorios():
             messages.error(request, "Elige el laboratorio que fabricará los lentes.")
             return redirect("pedidos:personal_detalle", numero=numero)
         if orden is None:
@@ -204,7 +204,7 @@ def accion_pedido(request, numero):
         if nuevo_responsable != orden.responsable:
             cambios.append(f"Reasignada a {nuevo_responsable}")
             orden.responsable = nuevo_responsable
-        if nuevo_laboratorio != orden.laboratorio and nuevo_laboratorio in opciones.LABORATORIOS:
+        if nuevo_laboratorio != orden.laboratorio and nuevo_laboratorio in opciones.laboratorios():
             cambios.append(f"Laboratorio cambiado a {nuevo_laboratorio}")
             orden.laboratorio = nuevo_laboratorio
         if observaciones != orden.observaciones:

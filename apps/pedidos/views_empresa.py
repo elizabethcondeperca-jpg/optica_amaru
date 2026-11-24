@@ -182,7 +182,7 @@ def validar_filas(request, filas, armazones):
 
         # Graduación (opcional): tipo de cristal y receta de menos de un año
         if fila["graduacion"]:
-            if not opciones.buscar(opciones.CRISTALES, fila["cristal"]):
+            if not opciones.buscar(opciones.cristales(), fila["cristal"]):
                 errores.append("Elige el tipo de cristal.")
             prefijo = f"t{fila['indice']}"
             # Ya subió su receta antes (volvió desde el resumen) y no eligió otra
@@ -227,18 +227,18 @@ def armar_pedido_empresa(filas, armazones):
     por_pk = {str(a["pk"]): a for a in armazones}
     trabajadores = []
     total = 0
-    plazo = "1 día hábil"
+    plazo, dias_plazo = "1 día hábil", 1
     for fila in filas:
         armazon = por_pk[fila["armazon"]]
         monto = armazon["precio"]
         detalle = f"{armazon['modelo']} · {fila['color']} · talla {fila['talla']}"
         if fila["graduacion"]:
-            cristal = opciones.buscar(opciones.CRISTALES, fila["cristal"])
+            cristal = opciones.buscar(opciones.cristales(), fila["cristal"])
             monto += cristal["precio"]
             detalle += f" · cristal {cristal['nombre'].lower()}"
             # El plazo del pedido es el del cristal que más demora
-            if opciones.CRISTALES.index(cristal) > [c["plazo"] for c in opciones.CRISTALES].index(plazo):
-                plazo = cristal["plazo"]
+            if cristal["dias_plazo"] > dias_plazo:
+                plazo, dias_plazo = cristal["plazo"], cristal["dias_plazo"]
         else:
             detalle += " · sin graduación"
         total += monto
@@ -307,7 +307,7 @@ def pedido_empresa(request):
     return render(request, "pedidos/empresa_trabajadores.html", {
         "filas": filas,
         "armazones": armazones,
-        "cristales": opciones.CRISTALES,
+        "cristales": opciones.cristales(),
         "factura": factura,
         "errores_factura": errores_factura,
         "maximo": MAXIMO_TRABAJADORES,

@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import (views, views_actividad, views_citas, views_empresa, views_garantia, views_historial, views_invitado,
+from . import (views, views_actividad, views_citas, views_empresa, views_garantia, views_historial, views_invitado, views_opciones,
                views_personal, views_retiro)
 
 app_name = "pedidos"
@@ -49,6 +49,12 @@ urlpatterns = [
     # Historial del cliente y notificaciones (HU18, HU19)
     path("historial/", views_actividad.historial_cliente, name="historial_cliente"),
     path("notificaciones/", views_actividad.notificaciones, name="notificaciones"),
+
+    # Cristales, tratamientos y laboratorios que edita la gerente
+    path("personal/opciones/", views_opciones.lista_opciones, name="opciones"),
+    path("personal/opciones/nueva/", views_opciones.formulario_opcion, name="opciones_nueva"),
+    path("personal/opciones/<int:pk>/editar/", views_opciones.formulario_opcion, name="opciones_editar"),
+    path("personal/opciones/<str:modelo>/<int:pk>/estado/", views_opciones.cambiar_estado, name="opciones_estado"),
 
     # Historial de todos los pedidos e informe anual (HU29 · gerencia)
     path("personal/historial/", views_historial.historial, name="historial"),
