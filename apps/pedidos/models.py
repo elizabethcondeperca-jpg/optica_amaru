@@ -167,3 +167,84 @@ class HistorialPedido(models.Model):
 
     def __str__(self):
         return f"{self.pedido.numero} · {self.texto}"
+
+class ContadorPedido(models.Model):
+    """Coordina la asignación consecutiva de números de pedido."""
+
+    ultimo_numero = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"Último número de pedido: {self.ultimo_numero}"
+
+class Garantia(models.Model):
+    TIPOS = [
+        ("garantia", "Garantía"),
+        ("reclamo", "Reclamo"),
+    ]
+
+    ESTADOS = [
+        ("recibida", "Recibida"),
+        ("en_revision", "En revisión"),
+        ("en_laboratorio", "En laboratorio"),
+        ("resuelta", "Resuelta"),
+        ("rechazada", "Sin garantía"),
+    ]
+
+    pedido = models.ForeignKey(
+        Pedido,
+        on_delete=models.PROTECT,
+        related_name="garantias",
+    )
+    tipo = models.CharField(max_length=15, choices=TIPOS, default="garantia")
+    motivo = models.CharField(max_length=60)
+    detalle = models.TextField()
+    estado = models.CharField(
+        max_length=20,
+        choices=ESTADOS,
+        default="recibida",
+    )
+    laboratorio = models.CharField(max_length=100, blank=True)
+    accion = models.CharField(max_length=80, blank=True)
+    respuesta = models.TextField(blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+    activa = models.BooleanField(default=True)
+
+    @property
+    def numero(self):
+        return f"G-{self.pk:04d}" if self.pk else "Garantía nueva"
+
+    def __str__(self):
+        return f"{self.numero} · {self.pedido.numero}"
+
+
+class HistorialGarantia(models.Model):
+    garantia = models.ForeignKey(
+        Garantia,
+        on_delete=models.PROTECT,
+        related_name="historial",
+    )
+    estado = models.CharField(max_length=20, blank=True)
+    texto = models.CharField(max_length=200)
+    fecha = models.DateTimeField(auto_now_add=True)
+    responsable = models.CharField(max_length=150)
+
+    class Meta:
+        ordering = ["fecha", "id"]
+
+    def __str__(self):
+        return f"{self.garantia.numero} · {self.texto}"
+
+
+class ArchivoGarantia(models.Model):
+    garantia = models.ForeignKey(
+        Garantia,
+        on_delete=models.PROTECT,
+        related_name="archivos",
+    )
+    archivo = models.FileField(upload_to="garantias/")
+    tipo_archivo = models.CharField(max_length=20)
+    tamano = models.PositiveIntegerField()
+    fecha_carga = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Archivo de {self.garantia.numero}"

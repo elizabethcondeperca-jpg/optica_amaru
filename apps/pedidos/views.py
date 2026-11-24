@@ -42,7 +42,7 @@ from PIL import Image, UnidentifiedImageError
 from .firma import (comprobar_codigo_firma, enviar_codigo_firma, huella_presupuesto, estado_codigo_firma,)
 from . import correos, opciones, temporal
 from .archivos_firma import carpeta_firmas, guardar_imagen_firma
-from .models import LineaPedido, Pedido
+from .models import LineaPedido, Pedido, ContadorPedido
 
 
 # =============================================================================
@@ -274,9 +274,26 @@ def solicitar_lente(request):
             "cristal": request.POST.get("cristal", ""),
             "tratamientos": request.POST.getlist("tratamientos"),
         }
-        if not armazon or not datos["color"] or not datos["talla"] or not opciones.buscar(opciones.CRISTALES, datos["cristal"]):
-            messages.error(request, "Elige el armazón, el color, la talla y el tipo de cristal.")
+
+        variante = None
+        if armazon and datos["color"] and datos["talla"]:
+            variante = armazon.variantes.filter(
+                color=datos["color"],
+                talla=datos["talla"],
+                stock__gt=0,
+            ).first()
+
+        if (
+            not armazon
+            or not opciones.buscar(opciones.CRISTALES, datos["cristal"])
+            or variante is None
+        ):
+            messages.error(
+                request,
+                "Elige un color y una talla disponibles para ese armazón, además del tipo de cristal.",
+            )
             return redirect("pedidos:solicitar_lente")
+
         guardar_solicitud(request, datos)
         return redirect("pedidos:solicitar_resumen")
 
@@ -673,35 +690,68 @@ def campos_del_resumen(request, pedido, solicitud):
 
 
 def guardar_pedido(datos, **campos):
-    """
-    Guarda el pedido aceptado en la base de datos (Pedido, sus líneas y su
-    historial) y también en temporal.py, con el mismo número, mientras las
-    pantallas sigan leyendo de ahí. Devuelve el diccionario de temporal.py.
-
-    datos: el diccionario de temporal.py (datos_pedido_nuevo o el del pedido
-    grupal). campos: los demás campos de Pedido (cliente o invitado,
-    tipo_cliente, total, etc.).
-    PENDIENTE (backend): cuando las pantallas lean Pedido, quitar temporal.py de aquí.
-    """
-    imagen = datos.pop("firma_imagen", "")       # PNG ya validado por validar_firma_dibujada
+    """Guarda el pedido y reserva su número de forma consecutiva."""
+    imagen = datos.pop("firma_imagen", "")
     datos["firma_archivo"] = guardar_imagen_firma(imagen) if imagen else ""
-    # ponytail: el número sale de la base y de temporal.py a la vez para que
-    # coincidan; se simplifica a pk automático al borrar temporal.py.
-    ultimo = Pedido.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
-    numero = max(int(temporal.siguiente_numero(temporal.leer()).split("-")[1]), ultimo + 1)
 
     with transaction.atomic():
+        contador, _ = ContadorPedido.objects.get_or_create(
+            pk=1,
+            defaults={"ultimo_numero": 0},
+        )
+
+        contador = ContadorPedido.objects.select_for_update().get(pk=contador.pk)
+
+        datos_temporales = temporal.leer()
+        numeros_json = []
+
+        for pedido_existente in datos_temporales.get("pedidos", []):
+            numero_existente = str(pedido_existente.get("numero", ""))
+            if numero_existente.startswith("OA-") and numero_existente[3:].isdigit():
+                numeros_json.append(int(numero_existente[3:]))
+
+        ultimo_json = max(numeros_json, default=0)
+        ultimo_db = (
+            Pedido.objects.order_by("-pk")
+            .values_list("pk", flat=True)
+            .first()
+            or 0
+        )
+
+        numero = max(contador.ultimo_numero, ultimo_json, ultimo_db) + 1
+
         nuevo = Pedido.objects.create(
-            pk=numero, estado=datos["estado"], plazo=datos["plazo"], cuotas=datos["cuotas"],
-            mes_inicio=datos["mes_inicio"], firma_archivo=datos["firma_archivo"], **campos)
+            pk=numero,
+            estado=datos["estado"],
+            plazo=datos["plazo"],
+            cuotas=datos["cuotas"],
+            mes_inicio=datos["mes_inicio"],
+            firma_archivo=datos["firma_archivo"],
+            **campos,
+        )
+
         LineaPedido.objects.bulk_create(
-            LineaPedido(pedido=nuevo, descripcion=texto, monto=opciones.pesos_a_numero(monto))
-            for texto, monto in datos["lineas"])
+            LineaPedido(
+                pedido=nuevo,
+                descripcion=texto,
+                monto=opciones.pesos_a_numero(monto),
+            )
+            for texto, monto in datos["lineas"]
+        )
+
         for linea in datos["historial"]:
-            nuevo.registrar(linea["texto"], linea["responsable"], linea["estado"])
-        # pedido_id: temporal.guardar() copia a la base los cambios de estado.
-        # Si temporal.py falla, el pedido tampoco queda en la base.
-        return temporal.agregar_pedido(dict(datos, numero=nuevo.numero, pedido_id=nuevo.pk))
+            nuevo.registrar(
+                linea["texto"],
+                linea["responsable"],
+                linea["estado"],
+            )
+
+        contador.ultimo_numero = numero
+        contador.save(update_fields=["ultimo_numero"])
+
+        return temporal.agregar_pedido(
+            dict(datos, numero=nuevo.numero, pedido_id=nuevo.pk)
+        )
 
 
 # =============================================================================
