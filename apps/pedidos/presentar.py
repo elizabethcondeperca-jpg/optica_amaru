@@ -119,15 +119,27 @@ def paso(linea):
             "responsable": linea.responsable}
 
 
+def factura_de(pedido):
+    """Datos de la factura del pedido grupal: los que se copiaron al aceptarlo.
+    Los pedidos guardados antes de copiarlos (factura_* vacíos) usan los de DatosEmpresa."""
+    if pedido.factura_razon_social:
+        return {"rut": pedido.factura_rut, "razon_social": pedido.factura_razon_social,
+                "giro": pedido.factura_giro, "direccion": pedido.factura_direccion}
+    empresa = getattr(pedido.cliente, "datos_empresa", None)
+    if empresa is None:
+        return None
+    return {"rut": empresa.rut, "razon_social": empresa.razon_social, "giro": empresa.giro, "direccion": empresa.direccion}
+
+
 def pedido_dict(pedido):
     """Todo lo que muestran las plantillas de un pedido (las claves que leen las plantillas)."""
     persona = pedido.comprador()
     lineas = list(pedido.lineas.all())
     historial = list(pedido.historial.all())
     grupal = pedido.tipo_cliente == "empresa"
-    empresa_datos = getattr(pedido.cliente, "datos_empresa", None) if grupal else None
+    factura = factura_de(pedido) if grupal else None
     con_convenio = pedido.convenio_id is not None
-    empresa = pedido.convenio.empresa if con_convenio else (empresa_datos.razon_social if empresa_datos else "")
+    empresa = pedido.convenio.empresa if con_convenio else (factura["razon_social"] if factura else "")
     paga = pedido.paga
 
     if grupal:
@@ -207,13 +219,9 @@ def pedido_dict(pedido):
              "monto_clp": opciones.pesos(linea.monto)}
             for linea in lineas
         ]
-        if empresa_datos:
+        if factura:
             neto = round(pedido.total / 1.19)          # los precios incluyen IVA
-            datos["factura"] = {
-                "rut": empresa_datos.rut, "razon_social": empresa_datos.razon_social, "giro": empresa_datos.giro,
-                "direccion": empresa_datos.direccion,
-                "neto_clp": opciones.pesos(neto), "iva_clp": opciones.pesos(pedido.total - neto),
-            }
+            datos["factura"] = dict(factura, neto_clp=opciones.pesos(neto), iva_clp=opciones.pesos(pedido.total - neto))
     return datos
 
 

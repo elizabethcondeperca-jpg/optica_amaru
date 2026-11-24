@@ -86,7 +86,14 @@ class Pedido(models.Model):
     presupuesto_huella = models.CharField(max_length=64, blank=True, editable=False)
     aceptado_en = models.DateTimeField("aceptado el", auto_now_add=True)
 
-    boleta = models.CharField(max_length=30, blank=True)
+    boleta = models.CharField(max_length=30, blank=True, help_text="N° de boleta, o de factura si es una empresa sin convenio.")
+    # Empresa sin convenio: los datos de la factura tal como estaban al aceptar (HU41).
+    # Se copian de DatosEmpresa: si la empresa los cambia después, este pedido no cambia.
+    # db_default: el script .sql de datos de muestra inserta pedidos sin estas columnas.
+    factura_rut = models.CharField("RUT de la factura", max_length=12, blank=True, default="", db_default="")
+    factura_razon_social = models.CharField("razón social de la factura", max_length=150, blank=True, default="", db_default="")
+    factura_giro = models.CharField("giro de la factura", max_length=150, blank=True, default="", db_default="")
+    factura_direccion = models.CharField("dirección de la factura", max_length=150, blank=True, default="", db_default="")
     notas = models.TextField(blank=True)
 
     # Convenio: lote de autorización en que va y respuesta de la empresa (HU28, HU37)
