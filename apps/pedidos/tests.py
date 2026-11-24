@@ -46,7 +46,7 @@ def cuenta(rut):
 
 
 # El mismo script que importa el equipo (está junto a manage.py)
-SCRIPT = Path(settings.BASE_DIR) / "optica_amaru_datos_ficticios_2026-11-14.sql"
+SCRIPT = Path(settings.BASE_DIR) / "optica_amaru_datos_ficticios_2026-11-24.sql"
 
 
 def cargar_script():

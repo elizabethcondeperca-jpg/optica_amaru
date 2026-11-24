@@ -54,7 +54,7 @@ Abrir http://127.0.0.1:8000/
 
 ### Datos de prueba (cuentas, pedidos, garantía y citas de muestra)
 
-1. Con la base ya migrada, importar `optica_amaru_datos_ficticios_2026-11-14.sql` (está junto a `manage.py`)
+1. Con la base ya migrada, importar `optica_amaru_datos_ficticios_2026-11-24.sql` (está junto a `manage.py`)
    en phpMyAdmin: base `optica_amaru` → **Importar**. **Borra** los datos que haya en esas tablas.
 2. Copiar los PDF de las recetas en `multimedia\recetas\` (8 archivos; no se suben a git).
 
