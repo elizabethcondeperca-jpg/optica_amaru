@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from .models import Pedido, Retiro
 from .tests import ConDatosDelScript, cuenta, firma_dibujada, guardado
-from .views_retiro import run_del_qr
+from .views_retiro import run_del_qr, serie_del_qr
 
 # OA-0008 del script está "listo" para retiro (33.333.333-3, particular, falta el saldo)
 QR = "https://portal.sidiv.registrocivil.cl/docstatus?RUN={}&type=CEDULA&serial=A1&mrz=x"
@@ -79,8 +79,15 @@ class RetiroPruebas(RetiroBase):
 
     def test_qr_de_la_cedula(self):
         rut = self.pedido["cliente"]["rut"]
-        self.registrar(metodo="qr", firma="", qr_cedula=QR.format(rut.replace(".", "")))
+        self.registrar(metodo="qr", firma="", acepto_qr="on", qr_cedula=QR.format(rut.replace(".", "")))
         self.assertEqual(self.guardado()["retiro"]["metodo"], "QR de la cédula")
+        self.assertEqual(self.guardado()["retiro"]["serie_cedula"], "A1")
+
+    def test_qr_sin_acepto_no_registra(self):
+        rut = self.pedido["cliente"]["rut"]
+        respuesta = self.registrar(metodo="qr", firma="", qr_cedula=QR.format(rut.replace(".", "")))
+        self.assertContains(respuesta, "acepta recibir")
+        self.assertEqual(self.guardado()["estado"], "listo")
 
     def test_qr_de_otra_persona(self):
         respuesta = self.registrar(metodo="qr", firma="", qr_cedula=QR.format("15234678-6"))
@@ -108,6 +115,7 @@ class RetiroPruebas(RetiroBase):
     def test_leer_el_run_del_qr(self):
         self.assertEqual(run_del_qr(QR.format("15234678-6")), "15.234.678-6")
         self.assertEqual(run_del_qr("texto cualquiera"), "")
+        self.assertEqual(serie_del_qr(QR.format("15234678-6")), "A1")
 
 
 class FirmaConCodigoPruebas(TestCase):

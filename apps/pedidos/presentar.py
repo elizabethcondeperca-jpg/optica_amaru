@@ -131,6 +131,28 @@ def factura_de(pedido):
     return {"rut": empresa.rut, "razon_social": empresa.razon_social, "giro": empresa.giro, "direccion": empresa.direccion}
 
 
+class _SinReemplazo(dict):
+    """Deja tal cual las marcas que no conoce: {otra} sigue diciendo {otra}."""
+
+    def __missing__(self, clave):
+        return "{" + clave + "}"
+
+
+def texto_autorizacion(texto, datos):
+    """El texto del sindicato con los datos del pedido en {nombre}, {rut}, ... (HU37)."""
+    valores = _SinReemplazo(
+        nombre=datos["cliente"]["nombre"], rut=datos["cliente"]["rut"],
+        domicilio=datos["cliente"]["domicilio"] or "______________________", empresa=datos["empresa"],
+        monto=datos["paga_clp"], cuotas=datos["cuotas"], valor_cuota=datos["valor_cuota_clp"],
+        mes_inicio=datos["mes_inicio"], carga=datos["beneficiario"], boleta=datos["boleta"] or "________",
+        folio=datos["folio"] or "—",
+    )
+    try:
+        return texto.format_map(valores)
+    except (ValueError, IndexError, AttributeError):         # llaves sueltas o mal escritas
+        return texto
+
+
 def pedido_dict(pedido):
     """Todo lo que muestran las plantillas de un pedido (las claves que leen las plantillas)."""
     persona = pedido.comprador()
@@ -169,7 +191,9 @@ def pedido_dict(pedido):
         "total_clp": opciones.pesos(pedido.total),
         "con_convenio": con_convenio,
         "empresa": empresa,
-        "sindicato": f"Sindicato de Trabajadores {empresa}" if con_convenio else "",
+        "sindicato": (pedido.convenio.sindicato or f"Sindicato de Trabajadores {empresa}") if con_convenio else "",
+        "pide_huella": con_convenio and pedido.convenio.pide_huella,
+        "autorizacion_escaneada": bool(pedido.autorizacion_escaneada),
         "area": pedido.area,
         "descuento_texto": pedido.descuento_texto,
         "cubre": pedido.cubre,
@@ -198,6 +222,9 @@ def pedido_dict(pedido):
         "grupal": grupal,
     }
 
+    if con_convenio and pedido.convenio.texto_autorizacion:
+        datos["texto_autorizacion"] = texto_autorizacion(pedido.convenio.texto_autorizacion, datos)
+
     orden = getattr(pedido, "orden", None)
     if orden:
         datos["orden"] = {
@@ -211,6 +238,7 @@ def pedido_dict(pedido):
         datos["retiro"] = {
             "quien": retiro.quien, "nombre": retiro.nombre, "rut": retiro.rut, "relacion": retiro.relacion,
             "metodo": retiro.get_metodo_display(), "fecha": dia_y_hora(retiro.fecha), "responsable": retiro.responsable,
+            "serie_cedula": retiro.serie_cedula,
         }
 
     if grupal:

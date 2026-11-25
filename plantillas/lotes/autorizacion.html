@@ -16,10 +16,23 @@
 {% block contenido %}
 {# ======================================================================= #}
 {# AUTORIZACIÓN DE DESCUENTO DE UN PEDIDO (HU37)                           #}
-{# "Imprimir o guardar PDF" usa el diálogo del navegador.                  #}
-{# PENDIENTE (backend): PDF generado en el servidor y adjunto al pedido.   #}
+{# "Imprimir o guardar PDF" usa el diálogo del navegador. Abajo se adjunta #}
+{# la autorización firmada y escaneada (lotes:subir_autorizacion); no se   #}
+{# imprime (css/documento.css).                                            #}
 {# ======================================================================= #}
 {% include "lotes/_autorizacion.html" with pedido=pedido %}
+
+<section class="adjuntar-autorizacion" aria-label="Autorización escaneada">
+  {% if pedido.autorizacion_escaneada %}
+    <p><a href="{% url 'lotes:ver_autorizacion' pedido.numero %}" target="_blank" rel="noopener">{% include "iconos/documento.svg" %} Ver la autorización escaneada</a></p>
+  {% endif %}
+  <form method="post" action="{% url 'lotes:subir_autorizacion' pedido.numero %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label for="campo-escaneada">{% if pedido.autorizacion_escaneada %}Reemplazar{% else %}Adjuntar{% endif %} la autorización firmada y escaneada (PDF, JPG o PNG)</label>
+    <input type="file" id="campo-escaneada" name="escaneada" accept=".pdf,.jpg,.jpeg,.png" required>
+    <button type="submit" class="boton boton--secundario">Adjuntar</button>
+  </form>
+</section>
 {% endblock %}
 
 {% block pie %}{% endblock %}

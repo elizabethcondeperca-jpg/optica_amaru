@@ -290,6 +290,15 @@
 /* =============================================================================
    AL IMPRIMIR: sin barra, sin sombras y una hoja por página
    ============================================================================= */
+/* QR de la garantía (HU17) */
+.hoja__qr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  break-inside: avoid;
+}
+
 @media print {
   @page {
     size: letter;
@@ -297,6 +306,7 @@
   }
 
   .barra-documento,
+  .adjuntar-autorizacion,
   .mensajes {
     display: none;
   }

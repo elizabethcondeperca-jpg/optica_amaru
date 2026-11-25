@@ -79,6 +79,18 @@
         El resto se descuenta al trabajador en hasta 6 cuotas. Un monto fijo nunca cubre más que el total del pedido.</p>
     </fieldset>
 
+    {# Formato de la autorización de descuento del sindicato (HU37) #}
+    <fieldset class="tarjeta-formulario__grupo">
+      <legend class="tarjeta-formulario__subtitulo">Autorización de descuento del sindicato <span class="tarjeta-formulario__opcional">(opcional)</span></legend>
+      {% include "parciales/_campo_formulario.html" with campo=form.sindicato %}
+      {% include "parciales/_campo_formulario.html" with campo=form.texto_autorizacion %}
+      <label class="casilla">
+        {{ form.pide_huella }}
+        <span class="casilla__caja" aria-hidden="true"></span>
+        <span class="casilla__texto">{{ form.pide_huella.label|capfirst }}: {{ form.pide_huella.help_text }}</span>
+      </label>
+    </fieldset>
+
     {# ===================================================================== #}
     {# 3. Áreas del convenio (HU43): opcionales                              #}
     {# Cada área tiene su propio descuento y cuotas. El trabajador elige la  #}

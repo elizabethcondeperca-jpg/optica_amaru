@@ -14,13 +14,17 @@ Respuesta de cada pedido (Pedido.respuesta_empresa):
 
 Se guarda en el modelo Lote (apps/pedidos/models.py); cada pedido lleva su
 lote, su folio y la respuesta. Lo que pasa queda en HistorialPedido.
-PENDIENTE: plantilla de autorización por sindicato en Convenio.
+El formato de cada sindicato (nombre, texto y si pide huella) está en
+Convenio. La autorización firmada se puede adjuntar escaneada al pedido.
 """
+
+from pathlib import Path
+from uuid import uuid4
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -194,3 +198,37 @@ def autorizacion(request, numero):
         "pedido": presentar.pedido_dict(pedido),
         "volver_url": reverse("pedidos:personal_detalle", args=[pedido.numero]),
     })
+
+
+EXTENSIONES_ESCANEADA = ("pdf", "jpg", "jpeg", "png")
+TAMANO_ESCANEADA_MB = 5
+
+
+@solo_personal
+def subir_autorizacion(request, numero):
+    """Adjunta al pedido la autorización firmada y escaneada (HU37)."""
+    pedido = presentar.buscar(numero)
+    if pedido is None or not pedido.convenio_id or request.method != "POST":
+        raise Http404("Este pedido no tiene convenio.")
+    archivo = request.FILES.get("escaneada")
+    extension = Path(archivo.name).suffix.lower().lstrip(".") if archivo else ""
+    if extension not in EXTENSIONES_ESCANEADA:
+        messages.error(request, "Elige la autorización escaneada en PDF, JPG o PNG.")
+    elif archivo.size > TAMANO_ESCANEADA_MB * 1024 * 1024:
+        messages.error(request, f"El archivo puede pesar hasta {TAMANO_ESCANEADA_MB} MB.")
+    else:
+        archivo.name = f"{pedido.numero}_{uuid4().hex}.{extension}"     # nombre al azar: trae datos personales
+        pedido.autorizacion_escaneada = archivo
+        pedido.save(update_fields=["autorizacion_escaneada"])
+        pedido.registrar("Se adjuntó la autorización de descuento escaneada", presentar.nombre_de(request.user))
+        messages.success(request, "Adjuntaste la autorización escaneada al pedido.")
+    return redirect("lotes:autorizacion", numero=pedido.numero)
+
+
+@solo_personal
+def ver_autorizacion(request, numero):
+    """La autorización escaneada: solo la ve el personal."""
+    pedido = presentar.buscar(numero)
+    if pedido is None or not pedido.autorizacion_escaneada:
+        raise Http404("Este pedido no tiene la autorización escaneada.")
+    return FileResponse(pedido.autorizacion_escaneada.open("rb"))

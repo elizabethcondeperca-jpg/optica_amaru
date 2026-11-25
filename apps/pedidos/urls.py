@@ -36,6 +36,7 @@ urlpatterns = [
     path("garantia/", views_garantia.mis_garantias, name="mis_garantias"),
     path("garantia/nueva/", views_garantia.nueva_garantia, name="nueva_garantia"),
     path("garantia/<str:numero>/foto/", views_garantia.ver_foto, name="garantia_foto"),
+    path("garantia/<str:numero>/foto/<int:indice>/", views_garantia.ver_foto, name="garantia_foto"),
     path("personal/garantias/", views_garantia.lista_garantias, name="personal_garantias"),
     path("personal/garantias/<str:numero>/", views_garantia.detalle_garantia, name="personal_garantia"),
 
