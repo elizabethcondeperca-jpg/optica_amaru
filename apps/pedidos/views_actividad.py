@@ -38,7 +38,8 @@ AVISOS_PEDIDO = {
 AVISOS_GARANTIA = {
     "en_revision": "La óptica está revisando tu reclamo {numero}",
     "en_laboratorio": "Tu reclamo {numero} está en el laboratorio",
-    "resuelta": "Tu reclamo {numero} está resuelto",
+    "resuelta": "Tu reclamo {numero} está resuelto: puedes retirar tus lentes",
+    "entregada": "Recibiste los lentes de tu reclamo {numero}",
     "rechazada": "Tu reclamo {numero} fue revisado: no corresponde la garantía",
 }
 

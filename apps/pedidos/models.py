@@ -101,6 +101,8 @@ class Pedido(models.Model):
     lote = models.ForeignKey("Lote", on_delete=models.SET_NULL, null=True, blank=True, related_name="pedidos")
     folio = models.CharField(max_length=12, blank=True, help_text="Folio de la autorización: L-0003/01.")
     respuesta_empresa = models.CharField("respuesta de la empresa", max_length=10, choices=RESPUESTAS, blank=True)
+    # La autorización firmada (y con huella, si el sindicato la pide) escaneada (HU37)
+    autorizacion_escaneada = models.FileField(upload_to="autorizaciones/", blank=True, default="", db_default="")
 
     class Meta:
         ordering = ["-id"]
@@ -195,6 +197,10 @@ class ContadorPedido(models.Model):
     def __str__(self):
         return f"Último número de pedido: {self.ultimo_numero}"
 
+# Cómo da su conformidad quien recibe los lentes (retiro y entrega de una garantía)
+METODOS_CONFORMIDAD = [("dibujo", "firma dibujada"), ("codigo", "código por correo"), ("qr", "QR de la cédula")]
+
+
 class Garantia(models.Model):
     """Reclamo de garantía de un pedido ya retirado (HU17, HU38).
 
@@ -207,11 +213,15 @@ class Garantia(models.Model):
         ("reclamo", "Reclamo"),
     ]
 
+    # HU38: "resuelta" = ya se sabe qué se hizo y los lentes esperan al cliente;
+    # "entregada" = el cliente los recibió con su conformidad.
     ESTADOS = [
         ("recibida", "Recibida"),
         ("en_revision", "En revisión"),
-        ("en_laboratorio", "En laboratorio"),
-        ("resuelta", "Resuelta"),
+        ("en_laboratorio", "Enviada a laboratorio"),
+        ("recibida_laboratorio", "Recibida del laboratorio"),
+        ("resuelta", "Lista para entregar"),
+        ("entregada", "Entregada"),
         ("rechazada", "Sin garantía"),
     ]
 
@@ -231,8 +241,23 @@ class Garantia(models.Model):
     laboratorio = models.CharField(max_length=100, blank=True)
     accion = models.CharField(max_length=80, blank=True)
     respuesta = models.TextField(blank=True)
-    creada = models.DateTimeField(auto_now_add=True)
+    creada = models.DateTimeField(auto_now_add=True)          # fecha de recepción del reclamo
     activa = models.BooleanField(default=True)
+
+    # Seguimiento con el laboratorio (HU38). db_default: el script .sql de
+    # datos de muestra inserta garantías sin estas columnas.
+    folio_laboratorio = models.CharField("folio del laboratorio", max_length=30, blank=True, default="", db_default="")
+    enviada_laboratorio = models.DateTimeField("enviada al laboratorio el", null=True, blank=True)
+    recibida_laboratorio = models.DateTimeField("recibida del laboratorio el", null=True, blank=True)
+
+    # Entrega al cliente con su conformidad (HU38): firma, código o QR de la cédula
+    entrega_metodo = models.CharField("conformidad de la entrega", max_length=6, choices=METODOS_CONFORMIDAD,
+                                      blank=True, default="", db_default="")
+    entrega_firma = models.CharField(max_length=40, blank=True, default="", db_default="", editable=False,
+                                     help_text="PNG en privado/firmas/ (archivos_firma.py).")
+    entrega_serie_cedula = models.CharField(max_length=20, blank=True, default="", db_default="")
+    entregada = models.DateTimeField("entregada el", null=True, blank=True)
+    entregada_por = models.CharField(max_length=150, blank=True, default="", db_default="")
 
     @property
     def numero(self):
@@ -335,7 +360,7 @@ class Retiro(models.Model):
     """Retiro de los lentes con la conformidad de quien retira (HU16, HU25, HU26, HU30)."""
 
     QUIEN = [("titular", "Titular"), ("tercero", "Otra persona")]
-    METODOS = [("dibujo", "firma dibujada"), ("codigo", "código por correo"), ("qr", "QR de la cédula")]
+    METODOS = METODOS_CONFORMIDAD
 
     pedido = models.OneToOneField(Pedido, on_delete=models.PROTECT, related_name="retiro")
     quien = models.CharField(max_length=7, choices=QUIEN)
@@ -345,6 +370,9 @@ class Retiro(models.Model):
     metodo = models.CharField("método de conformidad", max_length=6, choices=METODOS)
     firma_archivo = models.CharField(max_length=40, blank=True, editable=False,
                                      help_text="PNG en privado/firmas/ (archivos_firma.py).")
+    # HU30: N° de serie de la cédula leído del QR (no se guarda ninguna imagen de la cédula).
+    # db_default: el script .sql de datos de muestra inserta retiros sin esta columna.
+    serie_cedula = models.CharField("N° de serie de la cédula", max_length=20, blank=True, default="", db_default="")
     fecha = models.DateTimeField(auto_now_add=True)
     responsable = models.CharField(max_length=150)
 

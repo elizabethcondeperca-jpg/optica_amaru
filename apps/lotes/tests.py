@@ -5,9 +5,12 @@ Usan el script de datos ficticios: esperan autorización, sin lote, OA-0011
 """
 
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import SimpleTestCase
 from django.urls import reverse
 
-from apps.pedidos.models import Lote
+from apps.pedidos.models import Lote, Pedido
+from apps.pedidos.presentar import texto_autorizacion
 from apps.pedidos.tests import ConDatosDelScript, cuenta, guardado
 
 
@@ -93,3 +96,49 @@ class LotesPruebas(ConDatosDelScript):
         self.assertContains(autorizacion, "Empresa Vigente")
         # Un pedido particular no tiene autorización de descuento
         self.assertEqual(self.client.get(reverse("lotes:autorizacion", args=["OA-0013"])).status_code, 404)
+
+
+class FormatoSindicatoPruebas(ConDatosDelScript):
+    """HU37: el formato de cada sindicato y la autorización escaneada."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(cuenta("22.222.222-2"))
+        self.url = reverse("lotes:autorizacion", args=["OA-0011"])
+
+    def test_texto_y_huella_del_sindicato(self):
+        convenio = Pedido.objects.get(pk=11).convenio
+        convenio.sindicato, convenio.pide_huella = "Sindicato N°1 Vigente", True
+        convenio.texto_autorizacion = "Yo, {nombre}, RUT {rut}, autorizo descontar {monto} en {cuotas} cuotas. {otra}"
+        convenio.save()
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, "Sindicato N°1 Vigente")
+        self.assertContains(respuesta, "RUT 55.555.555-5, autorizo descontar")
+        self.assertContains(respuesta, "{otra}")                   # una marca desconocida queda igual
+        self.assertContains(respuesta, "la pide el sindicato")
+
+    def test_sin_texto_usa_el_de_la_optica(self):
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, "según el convenio vigente")
+        self.assertNotContains(respuesta, "la pide el sindicato")
+
+    def test_adjuntar_la_escaneada(self):
+        subir = reverse("lotes:subir_autorizacion", args=["OA-0011"])
+        self.client.post(subir, {"escaneada": SimpleUploadedFile("a.exe", b"x")})
+        self.assertFalse(Pedido.objects.get(pk=11).autorizacion_escaneada)
+
+        self.client.post(subir, {"escaneada": SimpleUploadedFile("firmada.pdf", b"%PDF-1.4 prueba")})
+        self.assertTrue(Pedido.objects.get(pk=11).autorizacion_escaneada)
+        self.assertEqual(self.client.get(reverse("lotes:ver_autorizacion", args=["OA-0011"])).status_code, 200)
+
+        self.client.force_login(cuenta("55.555.555-5"))           # el cliente no la ve
+        self.assertEqual(self.client.get(reverse("lotes:ver_autorizacion", args=["OA-0011"])).status_code, 403)
+
+
+class TextoAutorizacionPruebas(SimpleTestCase):
+    def test_llaves_sueltas_no_rompen(self):
+        datos = {"cliente": {"nombre": "Ana", "rut": "1-9", "domicilio": ""}, "empresa": "E", "paga_clp": "$1",
+                 "cuotas": 2, "valor_cuota_clp": "$1", "mes_inicio": "Enero", "beneficiario": "Ana", "boleta": "",
+                 "folio": ""}
+        self.assertEqual(texto_autorizacion("Yo {nombre} {", datos), "Yo {nombre} {")
+        self.assertEqual(texto_autorizacion("Yo {nombre}, {cuotas} cuotas", datos), "Yo Ana, 2 cuotas")

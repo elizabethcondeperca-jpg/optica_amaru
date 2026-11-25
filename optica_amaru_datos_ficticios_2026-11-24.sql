@@ -369,9 +369,9 @@ INSERT INTO `pedidos_retiro` (`pedido_id`, `quien`, `nombre`, `rut`, `relacion`,
 -- Garantía de muestra G-0001: pedido OA-0005 de
 -- 33.333.333-3, ya retirado, en revisión. Sin foto.
 INSERT INTO `pedidos_garantia` (`id`, `pedido_id`, `tipo`, `motivo`, `detalle`, `estado`, `laboratorio`, `accion`, `respuesta`, `creada`, `activa`) VALUES
-  (1, 5, 'garantia', 'Cristal rayado o dañado', 'El cristal derecho apareció rayado sin haberlo golpeado.', 'en_revision', '', '', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR, 1);
+  (1, 5, 'garantia', 'Cristal rayado de fábrica', 'El cristal derecho apareció rayado sin haberlo golpeado.', 'en_revision', '', '', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR, 1);
 INSERT INTO `pedidos_historialgarantia` (`garantia_id`, `estado`, `texto`, `fecha`, `responsable`) VALUES
-  (1,'recibida','Reclamo recibido desde la app: cristal rayado o dañado',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (1,'recibida','Reclamo recibido desde la app: cristal rayado de fábrica',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR,'Cliente Particular'),
   (1,'en_revision','La óptica está revisando el reclamo',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba');
 
 -- Citas (HU07).

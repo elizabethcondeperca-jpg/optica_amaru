@@ -17,7 +17,9 @@
 .estado-garantia--recibida       { background: var(--color-naranja-suave); color: var(--color-naranja-oscuro); }
 .estado-garantia--en_revision    { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .estado-garantia--en_laboratorio { background: var(--color-aviso-fondo); color: var(--color-aviso); }
+.estado-garantia--recibida_laboratorio { background: var(--color-aviso-fondo); color: var(--color-aviso); }
 .estado-garantia--resuelta       { background: var(--color-exito-fondo); color: var(--color-exito); }
+.estado-garantia--entregada      { background: var(--color-exito-fondo); color: var(--color-exito); }
 .estado-garantia--rechazada      { background: var(--color-borde); color: var(--color-texto-suave); }
 
 /* ---------- Página del cliente ---------- */

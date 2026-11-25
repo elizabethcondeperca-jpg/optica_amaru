@@ -6,9 +6,9 @@
 {# (una por pedido del lote).                                               #}
 {# Uso: {% include "lotes/_autorizacion.html" with pedido=pedido %}         #}
 {#                                                                           #}
-{# PENDIENTE (backend): plantilla propia de cada sindicato en Convenio      #}
-{# (logo, texto legal y requisitos como la huella). Por ahora todos usan    #}
-{# este mismo formato con el nombre del sindicato.                          #}
+{# El formato de cada sindicato está en su Convenio: pedido.sindicato,     #}
+{# pedido.texto_autorizacion (su texto con los datos ya puestos; si no lo  #}
+{# tiene, va el texto de la óptica) y pedido.pide_huella.                  #}
 {# ========================================================================= #}
 <article class="hoja hoja--autorizacion" aria-label="Autorización de descuento {{ pedido.numero }}">
 
@@ -49,6 +49,9 @@
   </table>
 
   {# ----- Texto de la autorización ----- #}
+  {% if pedido.texto_autorizacion %}
+  <p class="hoja__texto">{{ pedido.texto_autorizacion|linebreaksbr }}</p>
+  {% else %}
   <p class="hoja__texto">
     Yo, <strong>{{ pedido.cliente.nombre }}</strong>, RUT <strong>{{ pedido.cliente.rut }}</strong>,
     autorizo a {{ pedido.empresa }} a descontar de mi remuneración la suma de
@@ -56,13 +59,14 @@
     mensual{{ pedido.cuotas|pluralize:"es" }} de <strong>{{ pedido.valor_cuota_clp }}</strong>, a partir de
     <strong>{{ pedido.mes_inicio }}</strong>, para pagar la compra de lentes en Óptica Amaru según el convenio vigente.
   </p>
+  {% endif %}
 
   {# ----- Firma y huella ----- #}
   <div class="hoja__firmas">
     <div class="hoja__firma">Firma del trabajador</div>
-    <div class="hoja__huella">Huella<small>(si el sindicato la pide)</small></div>
+    {% if pedido.pide_huella %}<div class="hoja__huella">Huella<small>(la pide el sindicato)</small></div>{% endif %}
     <div class="hoja__firma">Timbre y firma · Óptica Amaru</div>
   </div>
 
-  <p class="hoja__nota">Pedido {{ pedido.numero }}. Si el sindicato pide un requisito que la app no cubre (por ejemplo, la huella), imprime esta hoja, complétala y adjúntala escaneada al lote.</p>
+  <p class="hoja__nota">Pedido {{ pedido.numero }}.{% if pedido.pide_huella %} El sindicato pide la huella: imprime esta hoja, complétala y adjúntala escaneada al pedido.{% endif %}</p>
 </article>

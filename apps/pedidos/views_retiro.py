@@ -15,6 +15,8 @@ Cómo se usa (personal/<numero>/retiro/, solo pedidos "Listos para retiro"):
          también para que el titular autorice a otra persona.
        - QR de la cédula de quien retira: se escanea con la cámara
          (js/retiro.js) o con un lector, y su RUN debe ser el de quien retira.
+         Además marca "Acepto" (HU30). Se guardan el RUN y el N° de serie,
+         nunca una imagen de la cédula.
     4. "Revisé la cédula de quien retira".
 Al registrarlo, el pedido queda "Retirado". Si retiró otra persona, al
 titular le llega un correo avisándole.
@@ -51,6 +53,11 @@ def clave_codigo(numero):
     return f"codigo_retiro_{numero}"
 
 
+def serie_del_qr(texto):
+    """El N° de serie de la cédula que trae el QR (…&serial=106123456…), o ""."""
+    return parse_qs(urlparse(texto.strip()).query).get("serial", [""])[0][:20]
+
+
 def run_del_qr(texto):
     """
     El RUN que trae el QR de la cédula chilena.
@@ -64,6 +71,37 @@ def run_del_qr(texto):
         return normalizar_rut(run) if run else ""
     except ValidationError:
         return ""
+
+
+def revisar_conformidad(request, metodo, rut, clave, errores):
+    """
+    Revisa la conformidad de quien recibe los lentes (retiro y garantía, HU25, HU30, HU38).
+    Agrega a `errores` lo que falte y devuelve (firma dibujada, N° de serie de la cédula).
+    El código se comprueba al final para no gastar un intento si hay otros errores.
+    """
+    firma, serie = "", ""
+    if metodo == "dibujo":
+        try:
+            firma = validar_firma_dibujada(request.POST.get("firma", ""))
+        except ValidationError:
+            errores.append("Falta la firma dibujada.")
+    elif metodo == "qr":
+        texto = request.POST.get("qr_cedula", "")
+        run = run_del_qr(texto)
+        if not run:
+            errores.append("No pudimos leer el QR de la cédula. Escanéalo de nuevo.")
+        elif run != rut:
+            errores.append(f"La cédula escaneada (RUN {run}) no es de quien retira.")
+        if not request.POST.get("acepto_qr"):
+            errores.append("Quien retira debe marcar que acepta recibir los lentes.")
+        serie = serie_del_qr(texto)
+    elif metodo == "codigo" and not errores:
+        correcto, error = correos.comprobar_codigo(request, clave, request.POST.get("codigo", ""))
+        if not correcto:
+            errores.append(error)
+    elif metodo not in METODOS:
+        errores.append("Elige cómo da su conformidad.")
+    return firma, serie
 
 
 def leer_quien(post):
@@ -118,22 +156,7 @@ def registrar_retiro(request, numero):
                 errores.append("Marca que revisaste la cédula de quien retira.")
             rut_que_retira = tercero["rut"] if quien == "tercero" else titular["rut"]
 
-            firma = ""
-            if metodo == "dibujo":
-                try:
-                    firma = validar_firma_dibujada(request.POST.get("firma", ""))
-                except ValidationError:
-                    errores.append("Falta la firma dibujada.")
-            elif metodo == "qr":
-                run = run_del_qr(request.POST.get("qr_cedula", ""))
-                if not run:
-                    errores.append("No pudimos leer el QR de la cédula. Escanéalo de nuevo.")
-                elif run != rut_que_retira:
-                    errores.append(f"La cédula escaneada (RUN {run}) no es de quien retira.")
-            elif metodo == "codigo" and not errores:
-                correcto, error = correos.comprobar_codigo(request, clave, request.POST.get("codigo", ""))
-                if not correcto:
-                    errores.append(error)
+            firma, serie = revisar_conformidad(request, metodo, rut_que_retira, clave, errores)
 
             if not errores:
                 responsable = presentar.nombre_de(request.user)
@@ -145,7 +168,8 @@ def registrar_retiro(request, numero):
                     Retiro.objects.create(
                         pedido=modelo, quien=quien, nombre=nombre, rut=rut_que_retira,
                         relacion=tercero["relacion"] if quien == "tercero" else "", metodo=metodo,
-                        firma_archivo=guardar_imagen_firma(firma) if firma else "", responsable=responsable,
+                        firma_archivo=guardar_imagen_firma(firma) if firma else "", serie_cedula=serie,
+                        responsable=responsable,
                     )
                     quien_texto = f"{nombre} ({tercero['relacion'].lower()} del titular)" if quien == "tercero" else "el titular"
                     modelo.cambiar_estado("retirado", f"Retirado por {quien_texto} · conformidad con {METODOS[metodo]}",

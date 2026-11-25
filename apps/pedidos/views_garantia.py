@@ -7,12 +7,15 @@ Del cliente:
 Del personal:
     personal/garantias/                 lista con filtros (abiertas, en
                                         laboratorio, cerradas, todas)
-    personal/garantias/<numero>/        revisar, enviar a laboratorio,
-                                        resolver (con la acción) o rechazar
+    personal/garantias/<numero>/        revisar, enviar a laboratorio (con
+                                        el folio), recibir del laboratorio,
+                                        resolver (con la acción), entregar
+                                        (con firma, código o QR) o rechazar
                                         (con el motivo para el cliente)
-    garantia/<numero>/foto/             la foto (solo el dueño o el personal)
+    garantia/<numero>/foto/<n>/         las fotos (solo el dueño o el personal)
 
-Estados: recibida -> en_revision -> en_laboratorio -> resuelta | rechazada.
+Estados: recibida -> en_revision [-> en_laboratorio -> recibida_laboratorio]
+         -> resuelta -> entregada, o rechazada.
 Cada paso queda en HistorialGarantia con fecha y responsable.
 
 Modelos: Garantia, HistorialGarantia y ArchivoGarantia (models.py).
@@ -31,33 +34,40 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import opciones
+from apps.usuarios.views import enmascarar_correo
+
+from . import correos, opciones, presentar
+from .archivos_firma import guardar_imagen_firma
 from .models import ArchivoGarantia, Garantia, HistorialGarantia, Pedido, PoliticaGarantia, Retiro
 from .views import solo_clientes
 from .views_personal import panel_de, solo_personal
+from .views_retiro import METODOS, revisar_conformidad
 
 
+# Motivos de la ficha de garantía de la óptica (HU17)
 MOTIVOS = [
-    "Cristal rayado o dañado",
-    "Armazón quebrado o suelto",
-    "No veo bien con la graduación",
-    "Molestia al usarlos",
-    "Otro problema",
+    "Error de graduación",
+    "Desprendimiento de tratamiento",
+    "Falla de fotocromático",
+    "Cristal rayado de fábrica",
+    "Error de fabricación",
+    "Error de montaje",
+    "Armazón defectuoso",
+    "Garantía comercial",
+    "Otro",
 ]
+MAXIMO_FOTOS = 3
 
-ESTADOS_GARANTIA = {
-    "recibida": "Recibida",
-    "en_revision": "En revisión",
-    "en_laboratorio": "En laboratorio",
-    "resuelta": "Resuelta",
-    "rechazada": "Sin garantía",
-}
+ESTADOS_GARANTIA = dict(Garantia.ESTADOS)
+CERRADAS = ("entregada", "rechazada")
 
+# Lo que se hizo con los lentes (HU38)
 ACCIONES = [
-    "Reparación del armazón",
-    "Cambio de cristales",
-    "Cambio de armazón",
-    "Ajuste en la óptica",
+    "Reparación",
+    "Reemplazo de cristal",
+    "Reemplazo de armazón",
+    "Reembolso",
+    "Otro",
 ]
 
 MESES_GARANTIA = 6          # si la gerente no ha dejado ninguna garantía activa
@@ -69,6 +79,7 @@ def meses_garantia():
 FILTROS = [
     ("abiertas", "Abiertas"),
     ("en_laboratorio", "En laboratorio"),
+    ("resuelta", "Por entregar"),
     ("cerradas", "Cerradas"),
     ("todas", "Todas"),
 ]
@@ -169,11 +180,22 @@ def _presentar_garantia(garantia):
         "detalle": garantia.detalle,
         "estado": garantia.estado,
         "estado_texto": ESTADOS_GARANTIA.get(garantia.estado, garantia.estado),
-        "abierta": garantia.estado not in ("resuelta", "rechazada"),
+        "abierta": garantia.estado not in CERRADAS,
         "laboratorio": garantia.laboratorio,
+        "folio_laboratorio": garantia.folio_laboratorio,
+        "enviada_laboratorio": _fecha_texto(garantia.enviada_laboratorio),
+        "recibida_laboratorio": _fecha_texto(garantia.recibida_laboratorio),
         "accion": garantia.accion,
         "respuesta": garantia.respuesta,
+        "entrega": {
+            "metodo": garantia.get_entrega_metodo_display(), "fecha": _fecha_texto(garantia.entregada),
+            "responsable": garantia.entregada_por, "serie_cedula": garantia.entrega_serie_cedula,
+        } if garantia.entregada else None,
         "foto": garantia.archivos.exists(),
+        "fotos": [
+            reverse("pedidos:garantia_foto", args=[garantia.numero, indice])
+            for indice, _ in enumerate(garantia.archivos.all(), start=1)
+        ],
         "historial": historial,
     }
 
@@ -229,7 +251,7 @@ def nueva_garantia(request):
         numero_pedido = request.POST.get("pedido", "")
         motivo = request.POST.get("motivo", "")
         detalle = request.POST.get("detalle", "").strip()
-        foto = request.FILES.get("foto")
+        fotos = request.FILES.getlist("foto")[:MAXIMO_FOTOS]
 
         pedido_pk = _id_desde_numero(numero_pedido, "OA")
         pedido = pedidos_retirados.filter(pk=pedido_pk).first() if pedido_pk else None
@@ -241,14 +263,14 @@ def nueva_garantia(request):
         if len(detalle) < 10:
             errores.append("Cuéntanos un poco más qué pasó (al menos 10 letras).")
 
-        extension = Path(foto.name).suffix.lower().lstrip(".") if foto else ""
-        if foto and extension not in ("jpg", "jpeg", "png"):
-            errores.append("La foto debe ser JPG o PNG.")
-        elif foto and foto.size > opciones.TAMANO_COMPROBANTE_MB * 1024 * 1024:
-            errores.append(
-                f"La foto no puede pesar más de "
-                f"{opciones.TAMANO_COMPROBANTE_MB} MB."
-            )
+        for foto in fotos:
+            foto.extension = Path(foto.name).suffix.lower().lstrip(".")
+            if foto.extension not in ("jpg", "jpeg", "png"):
+                errores.append("Las fotos deben ser JPG o PNG.")
+                break
+            if foto.size > opciones.TAMANO_COMPROBANTE_MB * 1024 * 1024:
+                errores.append(f"Cada foto puede pesar hasta {opciones.TAMANO_COMPROBANTE_MB} MB.")
+                break
 
         if not errores:
             nombre = _datos_cliente(pedido)["nombre"]
@@ -268,15 +290,12 @@ def nueva_garantia(request):
                     "recibida",
                 )
 
-                if foto:
-                    ruta = default_storage.save(
-                        f"garantias/{uuid4().hex}.{extension}",
-                        foto,
-                    )
+                for foto in fotos:
+                    ruta = default_storage.save(f"garantias/{uuid4().hex}.{foto.extension}", foto)
                     ArchivoGarantia.objects.create(
                         garantia=garantia,
                         archivo=ruta,
-                        tipo_archivo=extension,
+                        tipo_archivo=foto.extension,
                         tamano=foto.size,
                     )
 
@@ -290,6 +309,7 @@ def nueva_garantia(request):
     return render(request, "garantia/nueva.html", {
         "retirados": retirados,
         "motivos": MOTIVOS,
+        "maximo_fotos": MAXIMO_FOTOS,
         "errores": errores,
         "datos": request.POST,
         "elegido": request.GET.get("pedido", ""),
@@ -297,13 +317,14 @@ def nueva_garantia(request):
     })
 
 
-def ver_foto(request, numero):
-    """Entrega la foto del reclamo al dueño o al personal; a nadie más."""
+def ver_foto(request, numero, indice=1):
+    """Entrega la foto N° `indice` del reclamo al dueño o al personal; a nadie más."""
     if not request.user.is_authenticated:
         raise Http404("No encontramos esa foto.")
 
     garantia = _buscar_garantia(numero)
-    archivo = garantia.archivos.order_by("-fecha_carga").first() if garantia else None
+    archivos = list(garantia.archivos.order_by("id")) if garantia else []
+    archivo = archivos[indice - 1] if 0 < indice <= len(archivos) else None
 
     es_dueno = garantia and garantia.pedido.cliente_id == request.user.pk
     es_personal = getattr(request.user, "rol", "") in ("trabajador", "gerente")
@@ -328,11 +349,11 @@ def lista_garantias(request):
 
     def filtrar(valor):
         if valor == "abiertas":
-            return [g for g in registros if g.estado not in ("resuelta", "rechazada")]
+            return [g for g in registros if g.estado not in CERRADAS]
         if valor == "cerradas":
-            return [g for g in registros if g.estado in ("resuelta", "rechazada")]
-        if valor == "en_laboratorio":
-            return [g for g in registros if g.estado == "en_laboratorio"]
+            return [g for g in registros if g.estado in CERRADAS]
+        if valor in ("en_laboratorio", "resuelta"):
+            return [g for g in registros if g.estado == valor]
         return registros
 
     return render(request, "garantia/personal_lista.html", {
@@ -346,120 +367,112 @@ def lista_garantias(request):
     })
 
 
+def clave_codigo(numero):
+    """Código de la entrega de cada garantía en la sesión del trabajador."""
+    return f"codigo_garantia_{numero}"
+
+
 @solo_personal
 def detalle_garantia(request, numero):
-    """Ver un reclamo y avanzar su estado (revisar, laboratorio, resolver o rechazar)."""
+    """Ver un reclamo y avanzarlo: revisar, laboratorio, resolver, entregar o rechazar (HU38)."""
     garantia = _buscar_garantia(numero)
     if garantia is None:
         raise Http404("No encontramos ese reclamo.")
+    volver = redirect("pedidos:personal_garantia", numero=numero)
+    titular = _datos_cliente(garantia.pedido)
+    clave = clave_codigo(numero)
 
     if request.method == "POST":
         accion = request.POST.get("accion", "")
-        responsable = request.user.get_full_name().strip() or request.user.username
+        responsable = presentar.nombre_de(request.user)
+
+        # El código de la entrega va al correo del cliente (no cambia nada en la base)
+        if accion in ("enviar_codigo", "reenviar") and garantia.estado == "resuelta":
+            enviado, mensaje = correos.enviar_codigo(request, clave, titular["correo"],
+                                                     f"confirmar la entrega de la garantía {numero}")
+            (messages.success if enviado else messages.error)(request, mensaje)
+            return volver
 
         with transaction.atomic():
             garantia = Garantia.objects.select_for_update().get(pk=garantia.pk)
             estado = garantia.estado
 
             if accion == "revisar" and estado == "recibida":
-                _registrar(
-                    garantia,
-                    "La óptica revisa los lentes",
-                    responsable,
-                    "en_revision",
-                )
+                _registrar(garantia, "La óptica revisa los lentes", responsable, "en_revision")
                 messages.success(request, "El reclamo quedó en revisión.")
 
             elif accion == "laboratorio" and estado == "en_revision":
                 laboratorio = request.POST.get("laboratorio", "")
-                if laboratorio not in opciones.laboratorios():
-                    messages.error(request, "Elige el laboratorio.")
-                    return redirect("pedidos:personal_garantia", numero=numero)
-
-                garantia.laboratorio = laboratorio
-                garantia.save(update_fields=["laboratorio"])
-                _registrar(
-                    garantia,
-                    f"Enviada al laboratorio {laboratorio}",
-                    responsable,
-                    "en_laboratorio",
-                )
+                folio = request.POST.get("folio", "").strip()[:30]
+                if laboratorio not in opciones.laboratorios() or not folio:
+                    messages.error(request, "Elige el laboratorio y escribe el folio que te dio.")
+                    return volver
+                garantia.laboratorio, garantia.folio_laboratorio = laboratorio, folio
+                garantia.enviada_laboratorio = timezone.now()
+                garantia.save(update_fields=["laboratorio", "folio_laboratorio", "enviada_laboratorio"])
+                _registrar(garantia, f"Enviada al laboratorio {laboratorio} (folio {folio})", responsable,
+                           "en_laboratorio")
                 messages.success(request, f"Registraste el envío a {laboratorio}.")
 
-            elif accion in ("resolver", "rechazar") and estado in (
-                "en_revision",
-                "en_laboratorio",
-            ):
+            elif accion == "recibir" and estado == "en_laboratorio":
+                garantia.recibida_laboratorio = timezone.now()
+                garantia.save(update_fields=["recibida_laboratorio"])
+                _registrar(garantia, f"Recibida del laboratorio {garantia.laboratorio}", responsable,
+                           "recibida_laboratorio")
+                messages.success(request, "Registraste que los lentes volvieron del laboratorio.")
+
+            elif accion == "resolver" and estado in ("en_revision", "recibida_laboratorio"):
+                hecha = request.POST.get("accion_realizada", "")
+                if hecha not in ACCIONES:
+                    messages.error(request, "Elige qué se hizo con los lentes.")
+                    return volver
+                garantia.accion = hecha
+                garantia.respuesta = request.POST.get("respuesta", "").strip()
+                garantia.save(update_fields=["accion", "respuesta"])
+                _registrar(garantia, f"Resuelta: {hecha.lower()}", responsable, "resuelta")
+                messages.success(request, "Reclamo resuelto. Cuando el cliente venga, registra la entrega.")
+
+            elif accion == "entregar" and estado == "resuelta":
+                metodo = request.POST.get("metodo", "")
+                errores = []
+                firma, serie = revisar_conformidad(request, metodo, titular["rut"], clave, errores)
+                if errores:
+                    for error in errores:
+                        messages.error(request, error)
+                    return volver
+                garantia.entrega_metodo, garantia.entrega_serie_cedula = metodo, serie
+                garantia.entrega_firma = guardar_imagen_firma(firma) if firma else ""
+                garantia.entregada, garantia.entregada_por = timezone.now(), responsable
+                garantia.save(update_fields=["entrega_metodo", "entrega_serie_cedula", "entrega_firma",
+                                             "entregada", "entregada_por"])
+                _registrar(garantia, f"Entregada al cliente · conformidad con {METODOS[metodo]}", responsable,
+                           "entregada")
+                messages.success(request, f"Registraste la entrega de la garantía {numero}.")
+
+            elif accion == "rechazar" and estado in ("en_revision", "en_laboratorio", "recibida_laboratorio"):
                 respuesta = request.POST.get("respuesta", "").strip()
+                if not respuesta:
+                    messages.error(request, "Explícale al cliente por qué no corresponde la garantía.")
+                    return volver
+                garantia.respuesta = respuesta
+                garantia.save(update_fields=["respuesta"])
+                _registrar(garantia, "No corresponde la garantía", responsable, "rechazada")
+                messages.success(request, "Registraste que no corresponde la garantía.")
 
-                if accion == "resolver":
-                    hecha = request.POST.get("accion_realizada", "")
-                    if hecha not in ACCIONES:
-                        messages.error(request, "Elige qué se hizo con los lentes.")
-                        return redirect("pedidos:personal_garantia", numero=numero)
+        return volver
 
-                    garantia.accion = hecha
-                    garantia.respuesta = respuesta
-                    garantia.save(update_fields=["accion", "respuesta"])
-
-                    if estado == "en_laboratorio":
-                        _registrar(
-                            garantia,
-                            f"Recibida del laboratorio {garantia.laboratorio}",
-                            responsable,
-                        )
-
-                    _registrar(
-                        garantia,
-                        f"Resuelta: {hecha.lower()}",
-                        responsable,
-                        "resuelta",
-                    )
-                    messages.success(
-                        request,
-                        "Reclamo resuelto. El cliente ya lo ve en su app.",
-                    )
-
-                else:
-                    if not respuesta:
-                        messages.error(
-                            request,
-                            "Explícale al cliente por qué no corresponde la garantía.",
-                        )
-                        return redirect("pedidos:personal_garantia", numero=numero)
-
-                    garantia.respuesta = respuesta
-                    garantia.save(update_fields=["respuesta"])
-                    _registrar(
-                        garantia,
-                        "No corresponde la garantía",
-                        responsable,
-                        "rechazada",
-                    )
-                    messages.success(
-                        request,
-                        "Registraste que no corresponde la garantía.",
-                    )
-            else:
-                return redirect("pedidos:personal_garantia", numero=numero)
-
-        return redirect("pedidos:personal_garantia", numero=numero)
-
-    garantia = _buscar_garantia(numero)
-    archivo = garantia.archivos.order_by("-fecha_carga").first()
     retiro = Retiro.objects.filter(pedido=garantia.pedido).first()
-    pedido_contexto = {
-        "retiro": {"fecha": _fecha_texto(retiro.fecha)} if retiro else None
-    }
-
+    codigo_enviado = correos.codigo_enviado(request, clave)
     return render(request, "garantia/personal_detalle.html", {
         "garantia": _presentar_garantia(garantia),
-        "pedido": pedido_contexto,
+        "pedido": {"retiro": {"fecha": _fecha_texto(retiro.fecha)} if retiro else None},
         "laboratorios": opciones.laboratorios(),
         "acciones": ACCIONES,
         "panel": panel_de(request.user),
-        "url_foto": (
-            reverse("pedidos:garantia_foto", args=[numero])
-            if archivo else ""
-        ),
+        # Conformidad de la entrega (pedidos/personal/_conformidad.html)
+        "metodo": "codigo" if codigo_enviado else "dibujo",
+        "correo_enmascarado": enmascarar_correo(titular["correo"]) if titular["correo"] else "",
+        "codigo_enviado": codigo_enviado,
+        "segundos_reenvio": correos.segundos_para_reenviar(request, clave),
+        "datos": {},
     })

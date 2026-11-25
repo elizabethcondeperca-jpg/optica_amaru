@@ -12,7 +12,10 @@ from django.utils import timezone
 
 from . import opciones
 from .models import Pedido, Garantia, PoliticaGarantia, Retiro
-from .views_garantia import _hace_meses
+from .tests import firma_dibujada
+from .views_garantia import MOTIVOS, _hace_meses
+
+QR = "https://portal.sidiv.registrocivil.cl/docstatus?RUN={}&type=CEDULA&serial=106123456&mrz=x"
 
 class GarantiaPruebas(TestCase):
     def setUp(self):
@@ -102,7 +105,7 @@ class GarantiaPruebas(TestCase):
 
     def reclamar(self, **cambios):
         self.client.force_login(self.cliente)
-        datos = {"pedido": self.numero, "motivo": "Cristal rayado o dañado",
+        datos = {"pedido": self.numero, "motivo": "Cristal rayado de fábrica",
                  "detalle": "Se rayó el cristal derecho sin golpes.", **cambios}
         return self.client.post(reverse("pedidos:nueva_garantia"), datos)
 
@@ -145,19 +148,31 @@ class GarantiaPruebas(TestCase):
         garantia = Garantia.objects.get(pedido=self.pedido)
 
         self.accion(garantia.numero, accion="revisar")
-        self.accion(
-            garantia.numero,
-            accion="laboratorio",
-            laboratorio=opciones.laboratorios()[0],
-        )
+        # Sin folio no se envía
+        self.accion(garantia.numero, accion="laboratorio", laboratorio=opciones.laboratorios()[0])
+        garantia.refresh_from_db()
+        self.assertEqual(garantia.estado, "en_revision")
 
+        self.accion(garantia.numero, accion="laboratorio", laboratorio=opciones.laboratorios()[0], folio="45821")
         garantia.refresh_from_db()
         self.assertEqual(garantia.estado, "en_laboratorio")
+        self.assertEqual(garantia.folio_laboratorio, "45821")
+        self.assertIsNotNone(garantia.enviada_laboratorio)
+
+        # No se resuelve mientras está en el laboratorio
+        self.accion(garantia.numero, accion="resolver", accion_realizada="Reemplazo de cristal")
+        garantia.refresh_from_db()
+        self.assertEqual(garantia.estado, "en_laboratorio")
+
+        self.accion(garantia.numero, accion="recibir")
+        garantia.refresh_from_db()
+        self.assertEqual(garantia.estado, "recibida_laboratorio")
+        self.assertIsNotNone(garantia.recibida_laboratorio)
 
         self.accion(
             garantia.numero,
             accion="resolver",
-            accion_realizada="Cambio de cristales",
+            accion_realizada="Reemplazo de cristal",
             respuesta="Listos para retirar.",
         )
 
@@ -176,6 +191,50 @@ class GarantiaPruebas(TestCase):
         )
 
 
+
+    def resuelta(self):
+        self.reclamar()
+        garantia = Garantia.objects.get(pedido=self.pedido)
+        Garantia.objects.filter(pk=garantia.pk).update(estado="resuelta", accion="Reparación")
+        return garantia.numero
+
+    def test_entrega_con_firma(self):
+        numero = self.resuelta()
+        self.accion(numero, accion="entregar", metodo="dibujo", firma=firma_dibujada())
+        garantia = Garantia.objects.get(pedido=self.pedido)
+        self.assertEqual(garantia.estado, "entregada")
+        self.assertEqual(garantia.entregada_por, "Luis")
+        self.assertTrue(garantia.entrega_firma)
+
+    def test_entrega_sin_firma_no_se_registra(self):
+        numero = self.resuelta()
+        self.accion(numero, accion="entregar", metodo="dibujo", firma="")
+        self.assertEqual(Garantia.objects.get(pedido=self.pedido).estado, "resuelta")
+
+    def test_entrega_con_qr_de_la_cedula(self):
+        numero = self.resuelta()
+        self.accion(numero, accion="entregar", metodo="qr", acepto_qr="on", qr_cedula=QR.format("33333333-3"))
+        garantia = Garantia.objects.get(pedido=self.pedido)
+        self.assertEqual(garantia.estado, "entregada")
+        self.assertEqual(garantia.entrega_serie_cedula, "106123456")
+
+    def test_entrega_con_qr_de_otra_persona(self):
+        numero = self.resuelta()
+        self.accion(numero, accion="entregar", metodo="qr", acepto_qr="on", qr_cedula=QR.format("15234678-6"))
+        self.assertEqual(Garantia.objects.get(pedido=self.pedido).estado, "resuelta")
+
+    def test_motivos_de_la_ficha(self):
+        self.assertIn("Falla de fotocromático", MOTIVOS)
+        self.assertEqual(len(MOTIVOS), 9)
+
+    def test_varias_fotos(self):
+        fotos = [SimpleUploadedFile(f"f{n}.jpg", b"\xff\xd8\xff prueba", content_type="image/jpeg") for n in range(4)]
+        self.reclamar(foto=fotos)
+        garantia = Garantia.objects.get(pedido=self.pedido)
+        self.assertEqual(garantia.archivos.count(), 3)          # MAXIMO_FOTOS
+        url = reverse("pedidos:garantia_foto", args=[garantia.numero, 3])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get(reverse("pedidos:garantia_foto", args=[garantia.numero, 4])).status_code, 404)
 
     def test_rechazar_pide_explicacion(self):
         self.reclamar()
@@ -263,3 +322,26 @@ class GarantiaPruebas(TestCase):
             respuesta_detalle,
             "Empezar la revisión",
         )
+
+    def test_detalle_en_cada_estado(self):
+        self.reclamar()
+        garantia = Garantia.objects.get(pedido=self.pedido)
+        url = reverse("pedidos:personal_garantia", args=[garantia.numero])
+        textos = {"en_laboratorio": "Volvió del laboratorio", "recibida_laboratorio": "¿Qué se hizo?",
+                  "resuelta": "Registrar entrega", "entregada": "No hay nada pendiente"}
+        self.client.force_login(self.trabajador)
+        for estado, texto in textos.items():
+            Garantia.objects.filter(pk=garantia.pk).update(estado=estado, entregada=timezone.now())
+            self.assertContains(self.client.get(url), texto)
+        self.client.force_login(self.cliente)
+        self.assertContains(self.client.get(reverse("pedidos:mis_garantias")), "Entregada")
+
+    def test_qr_del_pedido_lleva_a_la_garantia(self):
+        self.client.force_login(self.cliente)
+        respuesta = self.client.get(reverse("pedidos:imprimir", args=[self.numero]))
+        self.assertContains(respuesta, f"Garantía del pedido {self.numero}")
+        self.client.force_login(self.trabajador)
+        self.assertContains(self.client.get(reverse("pedidos:personal_detalle", args=[self.numero])), "QR de la garantía")
+        # El enlace del QR abre el formulario con el pedido ya elegido
+        self.client.force_login(self.cliente)
+        self.assertContains(self.client.get(reverse("pedidos:nueva_garantia") + f"?pedido={self.numero}"), self.numero)

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static qr %}
 
 {% block titulo %}Pedido {{ pedido.numero }} · Óptica Amaru{% endblock %}
 
@@ -85,6 +85,14 @@
         </tr>
       </tbody>
     </table>
+  {% endif %}
+
+  {# ----- QR de la garantía (HU17): lleva al formulario de reclamo ----- #}
+  {% if not pedido.grupal %}
+    <div class="hoja__qr">
+      {% qr_garantia pedido.numero %}
+      <p>¿Problemas con tus lentes? Escanea este código para pedir la garantía.</p>
+    </div>
   {% endif %}
 
   <p class="hoja__nota">
