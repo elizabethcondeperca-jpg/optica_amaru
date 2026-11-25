@@ -22,6 +22,12 @@
 -- en "Opciones de la óptica" (migraciones 0007 y 0008 de apps/pedidos), y los datos
 -- de la factura del pedido grupal OA-0010 (migración 0009). Las notificaciones vistas
 -- (usuarios 0008) quedan vacías: al importar, todos los avisos salen como nuevos.
+-- Actualizado el 25-11-2026 (archivo renombrado a ..._2026-11-25.sql; migraciones
+-- convenios 0005 y pedidos 0010 y 0011): el convenio de Minera Ejemplo trae el formato
+-- de su sindicato con huella (HU37), el retiro de OA-0003 se hizo con el QR de la
+-- cédula y guarda su N° de serie (HU30), y hay 4 garantías, una en cada etapa del
+-- seguimiento con el laboratorio (HU38): G-0001 en revisión, G-0002 en el
+-- laboratorio, G-0003 lista para entregar y G-0004 entregada.
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -31,7 +37,7 @@
 --   3. entorno\Scripts\python.exe manage.py migrate
 --
 -- IMPORTAR:
---   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-24.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-25.sql
 --   (o en phpMyAdmin: seleccionar la base optica_amaru > Importar)
 --
 -- DESPUÉS DE IMPORTAR: nada más. Ya no hay que correr reiniciar_datos_temporales
@@ -124,9 +130,10 @@ INSERT INTO `pedidos_politicagarantia` (`id`, `nombre`, `cobertura`, `meses`, `a
   (1,'Garantía de los lentes','Defectos de fabricación de los cristales, tratamientos y armazón, error de graduación o de montaje. No cubre golpes, caídas ni mal uso. La óptica revisa cada caso.',6,1);
 
 -- Convenios: 1 vigente con 50 %, 2 vencido, 3 vigente con monto fijo y áreas (HU43)
-INSERT INTO `convenios_convenio` (`id`, `empresa`, `codigo`, `vigente_hasta`, `cuotas_maximo`, `valor_descuento`, `tipo_descuento`) VALUES (1,'Empresa Vigente','PRUEBA-VIGENTE','2027-10-30',6,50,'porcentaje');
-INSERT INTO `convenios_convenio` (`id`, `empresa`, `codigo`, `vigente_hasta`, `cuotas_maximo`, `valor_descuento`, `tipo_descuento`) VALUES (2,'Empresa Vencida','PRUEBA-VENCIDO','2026-09-30',6,50,'porcentaje');
-INSERT INTO `convenios_convenio` (`id`, `empresa`, `codigo`, `vigente_hasta`, `cuotas_maximo`, `valor_descuento`, `tipo_descuento`) VALUES (3,'Minera Ejemplo','PRUEBA-AREAS','2027-12-31',6,30000,'monto');
+INSERT INTO `convenios_convenio` (`id`, `empresa`, `codigo`, `vigente_hasta`, `cuotas_maximo`, `valor_descuento`, `tipo_descuento`, `sindicato`, `texto_autorizacion`, `pide_huella`) VALUES (1,'Empresa Vigente','PRUEBA-VIGENTE','2027-10-30',6,50,'porcentaje','','',0);
+INSERT INTO `convenios_convenio` (`id`, `empresa`, `codigo`, `vigente_hasta`, `cuotas_maximo`, `valor_descuento`, `tipo_descuento`, `sindicato`, `texto_autorizacion`, `pide_huella`) VALUES (2,'Empresa Vencida','PRUEBA-VENCIDO','2026-09-30',6,50,'porcentaje','','',0);
+-- Minera Ejemplo usa el formato de su sindicato y pide la huella (HU37); los otros, el de la óptica.
+INSERT INTO `convenios_convenio` (`id`, `empresa`, `codigo`, `vigente_hasta`, `cuotas_maximo`, `valor_descuento`, `tipo_descuento`, `sindicato`, `texto_autorizacion`, `pide_huella`) VALUES (3,'Minera Ejemplo','PRUEBA-AREAS','2027-12-31',6,30000,'monto','Sindicato N°1 de Trabajadores Minera Ejemplo','Yo, {nombre}, RUT {rut}, con domicilio en {domicilio}, socio del Sindicato N°1 de Trabajadores de {empresa}, autorizo a la empresa a descontar de mi liquidación de sueldo la suma de {monto} en {cuotas} cuotas mensuales de {valor_cuota}, a partir de {mes_inicio}, por la compra de lentes para {carga} en Óptica Amaru (boleta N° {boleta}, folio {folio}).',1);
 
 -- Áreas del convenio 3: cada una con su propio descuento y cuotas (HU43)
 INSERT INTO `convenios_areaconvenio` (`id`, `convenio_id`, `nombre`, `tipo_descuento`, `valor_descuento`, `cuotas_maximo`) VALUES (1,3,'Operaciones mina','porcentaje',70,6);
@@ -358,21 +365,41 @@ INSERT INTO `pedidos_pago` (`pedido_id`, `tipo`, `monto`, `medio`, `comprobante`
   (8, 'sena', 41485, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
   (9, 'sena', 41490, 'Tarjeta', '', 1, TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba');
 
--- Retiros con conformidad (HU16, HU26). OA-0004 lo retiró un familiar.
-INSERT INTO `pedidos_retiro` (`pedido_id`, `quien`, `nombre`, `rut`, `relacion`, `metodo`, `firma_archivo`, `fecha`, `responsable`) VALUES
-  (1, 'titular', 'Cliente Particular', '33.333.333-3', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 265 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
-  (2, 'titular', 'Cliente Áreas', '77.777.777-7', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 190 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
-  (3, 'titular', 'Cliente Convenio', '55.555.555-5', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 140 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
-  (4, 'tercero', 'Marcela Díaz Rojas', '12.345.678-5', 'Familiar', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 90 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
-  (5, 'titular', 'Cliente Particular', '33.333.333-3', '', 'dibujo', '', TIMESTAMP(CURDATE() - INTERVAL 35 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba');
+-- Retiros con conformidad (HU16, HU26, HU30). OA-0004 lo retiró un familiar; OA-0003
+-- se confirmó con el QR de la cédula (se guarda su N° de serie, no la imagen).
+INSERT INTO `pedidos_retiro` (`pedido_id`, `quien`, `nombre`, `rut`, `relacion`, `metodo`, `firma_archivo`, `serie_cedula`, `fecha`, `responsable`) VALUES
+  (1, 'titular', 'Cliente Particular', '33.333.333-3', '', 'dibujo', '', '', TIMESTAMP(CURDATE() - INTERVAL 265 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (2, 'titular', 'Cliente Áreas', '77.777.777-7', '', 'dibujo', '', '', TIMESTAMP(CURDATE() - INTERVAL 190 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (3, 'titular', 'Cliente Convenio', '55.555.555-5', '', 'qr', '', '106123456', TIMESTAMP(CURDATE() - INTERVAL 140 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (4, 'tercero', 'Marcela Díaz Rojas', '12.345.678-5', 'Familiar', 'dibujo', '', '', TIMESTAMP(CURDATE() - INTERVAL 90 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
+  (5, 'titular', 'Cliente Particular', '33.333.333-3', '', 'dibujo', '', '', TIMESTAMP(CURDATE() - INTERVAL 35 DAY, '11:20:00') + INTERVAL 3 HOUR, 'Trabajador Prueba');
 
--- Garantía de muestra G-0001: pedido OA-0005 de
--- 33.333.333-3, ya retirado, en revisión. Sin foto.
-INSERT INTO `pedidos_garantia` (`id`, `pedido_id`, `tipo`, `motivo`, `detalle`, `estado`, `laboratorio`, `accion`, `respuesta`, `creada`, `activa`) VALUES
-  (1, 5, 'garantia', 'Cristal rayado de fábrica', 'El cristal derecho apareció rayado sin haberlo golpeado.', 'en_revision', '', '', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR, 1);
+-- Garantías de muestra (HU17, HU38), una en cada etapa. Sin fotos.
+--   G-0001  OA-0005 de 33.333.333-3: en revisión.
+--   G-0002  OA-0003 de 55.555.555-5: enviada al laboratorio con su folio.
+--   G-0003  OA-0004 de 33.333.333-3: volvió del laboratorio y está lista para
+--           entregar (sirve para mostrar la entrega con firma, código o QR).
+--   G-0004  OA-0002 de 77.777.777-7: entregada con código por correo.
+INSERT INTO `pedidos_garantia` (`id`, `pedido_id`, `tipo`, `motivo`, `detalle`, `estado`, `laboratorio`, `accion`, `respuesta`, `creada`, `activa`, `folio_laboratorio`, `enviada_laboratorio`, `recibida_laboratorio`, `entrega_metodo`, `entrega_firma`, `entrega_serie_cedula`, `entregada`, `entregada_por`) VALUES
+  (1, 5, 'garantia', 'Cristal rayado de fábrica', 'El cristal derecho apareció rayado sin haberlo golpeado.', 'en_revision', '', '', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR, 1, '', NULL, NULL, '', '', '', NULL, ''),
+  (2, 3, 'garantia', 'Desprendimiento de tratamiento', 'El antirreflejo se está saliendo en el borde de los dos cristales.', 'en_laboratorio', 'Laboratorio Óptico Antofagasta', '', '', TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '12:40:00') + INTERVAL 3 HOUR, 1, 'LOA-45821', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '11:00:00') + INTERVAL 3 HOUR, NULL, '', '', '', NULL, ''),
+  (3, 4, 'garantia', 'Error de montaje', 'El cristal izquierdo quedó suelto y se sale del armazón.', 'resuelta', 'Taller de la óptica (Calama)', 'Reemplazo de cristal', 'Cambiamos el cristal izquierdo. Ya puedes retirar tus lentes.', TIMESTAMP(CURDATE() - INTERVAL 15 DAY, '10:10:00') + INTERVAL 3 HOUR, 1, 'T-0187', TIMESTAMP(CURDATE() - INTERVAL 13 DAY, '09:30:00') + INTERVAL 3 HOUR, TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '17:00:00') + INTERVAL 3 HOUR, '', '', '', NULL, ''),
+  (4, 2, 'garantia', 'Armazón defectuoso', 'La bisagra derecha se soltó sin ningún golpe.', 'entregada', '', 'Reparación', 'Soldamos la bisagra en la óptica.', TIMESTAMP(CURDATE() - INTERVAL 60 DAY, '15:00:00') + INTERVAL 3 HOUR, 1, '', NULL, NULL, 'codigo', '', '', TIMESTAMP(CURDATE() - INTERVAL 50 DAY, '12:30:00') + INTERVAL 3 HOUR, 'Trabajador Prueba');
 INSERT INTO `pedidos_historialgarantia` (`garantia_id`, `estado`, `texto`, `fecha`, `responsable`) VALUES
   (1,'recibida','Reclamo recibido desde la app: cristal rayado de fábrica',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '16:20:00') + INTERVAL 3 HOUR,'Cliente Particular'),
-  (1,'en_revision','La óptica está revisando el reclamo',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba');
+  (1,'en_revision','La óptica está revisando el reclamo',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'recibida','Reclamo recibido desde la app: desprendimiento de tratamiento',TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '12:40:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
+  (2,'en_revision','La óptica revisa los lentes',TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '10:00:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (2,'en_laboratorio','Enviada al laboratorio Laboratorio Óptico Antofagasta (folio LOA-45821)',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '11:00:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'recibida','Reclamo recibido desde la app: error de montaje',TIMESTAMP(CURDATE() - INTERVAL 15 DAY, '10:10:00') + INTERVAL 3 HOUR,'Cliente Particular'),
+  (3,'en_revision','La óptica revisa los lentes',TIMESTAMP(CURDATE() - INTERVAL 14 DAY, '11:00:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'en_laboratorio','Enviada al laboratorio Taller de la óptica (Calama) (folio T-0187)',TIMESTAMP(CURDATE() - INTERVAL 13 DAY, '09:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'recibida_laboratorio','Recibida del laboratorio Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '17:00:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (3,'resuelta','Resuelta: reemplazo de cristal',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:15:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'recibida','Reclamo recibido desde la app: armazón defectuoso',TIMESTAMP(CURDATE() - INTERVAL 60 DAY, '15:00:00') + INTERVAL 3 HOUR,'Cliente Áreas'),
+  (4,'en_revision','La óptica revisa los lentes',TIMESTAMP(CURDATE() - INTERVAL 58 DAY, '10:00:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'resuelta','Resuelta: reparación',TIMESTAMP(CURDATE() - INTERVAL 52 DAY, '16:00:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (4,'entregada','Entregada al cliente · conformidad con código por correo',TIMESTAMP(CURDATE() - INTERVAL 50 DAY, '12:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba');
 
 -- Citas (HU07).
 -- C-0001: hoy a las 16:00, 55.555.555-5 en la óptica (sale en "citas de hoy" del trabajador).
@@ -399,7 +426,7 @@ UPDATE pedidos_pedido p
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;
 
--- Los números nuevos siguen después de los de muestra (G-0002, C-0004...).
+-- Los números nuevos siguen después de los de muestra (G-0005, C-0004...).
 -- Va después de COMMIT porque un ALTER TABLE confirma la transacción.
-ALTER TABLE pedidos_garantia AUTO_INCREMENT = 2;
+ALTER TABLE pedidos_garantia AUTO_INCREMENT = 5;
 ALTER TABLE recetas_cita AUTO_INCREMENT = 4;
