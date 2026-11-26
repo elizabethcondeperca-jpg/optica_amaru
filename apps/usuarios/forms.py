@@ -1,8 +1,11 @@
 """Formulario de registro de clientes de Óptica Amaru."""
 
+from datetime import timedelta
+
 from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
+from django.utils import timezone
 
 from apps.convenios.models import Convenio
 from .models import Usuario
@@ -218,7 +221,43 @@ class RegistroForm(BaseUserCreationForm):
         return datos
 
 
-class IngresoClienteForm(AuthenticationForm):
+MAX_INTENTOS_INGRESO = 5
+BLOQUEO_INGRESO_MINUTOS = 15
+
+
+class LimiteIntentosMixin:
+    """
+    Bloquea la cuenta (el RUT) BLOQUEO_INGRESO_MINUTOS después de
+    MAX_INTENTOS_INGRESO contraseñas incorrectas seguidas (PS-05, defecto D-01).
+    Mientras está bloqueada no se revisa la contraseña, ni siquiera la correcta.
+    Un ingreso correcto vuelve el contador a cero.
+    """
+
+    mensaje_bloqueo = (f"Hiciste demasiados intentos. Espera {BLOQUEO_INGRESO_MINUTOS} minutos "
+                       "o recupera tu contraseña.")
+
+    def clean(self):
+        cuenta = Usuario.objects.filter(username=self.cleaned_data.get("username")).first()
+        ahora = timezone.now()
+        if cuenta and cuenta.bloqueado_hasta and cuenta.bloqueado_hasta > ahora:
+            raise forms.ValidationError(self.mensaje_bloqueo, code="bloqueado")
+        try:
+            datos = super().clean()
+        except forms.ValidationError:
+            if cuenta:
+                cuenta.intentos_fallidos += 1
+                if cuenta.intentos_fallidos >= MAX_INTENTOS_INGRESO:
+                    cuenta.intentos_fallidos = 0
+                    cuenta.bloqueado_hasta = ahora + timedelta(minutes=BLOQUEO_INGRESO_MINUTOS)
+                cuenta.save(update_fields=["intentos_fallidos", "bloqueado_hasta"])
+            raise
+        if cuenta and (cuenta.intentos_fallidos or cuenta.bloqueado_hasta):
+            cuenta.intentos_fallidos, cuenta.bloqueado_hasta = 0, None
+            cuenta.save(update_fields=["intentos_fallidos", "bloqueado_hasta"])
+        return datos
+
+
+class IngresoClienteForm(LimiteIntentosMixin, AuthenticationForm):
     """Comprueba las credenciales de una cuenta de cliente existente."""
 
     username = forms.CharField(
@@ -260,7 +299,7 @@ class IngresoClienteForm(AuthenticationForm):
         ):
             raise self.get_invalid_login_error()
 
-class IngresoPersonalForm(AuthenticationForm):
+class IngresoPersonalForm(LimiteIntentosMixin, AuthenticationForm):
     """Autentica cuentas activas de trabajadores y gerencia."""
 
     username = forms.CharField(

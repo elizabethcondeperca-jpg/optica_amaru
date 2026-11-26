@@ -10,6 +10,7 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.nucleo.archivos import sha256
 from apps.pedidos.opciones import PARENTESCOS
 from apps.usuarios.validadores import formatear_rut, validar_rut
 
@@ -139,6 +140,9 @@ class Receta(models.Model):
     archivo = models.FileField(upload_to=ruta_receta, validators=[FileExtensionValidator(["jpg", "jpeg", "png", "pdf"])])
     # El archivo se guarda con un nombre al azar; este es el que tenía al subirlo (para mostrarlo)
     nombre_original = models.CharField("nombre del archivo", max_length=255, blank=True, editable=False)
+    # SHA-256 del archivo al subirlo (PS-10): al abrirlo se comprueba que no se alteró.
+    # Vacío en las recetas anteriores a este campo (y en las del script de datos), que no se comprueban.
+    sha256 = models.CharField("SHA-256 del archivo", max_length=64, blank=True, default="", db_default="", editable=False)
     fecha_emision = models.DateField("fecha de emisión")
     subida_en = models.DateTimeField("subida el", auto_now_add=True)
     estado = models.CharField(max_length=12, choices=ESTADOS, default="por_revisar")
@@ -192,7 +196,16 @@ class Receta(models.Model):
         # Antes de super().save() el archivo todavía tiene su nombre original
         if self._state.adding and not self.nombre_original:
             self.nombre_original = Path(self.archivo.name).name
+        if self._state.adding and not self.sha256:
+            self.sha256 = sha256(self.archivo)
         super().save(*args, **kwargs)
+
+    def archivo_integro(self):
+        """False si el archivo guardado ya no tiene el SHA-256 con que se subió; True si coincide o no hay hash."""
+        if not self.sha256:
+            return True
+        with self.archivo.open("rb") as archivo:
+            return sha256(archivo) == self.sha256
 
     def graduacion(self):
         """La graduación como texto para la orden de trabajo ("+1.25", "90°"),

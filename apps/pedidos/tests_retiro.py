@@ -53,7 +53,7 @@ class RetiroPruebas(RetiroBase):
         self.assertEqual(pedido["retiro"]["metodo"], "firma dibujada")
         self.assertEqual(pedido["retiro"]["responsable"], "Trabajador Prueba")
         self.assertEqual(pedido["pago"]["estado"], "pagado")                 # el saldo se cobró al retirar
-        self.assertRegex(Retiro.objects.get(pedido_id=8).firma_archivo, r"^[0-9a-f]{32}\.png$")
+        self.assertRegex(Retiro.objects.get(pedido_id=8).firma_archivo, r"^sha256-[0-9a-f]{28}\.png$")
 
     def test_firma_vacia_no_registra(self):
         self.assertContains(self.registrar(firma="data:image/png;base64,x"), "Falta la firma dibujada.")

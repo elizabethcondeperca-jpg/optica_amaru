@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from . import opciones
 from .models import Pedido, Garantia, PoliticaGarantia, Retiro
-from .tests import firma_dibujada
+from .tests import firma_dibujada, foto_jpg, foto_jpg
 from .views_garantia import MOTIVOS, _hace_meses
 
 QR = "https://portal.sidiv.registrocivil.cl/docstatus?RUN={}&type=CEDULA&serial=106123456&mrz=x"
@@ -114,7 +114,7 @@ class GarantiaPruebas(TestCase):
         return self.client.post(reverse("pedidos:personal_garantia", args=[numero]), datos)
 
     def test_el_cliente_hace_un_reclamo_con_foto(self):
-        foto = SimpleUploadedFile("foto.jpg", b"\xff\xd8\xff prueba", content_type="image/jpeg")
+        foto = SimpleUploadedFile("foto.jpg", foto_jpg(), content_type="image/jpeg")
         self.assertRedirects(self.reclamar(foto=foto), reverse("pedidos:mis_garantias"))
         # El número lo da la base (en MariaDB no vuelve atrás entre pruebas)
         numero = Garantia.objects.get(pedido=self.pedido).numero
@@ -228,7 +228,7 @@ class GarantiaPruebas(TestCase):
         self.assertEqual(len(MOTIVOS), 9)
 
     def test_varias_fotos(self):
-        fotos = [SimpleUploadedFile(f"f{n}.jpg", b"\xff\xd8\xff prueba", content_type="image/jpeg") for n in range(4)]
+        fotos = [SimpleUploadedFile(f"f{n}.jpg", foto_jpg(), content_type="image/jpeg") for n in range(4)]
         self.reclamar(foto=fotos)
         garantia = Garantia.objects.get(pedido=self.pedido)
         self.assertEqual(garantia.archivos.count(), 3)          # MAXIMO_FOTOS
@@ -269,7 +269,7 @@ class GarantiaPruebas(TestCase):
     def test_otro_cliente_no_ve_la_foto(self):
         foto = SimpleUploadedFile(
             "foto.jpg",
-            b"\xff\xd8\xff prueba",
+            foto_jpg(),
             content_type="image/jpeg",
         )
 

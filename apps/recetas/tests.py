@@ -10,7 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pedidos.tests import ConCarpeta, ConDatosDelScript, cuenta
+from apps.pedidos.tests import ConCarpeta, ConDatosDelScript, cuenta, foto_jpg
 
 from .forms import RecetaForm
 from .models import Beneficiario, ClienteInvitado, Receta
@@ -226,7 +226,9 @@ class RecetaFormPruebas(ConCarpeta):
         self.titular = get_user_model().objects.create_user(username="15.234.678-9", password="x", rol="cliente", email="a@correo.cl")
 
     def formulario(self, nombre="receta.pdf", tamano=100, fecha=None):
-        archivo = SimpleUploadedFile(nombre, b"x" * tamano)
+        # Contenido real según la extensión: el formulario revisa que sea PDF o imagen (PS-09)
+        contenido = foto_jpg() if nombre.lower().endswith(".jpg") else b"%PDF-" + b"x" * max(tamano - 5, 0)
+        archivo = SimpleUploadedFile(nombre, contenido)
         fecha = (fecha or date.today()).isoformat()
         return RecetaForm({"fecha_emision": fecha}, {"archivo_receta": archivo})
 

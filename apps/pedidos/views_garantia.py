@@ -34,6 +34,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.nucleo.archivos import contenido_valido
 from apps.usuarios.views import enmascarar_correo
 
 from . import correos, opciones, presentar
@@ -265,8 +266,8 @@ def nueva_garantia(request):
 
         for foto in fotos:
             foto.extension = Path(foto.name).suffix.lower().lstrip(".")
-            if foto.extension not in ("jpg", "jpeg", "png"):
-                errores.append("Las fotos deben ser JPG o PNG.")
+            if foto.extension not in ("jpg", "jpeg", "png") or not contenido_valido(foto, foto.extension):
+                errores.append("Las fotos deben ser imágenes JPG o PNG.")
                 break
             if foto.size > opciones.TAMANO_COMPROBANTE_MB * 1024 * 1024:
                 errores.append(f"Cada foto puede pesar hasta {opciones.TAMANO_COMPROBANTE_MB} MB.")

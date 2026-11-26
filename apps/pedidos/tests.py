@@ -35,6 +35,13 @@ def firma_dibujada():
     return "data:image/png;base64," + base64.b64encode(salida.getvalue()).decode("ascii")
 
 
+def foto_jpg():
+    """Una foto JPG de verdad (las subidas se revisan con Pillow, PS-09)."""
+    salida = BytesIO()
+    Image.new("RGB", (4, 4), (200, 30, 30)).save(salida, format="JPEG")
+    return salida.getvalue()
+
+
 def guardado(numero):
     """El pedido de la base como lo reciben las plantillas."""
     return presentar.pedido_dict(presentar.buscar(numero))
