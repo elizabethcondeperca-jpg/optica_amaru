@@ -29,6 +29,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.nucleo.archivos import contenido_valido
 from apps.pedidos import correos, opciones, presentar
 from apps.pedidos.models import Lote, Pedido
 from apps.pedidos.views_personal import panel_de, solo_personal
@@ -212,7 +213,7 @@ def subir_autorizacion(request, numero):
         raise Http404("Este pedido no tiene convenio.")
     archivo = request.FILES.get("escaneada")
     extension = Path(archivo.name).suffix.lower().lstrip(".") if archivo else ""
-    if extension not in EXTENSIONES_ESCANEADA:
+    if extension not in EXTENSIONES_ESCANEADA or not contenido_valido(archivo, extension):
         messages.error(request, "Elige la autorización escaneada en PDF, JPG o PNG.")
     elif archivo.size > TAMANO_ESCANEADA_MB * 1024 * 1024:
         messages.error(request, f"El archivo puede pesar hasta {TAMANO_ESCANEADA_MB} MB.")

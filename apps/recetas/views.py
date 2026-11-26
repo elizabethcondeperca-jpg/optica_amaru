@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 
+from apps.nucleo.archivos import archivo_alterado
 from apps.pedidos import correos
 from apps.pedidos.views_personal import panel_de, solo_personal
 
@@ -91,6 +92,9 @@ def ver_receta(request, pk):
     es_personal = request.user.rol in ("trabajador", "gerente")
     if receta.titular_id != request.user.pk and not es_personal:
         raise Http404("No encontramos esa receta.")
+    # PS-10: si el archivo cambió desde que se subió, no se entrega
+    if not receta.archivo_integro():
+        return archivo_alterado(f"receta {receta.pk}")
     # inline: el navegador la abre (PDF o imagen) en vez de descargarla
     return FileResponse(receta.archivo.open("rb"), filename=receta.nombre_original, as_attachment=False)
 

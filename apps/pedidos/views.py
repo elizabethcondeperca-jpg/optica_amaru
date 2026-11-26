@@ -25,6 +25,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from apps.catalogo.models import Armazon, ArmazonVariante
+from apps.nucleo.archivos import archivo_alterado, contenido_valido
 from apps.convenios import areas as areas_convenio   # HU43
 from apps.pagos.models import DatosTransferencia
 from apps.recetas.forms import BeneficiarioForm, RecetaForm
@@ -39,7 +40,7 @@ from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 from .firma import (comprobar_codigo_firma, enviar_codigo_firma, huella_presupuesto, estado_codigo_firma,)
 from . import correos, opciones, presentar
-from .archivos_firma import carpeta_firmas, guardar_imagen_firma
+from .archivos_firma import carpeta_firmas, firma_integra, guardar_imagen_firma, NOMBRE_FIRMA
 from .models import ContadorPedido, HistorialPedido, LineaPedido, Pago, Pedido
 
 
@@ -867,6 +868,9 @@ def registrar_pago(request, pedido, nombre, volver):
         if archivo.size > opciones.TAMANO_COMPROBANTE_MB * 1024 * 1024:
             messages.error(request, f"El comprobante no puede pesar más de {opciones.TAMANO_COMPROBANTE_MB} MB.")
             return redirect(volver)
+        if not contenido_valido(archivo, extension):          # PS-09: no basta la extensión
+            messages.error(request, "El archivo no es una foto ni un PDF válido. Sube el comprobante de nuevo.")
+            return redirect(volver)
         # Nombre al azar: el comprobante tiene datos bancarios del cliente
         archivo.name = f"{pedido.numero}_{uuid4().hex}.{extension}"
         Pago.objects.update_or_create(pedido=pedido, tipo="sena",
@@ -907,10 +911,12 @@ def ver_firma_pedido(request, numero):
     nombre = pedido.firma_archivo
 
     # Solo permite nombres generados por guardar_imagen_firma.
-    if not re.fullmatch(r"[0-9a-f]{32}\.png", nombre):
+    if not re.fullmatch(NOMBRE_FIRMA, nombre):
         raise Http404("Este pedido no tiene una firma dibujada guardada.")
 
     ruta = carpeta_firmas() / nombre
+    if ruta.exists() and not firma_integra(nombre):        # PS-10: la imagen cambió desde que se firmó
+        return archivo_alterado(f"firma del pedido {pedido.numero}")
 
     try:
         archivo = ruta.open("rb")
