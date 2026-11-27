@@ -1,13 +1,14 @@
 """Empresa sin convenio: la cuenta es de la empresa y entra con su RUT."""
 
 from django.conf import settings
-from django.test import RequestFactory, TestCase
+from django.core import mail
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.pedidos.views_empresa import leer_factura
 
-from .models import DatosEmpresa, Usuario
+from .models import CodigoVerificacion, DatosEmpresa, Usuario
 
 
 class CuentaDeEmpresa(TestCase):
@@ -59,3 +60,51 @@ class CuentaDeEmpresa(TestCase):
         self.assertEqual(self.cuenta.rut_persona(), "76.086.428-5")
         self.client.force_login(self.cuenta)
         self.assertNotContains(self.client.get(reverse("usuarios:mi_cuenta")), "Guardar encargado")
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class GerenteCambiaCorreo(CuentaDeEmpresa):
+    """El encargado se fue y la cuenta usaba su correo: la gerente lo cambia."""
+
+    def setUp(self):
+        super().setUp()
+        self.gerente = Usuario.objects.create_user(username="11.111.111-1", password="Gerente2026!", rol="gerente",
+                                                   email="gerente@optica.cl")
+
+    def cambiar(self, **cambios):
+        self.client.force_login(self.gerente)
+        datos = {"rut": "760864285", "correo": "dueno@andes.cl", "comprobado": "on", **cambios}
+        return self.client.post(reverse("personal:correo_cliente"), datos)
+
+    def test_cambia_el_correo_y_saca_al_encargado_anterior(self):
+        ex_encargado = Client()
+        ex_encargado.force_login(self.cuenta)
+        pendiente = CodigoVerificacion.objects.create(usuario=self.cuenta, proposito="verificar_correo",
+                                                      correo_destino="compras@andes.cl", codigo_hash="x",
+                                                      expira_en=timezone.now())
+
+        self.assertRedirects(self.cambiar(), reverse("personal:correo_cliente"))
+        self.cuenta.refresh_from_db()
+        self.assertEqual(self.cuenta.email, "dueno@andes.cl")
+        self.assertIsNotNone(self.cuenta.correo_verificado_en)
+        self.assertFalse(self.cuenta.check_password("Empresa2026!"))          # la contraseña anterior no sirve
+        self.assertEqual(ex_encargado.get(reverse("usuarios:mi_cuenta")).status_code, 302)   # su sesión se cerró
+        pendiente.refresh_from_db()
+        self.assertIsNotNone(pendiente.invalidado_en)
+
+        # La empresa recupera la cuenta: el código llega al correo nuevo
+        Client().post(reverse("usuarios:recuperar_contrasena"), {"rut": "76.086.428-5"})
+        self.assertEqual(mail.outbox[-1].to, ["dueno@andes.cl"])
+
+    def test_sin_comprobar_no_cambia(self):
+        self.assertEqual(self.cambiar(comprobado="").status_code, 200)
+        self.cuenta.refresh_from_db()
+        self.assertEqual(self.cuenta.email, "compras@andes.cl")
+
+    def test_rut_que_no_es_de_cliente_o_correo_repetido(self):
+        self.assertContains(self.cambiar(rut="11.111.111-1"), "No hay una cuenta de cliente con ese RUT.")
+        self.assertContains(self.cambiar(correo="GERENTE@optica.cl"), "Ya existe otra cuenta con este correo.")
+
+    def test_solo_la_gerente(self):
+        self.client.force_login(self.cuenta)
+        self.assertEqual(self.client.get(reverse("personal:correo_cliente")).status_code, 302)

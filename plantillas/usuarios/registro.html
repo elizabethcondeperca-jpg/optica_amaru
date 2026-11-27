@@ -291,7 +291,7 @@
                aria-describedby="ayuda-correo" required
                value="{{ formulario.email.value|default_if_none:'' }}">
         <p id="ayuda-correo" class="formulario__ayuda">Te enviaremos un código para verificarlo. También sirve para firmar con código.</p>
-        <p class="formulario__ayuda" data-solo-empresa>Usa un correo de la empresa (ej.: compras@empresa.cl): con él se recupera la cuenta si cambia el encargado.</p>
+        <p class="formulario__ayuda" data-solo-empresa>Usa un correo de la empresa (ej.: compras@empresa.cl): con él se recupera la cuenta si cambia el encargado. ¿La empresa no tiene? Crea uno gratuito a su nombre, o usa tu correo agregando «+empresa» (ej.: paula+empresa@gmail.com): llega a tu misma bandeja y te deja usar tu correo normal en tu cuenta particular.</p>
         {% include "parciales/_error_campo.html" with campo=formulario.email %}
       </div>
 

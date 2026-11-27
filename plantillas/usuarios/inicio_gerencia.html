@@ -97,6 +97,13 @@
       <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
+    <a href="{% url 'personal:correo_cliente' %}" class="modulo">         {# cuenta que perdió su correo #}
+      <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>
+      <span class="modulo__titulo">Correo de un cliente</span>
+      <span class="modulo__detalle">Cambia el correo de una cuenta que perdió el acceso, como la de una empresa cuyo encargado se fue.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
+
     <a href="{% url 'catalogo:administrar' %}" class="modulo">            {# HU35 · Ciclo 1 #}
       <span class="modulo__icono">{% include "iconos/gafas.svg" %}</span>
       <span class="modulo__titulo">Catálogo</span>

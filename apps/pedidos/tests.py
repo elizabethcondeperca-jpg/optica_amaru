@@ -53,7 +53,7 @@ def cuenta(rut):
 
 
 # El mismo script que importa el equipo (está junto a manage.py)
-SCRIPT = Path(settings.BASE_DIR) / "optica_amaru_datos_ficticios_2026-11-25.sql"
+SCRIPT = Path(settings.BASE_DIR) / "optica_amaru_datos_ficticios_2026-11-27.sql"
 
 
 def cargar_script():
@@ -92,7 +92,7 @@ class ConDatosDelScript(ConCarpeta):
         OA-0001  33.333.333-3  retirado         OA-0008  33.333.333-3  listo, falta el saldo
         OA-0006  55.555.555-5  rechazado (L-0003) OA-0009  33.333.333-3  en laboratorio (OT-0008)
         OA-0007  invitada      en laboratorio   OA-0011  55.555.555-5  por autorizar, sin lote
-        OA-0010  44.444.444-4  grupal           OA-0012  77.777.777-7  por autorizar, sin lote
+        OA-0010  76.123.456-0  grupal           OA-0012  77.777.777-7  por autorizar, sin lote
         OA-0013  33.333.333-3  recibido, seña pendiente
 
     Los números que da la base (OT-, L-, G-) no vuelven atrás entre pruebas:

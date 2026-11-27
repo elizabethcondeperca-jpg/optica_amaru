@@ -54,13 +54,13 @@ Abrir http://127.0.0.1:8000/
 
 ### Datos de prueba (cuentas, pedidos, garantía y citas de muestra)
 
-1. Con la base ya migrada, importar `optica_amaru_datos_ficticios_2026-11-25.sql` (está junto a `manage.py`)
+1. Con la base ya migrada, importar `optica_amaru_datos_ficticios_2026-11-27.sql` (está junto a `manage.py`)
    en phpMyAdmin: base `optica_amaru` → **Importar**. **Borra** los datos que haya en esas tablas.
 2. Copiar los PDF de las recetas en `multimedia\recetas\` (8 archivos; no se suben a git).
 
 Las fechas de los pedidos se cuentan desde el día en que se importa. Las cuentas (todas con la misma
 contraseña de prueba; se entra con el RUT) están al inicio del script: gerente `11.111.111-1`,
-trabajador `22.222.222-2`, cliente particular `33.333.333-3`, empresa sin convenio `44.444.444-4`,
+trabajador `22.222.222-2`, cliente particular `33.333.333-3`, empresa sin convenio `76.123.456-0` (RUT de la empresa; encargada `44.444.444-4`),
 cliente con convenio `55.555.555-5` y con convenio por áreas `77.777.777-7`. Los correos son alias
 `prueba.amaru+...@gmail.com`, así que ningún aviso llega a terceros.
 
