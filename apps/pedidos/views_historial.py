@@ -93,7 +93,7 @@ def fila(pedido):
         "numero": pedido.numero,
         "estado": pedido.estado,
         "estado_texto": pedido.get_estado_display(),
-        "cliente": {"nombre": persona.get_full_name(), "rut": pedido.cliente.username if pedido.cliente else persona.rut},
+        "cliente": {"nombre": persona.get_full_name(), "rut": pedido.cliente.rut_persona() if pedido.cliente else persona.rut},
         "descripcion": descripcion,
         "dia": dia,
         "fecha": dia.strftime("%d/%m/%Y"),

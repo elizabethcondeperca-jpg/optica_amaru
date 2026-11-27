@@ -29,7 +29,9 @@ class RegistroForm(BaseUserCreationForm):
     BaseUserCreationForm aporta password1 y password2,
     comprueba las contraseñas y prepara su hash al guardar.
     Si el cliente es "Empresa (sin convenio)", también exige los datos
-    de la empresa para la factura (se guardan en DatosEmpresa).
+    de la empresa para la factura (se guardan en DatosEmpresa). La cuenta
+    de empresa entra con el RUT de la EMPRESA: clean() lo pasa a
+    "username" y deja el RUT del encargado en cleaned_data["encargado_rut"].
     """
 
     tipo_cliente = forms.ChoiceField(
@@ -195,6 +197,10 @@ class RegistroForm(BaseUserCreationForm):
         # Esta asignación todavía no escribe en la base de datos.
         self.instance.convenio = None
 
+        if tipo_cliente == "empresa" and datos.get("empresa_rut") and datos.get("username"):
+            datos["encargado_rut"] = datos["username"]
+            datos["username"] = datos["empresa_rut"]
+
         if tipo_cliente in ("empresa", "particular"):
             datos["codigo_convenio"] = ""
             return datos
@@ -223,6 +229,14 @@ class RegistroForm(BaseUserCreationForm):
         self.instance.convenio = convenio
 
         return datos
+
+    def _post_clean(self):
+        """Con empresa, el RUT repetido es el de la empresa: el error va bajo ese campo."""
+        super()._post_clean()
+        if "encargado_rut" in self.cleaned_data and self.has_error("username", "unique"):
+            del self.errors["username"]
+            self.add_error("empresa_rut", "Esta empresa ya tiene cuenta. Si cambió el encargado, recupera "
+                                          "la contraseña con el correo de la empresa o contacta a la óptica.")
 
 
 MAX_INTENTOS_INGRESO = 5

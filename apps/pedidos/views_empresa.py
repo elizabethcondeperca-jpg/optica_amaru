@@ -121,6 +121,9 @@ def guardar_factura(usuario, factura):
 def leer_factura(request):
     """Lee y revisa los datos de la factura del formulario. Devuelve (datos, errores)."""
     datos = {campo: request.POST.get(f"empresa_{campo}", "").strip() for campo, _ in CAMPOS_FACTURA}
+    # La cuenta entra con el RUT de la empresa: ese no se cambia en el pedido
+    if request.user.rut_persona() != request.user.username:
+        datos["rut"] = request.user.username
     errores = [mensaje for campo, mensaje in CAMPOS_FACTURA if not datos[campo]]
     if datos["rut"]:
         try:

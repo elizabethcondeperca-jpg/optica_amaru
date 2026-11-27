@@ -197,6 +197,7 @@ def registro(request):
                         giro=datos["empresa_giro"],
                         direccion=datos["empresa_direccion"],
                         cargo=datos["empresa_cargo"],
+                        encargado_rut=datos["encargado_rut"],
                     )
 
         except IntegrityError:

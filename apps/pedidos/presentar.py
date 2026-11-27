@@ -178,7 +178,7 @@ def pedido_dict(pedido):
         "fecha": dia(pedido.aceptado_en),
         "cliente": {
             "nombre": persona.get_full_name() or getattr(persona, "username", ""),
-            "rut": pedido.cliente.username if pedido.cliente else persona.rut,
+            "rut": pedido.cliente.rut_persona() if pedido.cliente else persona.rut,
             "correo": pedido.cliente.email if pedido.cliente else persona.correo,
             "domicilio": pedido.cliente.domicilio if pedido.cliente else "",
             "telefono": persona.telefono,
