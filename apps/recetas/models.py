@@ -230,7 +230,7 @@ class Receta(models.Model):
         if self.invitado:
             titular, rut = f"{self.invitado.get_full_name()} (sin cuenta)", self.invitado.rut
         else:
-            titular, rut = self.titular.get_full_name() or self.titular.username, self.titular.username
+            titular, rut = self.titular.get_full_name() or self.titular.username, self.titular.rut_persona()
         return {
             "pk": self.pk,
             "archivo": self.nombre_original,

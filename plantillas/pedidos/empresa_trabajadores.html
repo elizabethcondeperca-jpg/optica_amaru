@@ -73,7 +73,7 @@
         <div class="formulario__campo">
           <label for="campo-empresa-rut" class="formulario__etiqueta">RUT de la empresa</label>
           <input type="text" id="campo-empresa-rut" name="empresa_rut" class="formulario__control"
-                 placeholder="76.123.456-7" maxlength="12" value="{{ factura.rut|default:'' }}">
+                 placeholder="76.123.456-7" maxlength="12" value="{{ factura.rut|default:'' }}"{% if user.datos_empresa.encargado_rut %} readonly{% endif %}>
         </div>
         <div class="formulario__campo">
           <label for="campo-empresa-razon_social" class="formulario__etiqueta">Razón social</label>

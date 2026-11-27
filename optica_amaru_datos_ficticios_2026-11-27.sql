@@ -28,6 +28,10 @@
 -- cédula y guarda su N° de serie (HU30), y hay 4 garantías, una en cada etapa del
 -- seguimiento con el laboratorio (HU38): G-0001 en revisión, G-0002 en el
 -- laboratorio, G-0003 lista para entregar y G-0004 entregada.
+-- Actualizado el 27-11-2026 (archivo renombrado a ..._2026-11-27.sql; migración
+-- usuarios 0010): la cuenta de la empresa sin convenio es de la empresa y se entra
+-- con el RUT de la empresa, 76.123.456-0 (antes 44.444.444-4). El RUT de la
+-- encargada (44.444.444-4) queda en usuarios_datosempresa.encargado_rut.
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -37,7 +41,7 @@
 --   3. entorno\Scripts\python.exe manage.py migrate
 --
 -- IMPORTAR:
---   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-25.sql
+--   C:\xampp\mysql\bin\mysql.exe -u root optica_amaru < optica_amaru_datos_ficticios_2026-11-27.sql
 --   (o en phpMyAdmin: seleccionar la base optica_amaru > Importar)
 --
 -- DESPUÉS DE IMPORTAR: nada más. Ya no hay que correr reiniciar_datos_temporales
@@ -59,7 +63,8 @@
 --
 -- CUENTAS (todas con la misma contraseña de siempre; se entra con el RUT):
 --   11.111.111-1  gerente               22.222.222-2  trabajador
---   33.333.333-3  cliente particular    44.444.444-4  empresa sin convenio (factura)
+--   33.333.333-3  cliente particular    76.123.456-0  empresa sin convenio (factura; entra con el RUT
+--                                                     de la empresa, encargado 44.444.444-4)
 --   55.555.555-5  cliente con convenio  77.777.777-7  cliente con convenio y áreas (NUEVO)
 --   66.666.666-6  superusuario
 -- Los correos son alias de la cuenta de pruebas del equipo (prueba.amaru+...@gmail.com):
@@ -144,13 +149,13 @@ INSERT INTO `convenios_areaconvenio` (`id`, `convenio_id`, `nombre`, `tipo_descu
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (1,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 22:18:57.623794',0,'Gerente','Prueba',0,1,'2026-10-30 23:12:24.553367','11.111.111-1','prueba.amaru+gerente@gmail.com','900000001','Calle Ficticia 101','gerente','',NULL,NULL,'',NULL);
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (2,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 21:50:46.018065',0,'Trabajador','Prueba',0,1,'2026-10-30 23:12:24.553367','22.222.222-2','prueba.amaru+trabajador@gmail.com','900000002','Calle Ficticia 102','trabajador','',NULL,NULL,'',NULL);
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (3,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 22:01:29.438187',0,'Cliente','Particular',0,1,'2026-10-30 23:12:24.553367','33.333.333-3','prueba.amaru+particular@gmail.com','900000003','Calle Ficticia 103','cliente','particular',NULL,'2026-11-14 20:03:37.034281','1','2026-11-14 20:00:48.335274');
-INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (4,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 21:47:03.484650',0,'Cliente','Empresa',0,1,'2026-10-30 23:12:24.553367','44.444.444-4','prueba.amaru+empresa@gmail.com','900000004','Calle Ficticia 104','cliente','empresa',NULL,NULL,'','2026-11-14 20:00:48.335274');
+INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (4,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 21:47:03.484650',0,'Cliente','Empresa',0,1,'2026-10-30 23:12:24.553367','76.123.456-0','prueba.amaru+empresa@gmail.com','900000004','Calle Ficticia 104','cliente','empresa',NULL,NULL,'','2026-11-14 20:00:48.335274');
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (5,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 20:23:19.571238',0,'Cliente','Convenio',0,1,'2026-10-30 23:12:24.553367','55.555.555-5','prueba.amaru+convenio@gmail.com','900000005','Calle Ficticia 105','cliente','convenio',1,'2026-11-14 20:22:01.905872','1','2026-11-14 20:00:48.335274');
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (6,'pbkdf2_sha256$1000000$n7jq3EOMn1QzFGeQWcwds1$NFp+UNn0H+gpk7AJNIMo/QcBHqSGMrbojUOPAKhljpU=','2026-11-14 21:05:51.134579',1,'Administrador','Sistema',1,1,'2026-10-30 23:22:16.691830','66.666.666-6','prueba.amaru+admin@gmail.com','','','gerente','',NULL,NULL,'',NULL);
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (7,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=',NULL,0,'Cliente','Áreas',0,1,'2026-11-16 18:00:00.000000','77.777.777-7','prueba.amaru+areas@gmail.com','900000007','Calle Ficticia 107','cliente','convenio',3,'2026-11-16 18:00:00.000000','1','2026-11-16 18:00:00.000000');
 
--- Empresa sin convenio: datos para la factura de la cuenta 44.444.444-4
-INSERT INTO `usuarios_datosempresa` (`id`, `usuario_id`, `rut`, `razon_social`, `giro`, `direccion`, `cargo`) VALUES (1,4,'76.123.456-0','Constructora Ejemplo SpA','Construcción de obras civiles','Av. Ficticia 2040, Calama','Encargada de prevención de riesgos');
+-- Empresa sin convenio: datos para la factura de la cuenta 76.123.456-0 (encargado 44.444.444-4)
+INSERT INTO `usuarios_datosempresa` (`id`, `usuario_id`, `rut`, `razon_social`, `giro`, `direccion`, `cargo`, `encargado_rut`) VALUES (1,4,'76.123.456-0','Constructora Ejemplo SpA','Construcción de obras civiles','Av. Ficticia 2040, Calama','Encargada de prevención de riesgos','44.444.444-4');
 
 -- Catálogo
 INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (1,'Andes','seguridad','ANSI Z87.1',32990,'',1);

@@ -123,7 +123,8 @@ def armar_resumen(request):
     total = sum(monto for _, monto in lineas)
     # Sin sesión es un invitado (views_invitado.py): pedido particular, sin convenio
     usuario = request.user if request.user.is_authenticated else None
-    con_convenio = bool(usuario) and usuario.tipo_cliente == "convenio" and usuario.convenio is not None
+    # Con el convenio vencido se cobra como particular (Usuario.convenio_vigente)
+    con_convenio = bool(usuario) and usuario.convenio_vigente() is not None
     # Cobertura (porcentaje o monto fijo) y cuotas del convenio: los define la gerente
     cubre = usuario.convenio.cobertura(total) if con_convenio else 0
     cuotas_maximo = usuario.convenio.cuotas_maximo if con_convenio else 1

@@ -102,7 +102,7 @@ def dia_para_elegir(dia, horas):
 
 def operativos_de(usuario):
     """Los próximos operativos en terreno de su convenio (dentro de lo que se puede agendar)."""
-    if usuario.tipo_cliente != "convenio" or not usuario.convenio_id:
+    if usuario.convenio_vigente() is None:
         return []
     hoy = timezone.localdate()
     return list(Operativo.objects.filter(convenio_id=usuario.convenio_id, dia__gt=hoy,
@@ -168,7 +168,7 @@ class TrabajadorForm(forms.Form):
 def trabajadores_de(usuario):
     """Los trabajadores de sus pedidos grupales anteriores (sin repetir y sin el encargado)."""
     lineas = (LineaPedido.objects.filter(pedido__cliente=usuario, pedido__tipo_cliente="empresa")
-              .exclude(trabajador_rut__in=["", usuario.username]).order_by("trabajador_nombre"))
+              .exclude(trabajador_rut__in=["", usuario.rut_persona()]).order_by("trabajador_nombre"))
     vistos = {}
     for linea in lineas:
         vistos.setdefault(linea.trabajador_rut, {"nombre": linea.trabajador_nombre, "rut": linea.trabajador_rut})
@@ -241,7 +241,7 @@ def nueva_cita(request):
 
         if not errores:
             # Para quién es: el mismo cliente, una carga o un trabajador de la empresa
-            para_nombre, para_rut = presentar.nombre_de(request.user), request.user.username
+            para_nombre, para_rut = presentar.nombre_de(request.user), request.user.rut_persona()
             if para == "otra" and es_empresa:
                 para_nombre, para_rut = formulario.cleaned_data["nombre_beneficiario"], formulario.cleaned_data["rut_beneficiario"]
             elif para == "otra":
