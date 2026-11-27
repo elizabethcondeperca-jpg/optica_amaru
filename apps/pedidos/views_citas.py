@@ -102,7 +102,7 @@ def dia_para_elegir(dia, horas):
 
 def operativos_de(usuario):
     """Los próximos operativos en terreno de su convenio (dentro de lo que se puede agendar)."""
-    if usuario.tipo_cliente != "convenio" or not usuario.convenio_id:
+    if usuario.convenio_vigente() is None:
         return []
     hoy = timezone.localdate()
     return list(Operativo.objects.filter(convenio_id=usuario.convenio_id, dia__gt=hoy,

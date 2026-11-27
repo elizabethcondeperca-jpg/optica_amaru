@@ -66,6 +66,19 @@ class Usuario(AbstractUser):
             or self.datos_personales_version != settings.VERSION_AVISO_DATOS
         )
 
+    def convenio_vigente(self):
+        """El convenio con que pide hoy, o None. Vencido no da descuento, pero la
+        cuenta sigue ligada: si la gerente amplía la vigencia, el descuento vuelve solo."""
+        if self.tipo_cliente == "convenio" and self.convenio and self.convenio.esta_vigente():
+            return self.convenio
+        return None
+
+    def convenio_vencido(self):
+        """El convenio de la cuenta si ya venció (para avisarle en su inicio), o None."""
+        if self.tipo_cliente == "convenio" and self.convenio and not self.convenio.esta_vigente():
+            return self.convenio
+        return None
+
     def save(self, *args, **kwargs):
         # El RUT siempre se guarda con el mismo formato: 15.234.678-9
         self.username = formatear_rut(self.username)

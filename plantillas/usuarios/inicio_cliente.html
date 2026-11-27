@@ -65,6 +65,20 @@
     </div>
   {% endif %}
 
+  {# Convenio vencido: la cuenta sigue ligada y pide como particular.      #}
+  {# Se va solo cuando la gerente renueva el convenio. Diseño: Elizabeth.  #}
+  {% with vencido=user.convenio_vencido %}
+    {% if vencido %}
+      <div class="aviso-receta" role="status">
+        <span class="aviso-receta__icono">{% include "iconos/alerta.svg" %}</span>
+        <div class="aviso-receta__texto">
+          <p class="aviso-receta__titulo">Tu convenio con {{ vencido.empresa }} venció el {{ vencido.vigente_hasta|date:"d/m/Y" }}</p>
+          <p class="aviso-receta__detalle">Mientras tu empresa no lo renueve, tus pedidos se cobran como particular. ¿Ya no trabajas ahí? <a class="aviso-receta__enlace" href="{% url 'usuarios:mi_cuenta' %}">Cámbialo en Mi cuenta</a>.</p>
+        </div>
+      </div>
+    {% endif %}
+  {% endwith %}
+
   {# ===================================================================== #}
   {# Tarjeta de perfil: ilustración según el tipo de cliente               #}
   {# tipo_cliente: "convenio", "empresa" o "particular" (lo envía la vista) #}

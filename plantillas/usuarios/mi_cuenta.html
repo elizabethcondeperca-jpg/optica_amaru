@@ -22,6 +22,8 @@
 {#   user: nombre, RUT (username), correo, tipo de cliente y convenio.     #}
 {#   form: telefono y domicilio (lo único que cambia el cliente aquí).     #}
 {#   empresa: DatosEmpresa del encargado (empresa sin convenio) o None.    #}
+{#   puede_cambiar_convenio: True para convenio y particular.              #}
+{#   form_codigo: código para ligar la cuenta a un convenio vigente.       #}
 {# El nombre, el RUT y el correo no se cambian aquí (el correo se verifica #}
 {# con código): para corregirlos, contacta a la óptica.                    #}
 {# ======================================================================= #}
@@ -62,6 +64,37 @@
     {% include "parciales/_campo_formulario.html" with campo=form.domicilio %}
     <button type="submit" class="boton boton--principal">Guardar cambios</button>
   </form>
+
+  {# ===================================================================== #}
+  {# Convenio: dejarlo (cambió de trabajo) o ingresar un código            #}
+  {# Si el convenio vence, la cuenta sigue ligada y pide como particular;  #}
+  {# al renovarse (la gerente amplía la vigencia) el descuento vuelve solo. #}
+  {# ===================================================================== #}
+  {% if puede_cambiar_convenio %}
+    <div class="tarjeta-cuenta">
+      <h3 class="tarjeta-cuenta__titulo">Convenio</h3>
+      {% if user.convenio %}
+        <p class="formulario__ayuda">
+          {{ user.convenio.empresa }} ·
+          {% if user.convenio.esta_vigente %}vigente hasta el {{ user.convenio.vigente_hasta|date:"d/m/Y" }}
+          {% else %}venció el {{ user.convenio.vigente_hasta|date:"d/m/Y" }}: tus pedidos se cobran como particular hasta que tu empresa lo renueve{% endif %}
+        </p>
+        <form method="post" class="formulario" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="dejar_convenio">
+          <p class="formulario__ayuda">¿Ya no trabajas en {{ user.convenio.empresa }}? Tu cuenta pasa a particular y conservas tus recetas y pedidos.</p>
+          <button type="submit" class="boton boton--secundario">Ya no tengo convenio</button>
+        </form>
+      {% endif %}
+      <form method="post" class="formulario" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="codigo_convenio">
+        <p class="formulario__ayuda">{% if user.convenio %}¿Te cambiaste a otra empresa con convenio?{% else %}¿Tu empresa tiene convenio con la óptica?{% endif %} Ingresa su código.</p>
+        {% include "parciales/_campo_formulario.html" with campo=form_codigo.codigo %}
+        <button type="submit" class="boton boton--principal">Usar este código</button>
+      </form>
+    </div>
+  {% endif %}
 
   {# ===================================================================== #}
   {# Seguridad y datos personales                                           #}

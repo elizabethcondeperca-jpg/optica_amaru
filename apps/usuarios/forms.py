@@ -12,6 +12,16 @@ from .models import Usuario
 from .validadores import normalizar_rut
 
 
+MENSAJE_CODIGO_CONVENIO = "El código de convenio no existe o ya no está vigente."
+
+
+def convenio_con_codigo(codigo):
+    """El convenio vigente con ese código (ya en mayúsculas), o None.
+    Lo usan el registro y "Mi cuenta" (views_cuenta.CodigoConvenioForm)."""
+    convenio = Convenio.objects.filter(codigo=codigo).first()
+    return convenio if convenio and convenio.esta_vigente() else None
+
+
 class RegistroForm(BaseUserCreationForm):
     """
     Valida los datos del registro de clientes.
@@ -204,15 +214,9 @@ class RegistroForm(BaseUserCreationForm):
             )
             return datos
 
-        # Busca un convenio con ese código.
-        # Si no encuentra ninguno, devuelve None.
-        convenio = Convenio.objects.filter(codigo=codigo).first()
-
-        if convenio is None or not convenio.esta_vigente():
-            self.add_error(
-                "codigo_convenio",
-                "El código de convenio no existe o ya no está vigente.",
-            )
+        convenio = convenio_con_codigo(codigo)
+        if convenio is None:
+            self.add_error("codigo_convenio", MENSAJE_CODIGO_CONVENIO)
             return datos
 
         # Asocia el convenio encontrado al usuario que prepara el formulario.
