@@ -670,7 +670,7 @@
    ============================================================================= */
 .barra-pedido {
   position: sticky;
-  bottom: 0;
+  bottom: var(--alto-creditos);       /* sobre la franja de abajo */
   z-index: 5;
   display: flex;
   align-items: center;

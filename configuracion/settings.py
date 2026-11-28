@@ -169,7 +169,11 @@ TEST_RUNNER = "apps.nucleo.pruebas.EjecutorPruebas"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "82"
+VERSION_ESTATICOS = "83"
+
+# Quién desarrolló la app: sale en la franja de abajo y en "Acerca de".
+# Iniciales del equipo (Jorge, Elizabeth y Guido).
+EQUIPO_DESARROLLO = "Grupo JEG"
 
 # =============================================================================
 # ENVÍO DE CORREOS (códigos de verificación y de recuperación de contraseña)

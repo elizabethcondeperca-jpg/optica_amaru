@@ -8,7 +8,7 @@
 .pagina-catalogo {
   min-height: 100vh;
   background: linear-gradient(180deg, var(--color-pantalla) 0%, var(--color-acento-suave) 100%);
-  padding-bottom: var(--espacio-grande);
+  padding-bottom: calc(var(--espacio-grande) + var(--alto-creditos));   /* + franja de abajo */
 }
 
 /* ---------- Encabezado: volver, logo y Aa+ ---------- */

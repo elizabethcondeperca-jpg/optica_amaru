@@ -1351,3 +1351,61 @@ html.filtro-luz-azul body::after {
 .menu-lateral__contador {
   margin-left: auto;
 }
+
+
+/* ---------- Franja de abajo (parciales/_creditos.html) ----------
+   Una línea delgada, fija abajo y siempre visible: © Óptica Amaru,
+   "Acerca de" y quién desarrolló la app. Usa los colores de la marca
+   (negro de día, claro de noche). Si no cabe, se corta con "…". */
+.creditos {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;                        /* bajo el menú lateral (20) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: var(--alto-creditos);
+  padding: 0 0.75rem env(safe-area-inset-bottom);
+  overflow: hidden;
+  background: var(--color-marca);
+  color: var(--color-marca-texto);
+  font-size: 0.6875rem;               /* 11 px: chiquita pero se lee */
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.creditos__enlace {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.creditos__enlace:hover {
+  color: var(--color-acento);
+}
+
+.creditos__punto {
+  opacity: 0.6;
+}
+
+/* En celulares muy angostos solo queda el nombre del grupo */
+@media (max-width: 359px) {
+  .creditos__largo {
+    display: none;
+  }
+}
+
+/* No sale al imprimir (recetas, órdenes de trabajo, informes) */
+@media print {
+  .creditos {
+    display: none;
+  }
+
+  body {
+    padding-bottom: 0;
+  }
+}
