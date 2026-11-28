@@ -196,7 +196,7 @@ class HorarioDeCitasPruebas(ClienteBase):
 
 
 class OperativoPruebas(ClienteBase):
-    """Operativo en terreno: lo programa la gerente y lo ve solo su convenio (HU07)."""
+    """Operativo en terreno: lo programa la gerente y el cliente NO agenda ahí (HU07)."""
 
     def setUp(self):
         super().setUp()
@@ -209,31 +209,21 @@ class OperativoPruebas(ClienteBase):
         self.operativo = Operativo.objects.create(convenio=self.convenio, dia=self.dia, desde=time(8, 0),
                                                   hasta=time(9, 0), lugar="Faena Norte", cupo=2)
 
-    def agendar_en_terreno(self, hora="08:00"):
-        url = reverse("pedidos:nueva_cita") + f"?operativo={self.operativo.pk}"
-        return self.client.post(url, {"para": "titular", "dia": self.dia.isoformat(), "hora": hora})
-
     def test_horas_del_operativo(self):
         self.assertEqual(self.operativo.horas(), ["08:00", "08:30"])
 
-    def test_agenda_en_terreno_hasta_llenar_el_cupo(self):
+    def test_el_cliente_del_convenio_agenda_solo_en_la_optica(self):
         respuesta = self.client.get(reverse("pedidos:nueva_cita"), {"operativo": self.operativo.pk})
-        self.assertEqual(respuesta.context["dias"][0]["horas"], ["08:00", "08:30"])
-        for _ in range(2):
-            self.assertRedirects(self.agendar_en_terreno(), reverse("pedidos:mis_citas"))
-        self.assertContains(self.agendar_en_terreno(), "ya no está disponible")
-        self.assertEqual(Cita.objects.filter(operativo=self.operativo).count(), 2)
-        self.assertIn("Lugar: Faena Norte", mail.outbox[-1].body)
-        # Las citas del operativo no ocupan horas en la óptica
-        self.assertEqual(Cita.objects.first().lugar, "Faena Norte")
-        self.assertEqual(len(dias_disponibles()[0]["horas"]), 18)
-
-    def test_otro_cliente_no_ve_el_operativo(self):
-        self.cliente.tipo_cliente, self.cliente.convenio = "particular", None
-        self.cliente.save()
-        self.assertEqual(self.client.get(reverse("pedidos:nueva_cita")).context["operativos"], [])
-        self.agendar_en_terreno()                       # el ?operativo se ignora: va a la óptica
-        self.assertFalse(Cita.objects.filter(operativo__isnull=False).exists())
+        self.assertNotContains(respuesta, "Faena Norte")
+        self.assertNotIn("operativos", respuesta.context)
+        # Aunque escriba ?operativo= en la dirección, la cita queda en la óptica
+        url = reverse("pedidos:nueva_cita") + f"?operativo={self.operativo.pk}"
+        hora = dias_disponibles()[0]["horas"][0]
+        datos = {"para": "titular", "dia": dias_disponibles()[0]["valor"], "hora": hora}
+        self.assertRedirects(self.client.post(url, datos), reverse("pedidos:mis_citas"))
+        cita = Cita.objects.get()
+        self.assertIsNone(cita.operativo)
+        self.assertEqual(cita.lugar, "Óptica Amaru")
 
     def test_la_gerente_programa_y_elimina(self):
         self.client.force_login(self.gerente)
@@ -246,9 +236,8 @@ class OperativoPruebas(ClienteBase):
         self.assertRedirects(self.client.post(url, {**datos, "hasta": "12:00"}), url)
         self.assertTrue(Operativo.objects.filter(lugar="Planta", creado_por=self.gerente).exists())
         # Con una cita agendada no se elimina; cancelada, sí (y se borra con él)
-        self.client.force_login(self.cliente)
-        self.agendar_en_terreno()
-        self.client.force_login(self.gerente)
+        Cita.objects.create(titular=self.cliente, para="Cliente", para_rut=self.cliente.username,
+                            operativo=self.operativo, dia=self.dia, hora=time(8, 0))
         eliminar = {"accion": "eliminar", "operativo": self.operativo.pk}
         self.assertContains(self.client.post(url, eliminar, follow=True), "tiene 1 cita(s)")
         Cita.objects.update(estado="cancelada")

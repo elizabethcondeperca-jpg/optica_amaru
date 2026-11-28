@@ -9,7 +9,6 @@ from django.utils import timezone
 
 from apps.convenios.models import Convenio
 from apps.pedidos.tests import ClienteConConvenio
-from apps.pedidos.views_citas import operativos_de
 
 from .models import Usuario
 
@@ -31,7 +30,6 @@ class PedidoConConvenioVencido(ClienteConConvenio):
     def test_vencido_no_da_descuento_y_al_renovarse_vuelve(self):
         Convenio.objects.filter(pk=self.convenio.pk).update(vigente_hasta=ayer())
         self.assertNotContains(self.resumen(), "Cubre Minera Norte")
-        self.assertEqual(operativos_de(Usuario.objects.get(pk=self.cliente.pk)), [])
 
         # La gerente amplía la vigencia: el mismo cliente recupera el descuento sin hacer nada
         Convenio.objects.filter(pk=self.convenio.pk).update(vigente_hasta=timezone.localdate())

@@ -29,13 +29,14 @@
 {#     hubo error, trae lo escrito y los errores.                          #}
 {# Crear (POST): los campos del form. Eliminar (POST): accion=eliminar y   #}
 {#   operativo=<id>. No elimina si tiene citas sin cancelar.               #}
-{# El cliente con convenio ve los operativos de su convenio al agendar.    #}
+{# Solo para el personal: el cliente no agenda en un operativo (la        #}
+{# empresa le manda a la óptica la lista de quienes se atienden).          #}
 {# ======================================================================= #}
 <section class="admin" aria-labelledby="titulo-operativos">
   <div class="admin__cabecera">
     <a href="{% url 'usuarios:inicio_gerencia' %}" class="admin__volver">{% include "iconos/flecha_izquierda.svg" %} Panel de gerencia</a>
     <h1 id="titulo-operativos" class="admin__titulo">Operativos en terreno</h1>
-    <p class="admin__intro">Días en que la óptica atiende dentro de una empresa con convenio. Solo sus trabajadores los ven al agendar su cita.</p>
+    <p class="admin__intro">Días en que la óptica atiende dentro de una empresa con convenio. Los clientes no los ven: se atiende a los trabajadores de la lista que envía la empresa.</p>
     <a href="{% url 'pedidos:horario_citas' %}" class="boton boton--secundario admin__accion">
       {% include "iconos/reloj.svg" %} Horario de la óptica
     </a>
