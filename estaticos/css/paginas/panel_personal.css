@@ -611,3 +611,38 @@ a.modulo:hover .modulo__entrar .icono {
     transition: none;
   }
 }
+
+/* =============================================================================
+   PENDIENTES (Atención diaria): otro color para lo que hay que atender
+   Al frente, un globito con el número; al reverso, oscuro con el número en ámbar.
+   ============================================================================= */
+.modulo__contador--pendiente {
+  min-width: 1.6rem;
+  background: #B45309;              /* ámbar fijo: se lee igual en modo oscuro */
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.modulo-giro--pendiente .modulo-reverso {
+  background:
+    radial-gradient(circle at 88% 12%, rgba(242, 180, 143, 0.16) 0 18%, transparent 18.5%),
+    radial-gradient(circle at 8% 105%, rgba(242, 180, 143, 0.1) 0 32%, transparent 32.5%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 12px),
+    linear-gradient(135deg, #1A1A1A 0%, #3A3330 100%);
+}
+
+.modulo-giro--pendiente .modulo-reverso__numero {
+  color: #F3B67A;
+}
+
+.modulo-giro--pendiente .modulo-reverso__numero .icono {
+  width: 3rem;
+  height: 3rem;
+}
+
+.modulo-reverso__extra {
+  position: relative;
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0.85;
+}

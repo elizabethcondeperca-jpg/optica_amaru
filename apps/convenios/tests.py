@@ -189,8 +189,8 @@ class PanelPruebas(GerenteTestCase):
 
     def test_panel_y_menu_llevan_a_convenios(self):
         respuesta = self.client.get(reverse("usuarios:inicio_gerencia"))
-        # Una vez en la tarjeta del panel y otra en el menú lateral.
-        self.assertContains(respuesta, f'href="{reverse("convenios:listado")}"', count=2)
+        # El frente y el reverso de la tarjeta del panel, y el menú lateral.
+        self.assertContains(respuesta, f'href="{reverse("convenios:listado")}"', count=3)
 
     def test_panel_ordenado_en_categorias_con_buscador(self):
         respuesta = self.client.get(reverse("usuarios:inicio_gerencia"))
@@ -198,12 +198,29 @@ class PanelPruebas(GerenteTestCase):
             self.assertContains(respuesta, categoria)
         self.assertContains(respuesta, 'id="buscar-panel"')
         self.assertContains(respuesta, "js/buscar_panel.js")
-        # Los números van al reverso de Catálogo y Cuentas del personal (solo el número)
-        self.assertContains(respuesta, "data-giro", count=2)
-        self.assertContains(respuesta, "modulo-reverso__numero", count=2)
+        # Se dan vuelta los 3 pendientes de Atención diaria, Catálogo, Convenios,
+        # Datos bancarios, Cuentas del personal y Datos de contacto
+        self.assertContains(respuesta, "data-giro", count=8)
+        self.assertContains(respuesta, "Datos bancarios")
+        self.assertContains(respuesta, "redes")           # Instagram, Facebook y Linktree
+        self.assertContains(respuesta, "modulo-giro--pendiente", count=3)
+        self.assertContains(respuesta, "Al día")          # sin lotes por revisar
         # El detalle está dentro de cada sección
         self.assertContains(self.client.get(reverse("catalogo:administrar")), "Sin stock")
         self.assertContains(self.client.get(reverse("personal:listado")), "Trabajadores")
+
+    def test_servicios_con_tarjetas_que_se_dan_vuelta(self):
+        respuesta = self.client.get(reverse("pedidos:opciones"))
+        self.assertContains(respuesta, "data-giro", count=3)
+        self.assertNotContains(respuesta, 'class="modulo__contador"')
+        self.assertContains(respuesta, "js/buscar_panel.js")
+
+    def test_panel_del_trabajador_con_pendientes_que_se_dan_vuelta(self):
+        self.client.force_login(crear_usuario("trabajador", "22.222.222-2"))
+        respuesta = self.client.get(reverse("usuarios:inicio_trabajador"))
+        self.assertContains(respuesta, "modulo-giro--pendiente", count=6)
+        self.assertContains(respuesta, "Sin citas hoy")
+        self.assertContains(respuesta, "js/buscar_panel.js")
 
     def test_el_menu_del_trabajador_no_lleva_a_convenios(self):
         self.client.force_login(crear_usuario("trabajador", "22.222.222-2"))

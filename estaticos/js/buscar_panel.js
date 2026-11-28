@@ -4,7 +4,9 @@
    tarjetas cuyo título, detalle o palabras parecidas (data-buscar) contienen
    lo escrito. Oculta las categorías que quedan vacías y avisa si no hay nada.
    No distingue mayúsculas ni tildes ("catalogo" encuentra "Catálogo").
-   También da vuelta las tarjetas con números (Catálogo y Cuentas del personal).
+   También da vuelta las tarjetas con números (data-giro). Este archivo lo
+   usan el panel de gerencia, el del trabajador y Servicios: si la página no
+   tiene buscador, solo se encarga de las tarjetas.
    ============================================================================= */
 
 /* ---------- Texto sin tildes y en minúscula ---------- */
@@ -49,7 +51,7 @@ if (campoBuscarPanel) {
   });
 }
 
-/* ---------- Tarjetas que se dan vuelta (Catálogo y Cuentas del personal)
+/* ---------- Tarjetas que se dan vuelta (las que tienen data-giro)
    Computador: al pasar el mouse se da vuelta y muestra su número; al salir,
    vuelve al frente. "Volver" pone el frente y ahí se queda, salvo que el mouse
    siga encima más de SEGUNDOS_ESPERA: entonces se da vuelta otra vez.

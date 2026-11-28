@@ -65,12 +65,22 @@ def pedidos_en_curso(usuario):
 
 @register.simple_tag
 def resumen_gerencia():
-    """Números del panel de gerencia: personal activo, armazones y sin stock."""
+    """Números del reverso de las tarjetas del panel de gerencia."""
+    from apps.contacto.models import DatosContacto
+    from apps.convenios.models import Convenio
+    from apps.pagos.models import DatosTransferencia
+
     armazones = list(Armazon.objects.filter(activo=True).prefetch_related("variantes"))
+    contacto = DatosContacto.obtener()
     return {
         "personal_activo": get_user_model().objects.exclude(rol="cliente").filter(is_active=True).count(),
         "armazones_visibles": len(armazones),
         "armazones_sin_stock": sum(1 for a in armazones if not a.tiene_stock()),
+        "convenios": Convenio.objects.count(),
+        "cuentas_bancarias": DatosTransferencia.activas().count(),
+        # Redes que tienen algo escrito: Instagram, Facebook y Linktree
+        "redes": sum(1 for red in (contacto.instagram_usuario, contacto.facebook_enlace,
+                                   contacto.linktree_enlace) if red),
     }
 
 
