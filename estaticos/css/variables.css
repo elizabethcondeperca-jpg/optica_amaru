@@ -6,6 +6,9 @@
    ============================================================================= */
 
 :root {
+  /* ---------- Franja de abajo (© y Acerca de, parciales/_creditos.html) ---------- */
+  --alto-creditos: 1.5rem;
+
   /* ---------- Colores principales ---------- */
   --color-fondo: #F7F2EF;
   --color-pantalla: #FFFFFF;

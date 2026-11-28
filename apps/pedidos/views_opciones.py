@@ -1,6 +1,12 @@
-"""Cristales, tratamientos, laboratorios y garantías que edita la gerente.
+"""Servicios de la óptica: cristales, tratamientos, laboratorios y garantías que edita la gerente.
 
-    personal/opciones/                      la lista, con "Agregar laboratorio"
+Es un mini menú para no llenar el panel de gerencia: la entrada muestra tres
+partes y cada una tiene su página.
+
+    personal/opciones/                      Servicios: Lentes, Laboratorios y Garantía
+    personal/opciones/lentes/               cristales y tratamientos
+    personal/opciones/laboratorios/         laboratorios, con "Agregar laboratorio"
+    personal/opciones/garantia/             las garantías de la óptica
     personal/opciones/nueva/?tipo=cristal   agregar un cristal o tratamiento
     personal/opciones/<pk>/editar/          editar nombre, detalle, precio y plazo
     personal/opciones/garantias/nueva/      agregar una garantía de la óptica
@@ -68,8 +74,40 @@ class PoliticaGarantiaForm(forms.ModelForm):
         return meses
 
 
+# Página de cada tipo, para volver a ella después de guardar o desactivar
+PAGINA_DE = {"opcion": "pedidos:opciones_lentes", "laboratorio": "pedidos:opciones_laboratorios",
+             "garantia": "pedidos:opciones_garantias"}
+
+
 @solo_gerente
-def lista_opciones(request):
+def inicio_opciones(request):
+    """Servicios: las tres partes con cuántos activos tiene cada una."""
+    return render(request, "opciones/inicio.html", {
+        "lentes": OpcionLente.objects.filter(activo=True).count(),
+        "laboratorios": Laboratorio.objects.filter(activo=True).count(),
+        "garantias": PoliticaGarantia.objects.filter(activa=True).count(),
+    })
+
+
+@solo_gerente
+def lentes(request):
+    """Cristales y tratamientos, cada uno con Editar y Desactivar."""
+    opciones_lente = OpcionLente.objects.all()
+    return render(request, "opciones/lentes.html", {
+        "secciones": [("Cristales", "cristal", [o for o in opciones_lente if o.tipo == "cristal"]),
+                      ("Tratamientos", "tratamiento", [o for o in opciones_lente if o.tipo == "tratamiento"])],
+    })
+
+
+@solo_gerente
+def garantias(request):
+    """Las garantías de la óptica."""
+    return render(request, "opciones/garantias.html", {"politicas": PoliticaGarantia.objects.all()})
+
+
+@solo_gerente
+def laboratorios(request):
+    """Los laboratorios. POST con "nombre": agrega uno."""
     if request.method == "POST":                 # agregar laboratorio
         nombre = request.POST.get("nombre", "").strip()[:100]
         if not nombre:
@@ -79,15 +117,8 @@ def lista_opciones(request):
         else:
             Laboratorio.objects.create(nombre=nombre)
             messages.success(request, f"Agregaste el laboratorio {nombre}.")
-        return redirect("pedidos:opciones")
-
-    opciones_lente = OpcionLente.objects.all()
-    return render(request, "opciones/lista.html", {
-        "secciones": [("Cristales", "cristal", [o for o in opciones_lente if o.tipo == "cristal"]),
-                      ("Tratamientos", "tratamiento", [o for o in opciones_lente if o.tipo == "tratamiento"])],
-        "laboratorios": Laboratorio.objects.all(),
-        "politicas": PoliticaGarantia.objects.all(),
-    })
+        return redirect("pedidos:opciones_laboratorios")
+    return render(request, "opciones/laboratorios.html", {"laboratorios": Laboratorio.objects.all()})
 
 
 @solo_gerente
@@ -98,7 +129,7 @@ def formulario_opcion(request, pk=None):
     if form.is_valid():
         guardada = form.save()
         messages.success(request, f"Se guardó {guardada}.")
-        return redirect("pedidos:opciones")
+        return redirect("pedidos:opciones_lentes")
     return render(request, "opciones/opcion.html", {"form": form, "opcion": opcion})
 
 
@@ -109,8 +140,8 @@ def formulario_garantia(request, pk=None):
     if form.is_valid():
         guardada = form.save()
         messages.success(request, f"Se guardó la garantía {guardada}.")
-        return redirect("pedidos:opciones")
-    return render(request, "opciones/opcion.html", {"form": form, "opcion": politica})
+        return redirect("pedidos:opciones_garantias")
+    return render(request, "opciones/opcion.html", {"form": form, "opcion": politica, "es_garantia": True})
 
 
 @solo_gerente
@@ -120,9 +151,9 @@ def cambiar_estado(request, modelo, pk):
     clase, campo = {"opcion": (OpcionLente, "activo"), "laboratorio": (Laboratorio, "activo"),
                     "garantia": (PoliticaGarantia, "activa")}.get(modelo, (None, None))
     if clase is None:
-        return redirect("pedidos:opciones")
+        return redirect("pedidos:opciones")                      # tipo desconocido: a Servicios
     objeto = get_object_or_404(clase, pk=pk)
     setattr(objeto, campo, not getattr(objeto, campo))
     objeto.save(update_fields=[campo])
     messages.success(request, f"Se {'activó' if getattr(objeto, campo) else 'desactivó'} {objeto}.")
-    return redirect("pedidos:opciones")
+    return redirect(PAGINA_DE[modelo])

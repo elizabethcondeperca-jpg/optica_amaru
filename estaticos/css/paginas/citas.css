@@ -617,3 +617,44 @@
   flex: 0 0 auto;
   width: auto;
 }
+
+/* ---------- Agenda: cancelar una cita (se abre para confirmar) ---------- */
+.agenda__cancelar {
+  grid-column: 1 / -1;
+}
+
+.agenda__cancelar summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--color-error);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.agenda__cancelar summary::-webkit-details-marker {
+  display: none;
+}
+
+.agenda__cancelar summary .icono {
+  width: 14px;
+  height: 14px;
+}
+
+.agenda__confirmar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-error);
+  border-radius: var(--radio-campo);
+  background: var(--color-error-fondo);
+}
+
+.agenda__confirmar p {
+  margin: 0;
+  font-size: 0.875rem;
+}

@@ -17,14 +17,14 @@ De la gerente:
 Horario: de lunes a viernes sin feriados, de 10:00 a 18:30, cada 30
 minutos, con una cita por hora. Se puede agendar desde mañana y hasta 30 días después, menos
 los días y horas que desactivó la gerente (HoraBloqueada).
-Operativo en terreno: el cliente con convenio ve los de su convenio y puede
-agendar ahí (citas/nueva/?operativo=<id>), hasta "cupo" citas por hora.
+Operativo en terreno: lo programa la gerente y es solo para el personal. El
+cliente NO agenda ahí: la empresa le manda a la óptica la lista de quienes se
+atienden (reunión de validación, 06-10-2026). El cliente agenda solo en la óptica.
 Al agendar le llega un correo con el día y la hora.
 
 Modelos: Cita, HoraBloqueada y Operativo (apps/recetas/models.py).
 """
 
-from collections import Counter
 from datetime import date, datetime, time, timedelta
 
 from django import forms
@@ -98,22 +98,6 @@ def dias_disponibles():
 
 def dia_para_elegir(dia, horas):
     return {"valor": dia.isoformat(), "texto": texto_dia(dia), "corto": f"{texto_dia(dia)[:3]} {dia.day}", "horas": horas}
-
-
-def operativos_de(usuario):
-    """Los próximos operativos en terreno de su convenio (dentro de lo que se puede agendar)."""
-    if usuario.convenio_vigente() is None:
-        return []
-    hoy = timezone.localdate()
-    return list(Operativo.objects.filter(convenio_id=usuario.convenio_id, dia__gt=hoy,
-                                         dia__lte=hoy + timedelta(days=DIAS_ADELANTE)))
-
-
-def dias_del_operativo(operativo):
-    """El día del operativo con sus horas que aún tienen cupo (lista vacía si se llenó)."""
-    tomadas = Counter(hhmm(h) for h in operativo.citas.filter(estado="agendada").values_list("hora", flat=True))
-    libres = [h for h in operativo.horas() if tomadas[h] < operativo.cupo]
-    return [dia_para_elegir(operativo.dia, libres)] if libres else []
 
 
 def calendario(dias):
@@ -206,10 +190,8 @@ def mis_citas(request):
 
 @solo_clientes
 def nueva_cita(request):
-    # Dónde: en la óptica o en un operativo en terreno de su convenio (?operativo=<id>)
-    operativos = operativos_de(request.user)
-    operativo = next((o for o in operativos if str(o.pk) == request.GET.get("operativo")), None)
-    dias = dias_del_operativo(operativo) if operativo else dias_disponibles()
+    """El cliente agenda su examen visual en la óptica (los operativos en terreno no se agendan aquí)."""
+    dias = dias_disponibles()
     # Empresa sin convenio: agenda para sus trabajadores, no para cargas familiares
     es_empresa = request.user.tipo_cliente == "empresa"
     cargas = [] if es_empresa else list(request.user.beneficiarios.all())
@@ -254,7 +236,7 @@ def nueva_cita(request):
             # ponytail: si dos clientes envían la misma hora en el mismo instante, ambos pasan la
             # revisión de arriba; si llega a pasar, bloquear la fila con select_for_update.
             cita = Cita.objects.create(titular=request.user, beneficiario=carga, para=para_nombre, para_rut=para_rut,
-                                       operativo=operativo, dia=date.fromisoformat(dia), hora=time.fromisoformat(hora))
+                                       dia=date.fromisoformat(dia), hora=time.fromisoformat(hora))
             if request.user.email:
                 correos.enviar("Tu cita en Óptica Amaru", "correos/cita.txt", {"cita": cita}, request.user.email)
             messages.success(request, f"Listo, te esperamos el {cita.dia_texto} a las {hora} en {cita.lugar}.")
@@ -263,8 +245,6 @@ def nueva_cita(request):
     return render(request, "citas/nueva.html", {
         "dias": dias,
         "calendario": calendario(dias),
-        "operativos": operativos,
-        "operativo": operativo,
         "cargas": cargas,
         "trabajadores": trabajadores,
         "es_empresa": es_empresa,
@@ -291,6 +271,10 @@ def agenda(request):
             cita.registrada_por = request.user
             cita.save(update_fields=["estado", "registrada_por"])
             messages.success(request, f"Cita {cita.numero}: {cita.estado_texto.lower()}.")
+            # Si la canceló la óptica, se le avisa a quien la agendó
+            if estado == "cancelada" and cita.titular.email:
+                correos.enviar("Cancelamos tu cita · Óptica Amaru", "correos/cita_cancelada.txt", {"cita": cita},
+                               cita.titular.email)
         return redirect("pedidos:agenda")
 
     hoy = timezone.localdate()

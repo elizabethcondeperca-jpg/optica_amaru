@@ -40,7 +40,15 @@ def listado_cuentas(request):
     if estado in ("activa", "inactiva"):
         cuentas = cuentas.filter(is_active=estado == "activa")
 
-    contexto = {"cuentas": cuentas, "roles": ROLES_PERSONAL, "rol": rol, "estado": estado}
+    # Números de todo el personal (sin filtros), arriba de la lista
+    todas = cuentas_personal()
+    cifras = {
+        "activas": todas.filter(is_active=True).count(),
+        "inactivas": todas.filter(is_active=False).count(),
+        "trabajadores": todas.filter(is_active=True, rol="trabajador").count(),
+        "gerentes": todas.filter(is_active=True, rol="gerente").count(),
+    }
+    contexto = {"cuentas": cuentas, "cifras": cifras, "roles": ROLES_PERSONAL, "rol": rol, "estado": estado}
     return render(request, "personal/listado_cuentas.html", contexto)
 
 

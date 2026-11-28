@@ -45,6 +45,14 @@
     </div>
   </div>
 
+  {# Números del catálogo completo (views.administrar, cifras) #}
+  <div class="cifras" aria-label="Catálogo en números">
+    <div class="cifra"><strong>{{ cifras.productos }}</strong><span>Productos</span></div>
+    <div class="cifra"><strong>{{ cifras.a_la_venta }}</strong><span>A la venta</span></div>
+    <div class="cifra cifra--exito"><strong>{{ cifras.con_stock }}</strong><span>Con stock</span></div>
+    <div class="cifra{% if cifras.sin_stock %} cifra--aviso{% endif %}"><strong>{{ cifras.sin_stock }}</strong><span>Sin stock</span></div>
+  </div>
+
   {# ===================================================================== #}
   {# Filtros: buscar, tipo, estado y stock · method="get"                  #}
   {# ===================================================================== #}

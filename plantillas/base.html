@@ -44,10 +44,11 @@
     {% block contenido %}{% endblock %}
   </main>
 
-  {# ===== Pie de página ===== #}
-  {% block pie %}
-    {% include "parciales/_pie.html" %}
-  {% endblock %}
+  {# ===== Pie de página propio de cada página (opcional) ===== #}
+  {% block pie %}{% endblock %}
+
+  {# ===== Franja de abajo: siempre visible en todas las páginas ===== #}
+  {% include "parciales/_creditos.html" %}
 
   {# ===== Scripts ===== #}
   <script src="{% static 'js/principal.js' %}?v={{ version }}"></script>

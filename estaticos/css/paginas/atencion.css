@@ -1008,9 +1008,14 @@
    COMPUTADOR DE LA ÓPTICA
    ============================================================================= */
 @media (min-width: 640px) {
+  /* Tablet: quién es arriba (ancho completo); la fecha y el botón abajo, lado a lado */
   .fila-receta {
-    grid-template-columns: 1fr 17rem 11rem;
+    grid-template-columns: minmax(0, 1fr) 11rem;
     align-items: center;
+  }
+
+  .fila-receta__datos {
+    grid-column: 1 / -1;
   }
 
   .fila-receta--cerrada {
@@ -1055,6 +1060,17 @@
 
   .pedido-del-lote__acciones .responder {
     flex-direction: column;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* Computador: quién es, la fecha y el botón en una sola fila */
+  .fila-receta {
+    grid-template-columns: minmax(0, 1fr) 17rem 11rem;
+  }
+
+  .fila-receta__datos {
+    grid-column: auto;
   }
 }
 
@@ -1226,4 +1242,116 @@
 
 .pago-cliente--vencido .icono {
   color: var(--color-error);
+}
+
+/* =============================================================================
+   COPIAR LA GRADUACIÓN (parciales/_graduacion.html): detalle del pedido del
+   personal y Recetas por revisar
+   ============================================================================= */
+.graduacion {
+  grid-column: 1 / -1;
+  margin-top: 0.6rem;
+}
+
+.graduacion summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--color-naranja-oscuro);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.graduacion summary::-webkit-details-marker {
+  display: none;
+}
+
+.graduacion summary .icono {
+  width: 16px;
+  height: 16px;
+}
+
+.graduacion__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding: 0.75rem;
+  border: 1.5px solid var(--color-borde-campo);
+  border-radius: var(--radio-campo);
+  background: var(--color-pantalla);
+}
+
+.graduacion__ayuda {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+.graduacion__tabla {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0.3rem;
+  table-layout: fixed;
+}
+
+.graduacion__tabla th {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-texto-suave);
+  text-align: center;
+}
+
+.graduacion__tabla th[scope="row"] {
+  width: 2.2rem;
+  color: var(--color-naranja-oscuro);
+}
+
+.graduacion__campo {
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.15rem;
+  border: 1.5px solid var(--color-borde-campo);
+  border-radius: 8px;
+  background: var(--color-pantalla);
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* Sin las flechitas del número: en la columna angosta tapan el valor (-1.75) */
+.graduacion__campo {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.graduacion__campo::-webkit-inner-spin-button,
+.graduacion__campo::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.graduacion__campo:focus {
+  border-color: var(--color-coral);
+  outline: none;
+}
+
+.graduacion__dp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.graduacion__dp .graduacion__campo {
+  max-width: 6rem;
+}
+
+.graduacion .boton-pequeno {
+  align-self: flex-end;
 }

@@ -163,6 +163,14 @@ class GraduacionPruebas(RecetasPorRevisarPruebas):
     def test_no_redirige_a_otro_sitio(self):
         self.assertRedirects(self.guardar(volver="https://malo.example/"), reverse("recetas:por_revisar"))
 
+    def test_el_formulario_sale_en_recetas_por_revisar_con_lo_guardado(self):
+        respuesta = self.client.get(reverse("recetas:por_revisar"))
+        self.assertContains(respuesta, "Copiar la graduación")
+        self.guardar()
+        respuesta = self.client.get(reverse("recetas:por_revisar"))
+        self.assertContains(respuesta, "Editar la graduación")
+        self.assertContains(respuesta, 'name="od_esfera" value="-1.75"')
+
 
 
 class GraduacionEnLaOrdenPruebas(ConDatosDelScript):

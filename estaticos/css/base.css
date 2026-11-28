@@ -12,6 +12,8 @@
 
 body {
   margin: 0;
+  /* Espacio para la franja de abajo (.creditos), que queda fija */
+  padding-bottom: var(--alto-creditos);
   background: var(--color-fondo);
   color: var(--color-texto);
   font-family: var(--fuente-texto);

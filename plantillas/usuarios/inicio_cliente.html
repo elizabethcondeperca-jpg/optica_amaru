@@ -69,11 +69,14 @@
   {# Se va solo cuando la gerente renueva el convenio. Diseño: Elizabeth.  #}
   {% with vencido=user.convenio_vencido %}
     {% if vencido %}
-      <div class="aviso-receta" role="status">
-        <span class="aviso-receta__icono">{% include "iconos/alerta.svg" %}</span>
-        <div class="aviso-receta__texto">
-          <p class="aviso-receta__titulo">Tu convenio con {{ vencido.empresa }} venció el {{ vencido.vigente_hasta|date:"d/m/Y" }}</p>
-          <p class="aviso-receta__detalle">Mientras tu empresa no lo renueve, tus pedidos se cobran como particular. ¿Ya no trabajas ahí? <a class="aviso-receta__enlace" href="{% url 'usuarios:mi_cuenta' %}">Cámbialo en Mi cuenta</a>.</p>
+      {# Informativo (ámbar), no de error: el cliente puede seguir pidiendo.  #}
+      {# No se cierra: se va solo al renovarse o al cambiarlo en Mi cuenta.   #}
+      <div class="aviso-convenio" role="status">
+        <span class="aviso-convenio__icono">{% include "iconos/info.svg" %}</span>
+        <div class="aviso-convenio__texto">
+          <p class="aviso-convenio__titulo">Tu convenio con {{ vencido.empresa }} venció</p>
+          <p class="aviso-convenio__detalle">Venció el {{ vencido.vigente_hasta|date:"d/m/Y" }}. Mientras tu empresa no lo renueve, tus pedidos se cobran como particular. ¿Ya no trabajas ahí?</p>
+          <a class="aviso-convenio__boton" href="{% url 'usuarios:mi_cuenta' %}">Cámbialo en Mi cuenta {% include "iconos/flecha_derecha.svg" %}</a>
         </div>
       </div>
     {% endif %}

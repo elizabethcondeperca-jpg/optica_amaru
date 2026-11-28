@@ -9,7 +9,7 @@
 .pagina-cliente {
   min-height: 100vh;
   background: linear-gradient(180deg, var(--color-pantalla) 0%, var(--color-superficie) 100%);
-  padding-bottom: var(--espacio-grande);
+  padding-bottom: calc(var(--espacio-grande) + var(--alto-creditos));   /* + franja de abajo */
 }
 
 /* ---------- Contenido ---------- */
@@ -555,3 +555,74 @@ html.modo-nocturno .carrusel {
 }
 
 
+
+/* =============================================================================
+   AVISO DE CONVENIO VENCIDO (informativo, color ámbar)
+   No es un error: el cliente puede seguir pidiendo, pero como particular.
+   ============================================================================= */
+.aviso-convenio {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-aviso);
+  border-left-width: 5px;
+  border-radius: var(--radio-campo);
+  background: var(--color-aviso-fondo);
+  color: var(--color-texto);
+}
+
+.aviso-convenio__icono {
+  color: var(--color-aviso);
+}
+
+.aviso-convenio__icono .icono {
+  width: 22px;
+  height: 22px;
+}
+
+.aviso-convenio__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.aviso-convenio__titulo {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-aviso);
+}
+
+.aviso-convenio__detalle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* Enlace a Mi cuenta con forma de botón pequeño */
+.aviso-convenio__boton {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+  padding: 0.4rem 0.8rem;
+  border: 1.5px solid var(--color-aviso);
+  border-radius: 999px;
+  color: var(--color-aviso);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.aviso-convenio__boton:hover {
+  background: var(--color-aviso);
+  color: var(--color-aviso-fondo);
+}
+
+.aviso-convenio__boton .icono {
+  width: 16px;
+  height: 16px;
+}

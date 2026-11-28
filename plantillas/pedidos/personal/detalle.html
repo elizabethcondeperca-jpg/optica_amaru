@@ -425,6 +425,7 @@
           {% elif receta.revisada_por %}
             <p class="tarjeta-atencion__nota">La revisó {{ receta.revisada_por }} el {{ receta.revisada_el }}.</p>
           {% endif %}
+          {% include "parciales/_graduacion.html" with receta=receta volver=request.path %}
         {% else %}
           <p class="tarjeta-atencion__texto">El cliente no tiene receta cargada en la app.</p>
         {% endif %}

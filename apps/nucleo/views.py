@@ -1,6 +1,6 @@
 """Vistas generales del sitio."""
 
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 
 
 def redirigir_inicio(request):
@@ -17,3 +17,12 @@ def redirigir_inicio(request):
         "gerente": "usuarios:inicio_gerencia",
     }
     return redirect(destinos.get(request.user.rol, "usuarios:ingresar"))
+
+
+def acerca(request):
+    """
+    Acerca de la app: qué es, qué se puede hacer, para quién es y cómo
+    cuida los datos (Ley N° 21.719). Se abre desde la franja de abajo,
+    con o sin sesión.
+    """
+    return render(request, "nucleo/acerca.html")

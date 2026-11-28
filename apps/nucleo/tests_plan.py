@@ -84,7 +84,9 @@ class PlanConScript(ConDatosDelScript):
                          {"accion": "datos", "boleta": "B-102030", "notas": "Cliente pide aviso por WhatsApp"})
         pedido = Pedido.objects.get(pk=13)
         self.assertEqual(pedido.boleta, "B-102030")
-        self.assertEqual(pedido.historial.last().texto, "Datos del pedido actualizados")
+        # El último que se registró (por id): el pedido de muestra OA-0013 es de "hoy a
+        # las 10:15", así que antes de esa hora quedaría después si se ordena por fecha.
+        self.assertEqual(pedido.historial.order_by("-id").first().texto, "Datos del pedido actualizados")
 
     def test_cp21_historial_con_los_cuatro_tipos_y_filtro(self):
         """CP-21 (HU18): historial con pedido, cita, retiro y reclamo, y su filtro."""
