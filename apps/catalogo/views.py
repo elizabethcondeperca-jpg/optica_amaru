@@ -72,8 +72,18 @@ def administrar(request):
     if q:
         armazones = armazones.filter(modelo__icontains=q)
 
+    # Números del catálogo completo (sin filtros), arriba de la lista
+    todos = list(Armazon.objects.annotate(stock_total=Coalesce(Sum("variantes__stock"), 0)))
+    cifras = {
+        "productos": len(todos),
+        "a_la_venta": sum(1 for a in todos if a.activo),
+        "con_stock": sum(1 for a in todos if a.activo and a.stock_total > 0),
+        "sin_stock": sum(1 for a in todos if a.activo and a.stock_total == 0),
+    }
+
     contexto = {
         "armazones": armazones,
+        "cifras": cifras,
         "tipos": Armazon.TIPOS_USO,
         "tipo": tipo,
         "estado": estado,

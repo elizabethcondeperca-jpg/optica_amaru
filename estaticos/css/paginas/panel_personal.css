@@ -487,3 +487,102 @@ a.modulo:hover .modulo__entrar .icono {
 .categoria-panel .panel-inicio__subtitulo {
   margin: 0;
 }
+
+/* =============================================================================
+   TARJETAS QUE SE DAN VUELTA SOLAS (Catálogo y Cuentas del personal)
+   Las dos caras ocupan la misma celda. El reverso es solo un número grande y
+   una palabra (el detalle está dentro de la sección). js/buscar_panel.js
+   ============================================================================= */
+.modulo-giro {
+  position: relative;
+  display: grid;
+  perspective: 1000px;
+}
+
+.modulo-giro[hidden] {
+  display: none;
+}
+
+.modulo-giro > .modulo,
+.modulo-reverso {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 0.6s ease;
+}
+
+.modulo-reverso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: var(--espacio-medio);
+  border-radius: var(--radio-borde);
+  background: linear-gradient(135deg, var(--color-coral) 0%, var(--color-naranja-logo) 100%);
+  color: #FFFFFF;
+  text-decoration: none;
+  transform: rotateY(180deg);
+}
+
+.modulo-giro--vuelta > .modulo {
+  transform: rotateY(-180deg);
+}
+
+.modulo-giro--vuelta .modulo-reverso {
+  transform: rotateY(0deg);
+}
+
+.modulo-reverso__numero {
+  font-family: var(--fuente-titulos);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.modulo-reverso__palabra {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* "Volver": solo cuando se ve el reverso, abajo a la derecha */
+.modulo-giro__volver {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border: 1.5px solid #FFFFFF;
+  border-radius: 999px;
+  background: transparent;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.modulo-giro__volver[hidden] {
+  display: none;
+}
+
+.modulo-giro__volver:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.modulo-giro__volver .icono {
+  width: 14px;
+  height: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modulo-giro > .modulo,
+  .modulo-reverso {
+    transition: none;
+  }
+}

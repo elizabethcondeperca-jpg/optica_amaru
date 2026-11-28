@@ -59,29 +59,9 @@
     </div>
   </div>
 
-  {# ===================================================================== #}
-  {# Resumen en números                                                     #}
-  {# TEMPORAL: lo calcula la etiqueta resumen_gerencia (panel_temporal.py): #}
-  {# personal_activo, armazones_visibles y armazones_sin_stock.            #}
-  {# PENDIENTE (backend · Jorge): enviarlo desde la vista inicio_gerencia. #}
-  {# ===================================================================== #}
+  {# Los números del resumen van al reverso de Catálogo y Cuentas del     #}
+  {# personal (solo el número). El detalle está dentro de cada sección.   #}
   {% resumen_gerencia as resumen %}
-  {% if resumen %}
-    <div class="resumen" aria-label="Resumen">
-      <div class="resumen__dato">
-        <span class="resumen__numero">{{ resumen.personal_activo }}</span>
-        <span class="resumen__texto">Cuentas del personal activas</span>
-      </div>
-      <div class="resumen__dato">
-        <span class="resumen__numero">{{ resumen.armazones_visibles }}</span>
-        <span class="resumen__texto">Armazones en el catálogo</span>
-      </div>
-      <div class="resumen__dato{% if resumen.armazones_sin_stock %} resumen__dato--aviso{% endif %}">
-        <span class="resumen__numero">{{ resumen.armazones_sin_stock }}</span>
-        <span class="resumen__texto">Armazones sin stock</span>
-      </div>
-    </div>
-  {% endif %}
 
   {# ===================================================================== #}
   {# Módulos de la gerencia, ordenados en 4 categorías                      #}
@@ -140,12 +120,22 @@
   <div class="categoria-panel" data-categoria>
     <h2 class="panel-inicio__subtitulo" id="categoria-ventas">Ventas</h2>
     <nav class="modulos" aria-labelledby="categoria-ventas">
-      <a href="{% url 'catalogo:administrar' %}" class="modulo" data-buscar="catálogo armazones armazón lentes marcos fotos colores tallas stock precio productos">            {# HU35 · Ciclo 1 #}
-        <span class="modulo__icono">{% include "iconos/gafas.svg" %}</span>
-        <span class="modulo__titulo">Catálogo</span>
-        <span class="modulo__detalle">Agrega armazones con sus fotos, colores, tallas, precios y stock.</span>
-        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-      </a>
+      {# Tarjeta que se da vuelta sola cada unos segundos y muestra su número (js/buscar_panel.js) #}
+      <div class="modulo-giro" data-giro>
+        <a href="{% url 'catalogo:administrar' %}" class="modulo" data-buscar="catálogo armazones armazón lentes marcos fotos colores tallas stock precio productos">            {# HU35 · Ciclo 1 #}
+          <span class="modulo__icono">{% include "iconos/gafas.svg" %}</span>
+          <span class="modulo__titulo">Catálogo</span>
+          <span class="modulo__detalle">Agrega armazones con sus fotos, colores, tallas, precios y stock.</span>
+          <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+        </a>
+        <a href="{% url 'catalogo:administrar' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__numero">{{ resumen.armazones_visibles }}</span>
+          <span class="modulo-reverso__palabra">productos</span>
+        </a>
+        <button type="button" class="modulo-giro__volver" aria-label="Volver a Catálogo" hidden>
+          {% include "iconos/girar.svg" %} Volver
+        </button>
+      </div>
 
       {# Servicios: un mini menú con Lentes, Laboratorios y Garantía (views_opciones) #}
       <a href="{% url 'pedidos:opciones' %}" class="modulo" data-buscar="servicios cristales tratamientos precio precios laboratorios garantía plazo antirreflejo">
@@ -175,12 +165,22 @@
   <div class="categoria-panel" data-categoria>
     <h2 class="panel-inicio__subtitulo" id="categoria-cuentas">Cuentas</h2>
     <nav class="modulos" aria-labelledby="categoria-cuentas">
-      <a href="{% url 'personal:listado' %}" class="modulo" data-buscar="personal trabajadores trabajador empleados usuarios cuentas crear contraseña">                {# HU20-HU23 · Ciclo 1 #}
-        <span class="modulo__icono">{% include "iconos/usuario.svg" %}</span>
-        <span class="modulo__titulo">Cuentas del personal</span>
-        <span class="modulo__detalle">Crea, edita y desactiva las cuentas de quienes trabajan en la óptica.</span>
-        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-      </a>
+      {# Tarjeta que se da vuelta sola cada unos segundos y muestra su número (js/buscar_panel.js) #}
+      <div class="modulo-giro" data-giro>
+        <a href="{% url 'personal:listado' %}" class="modulo" data-buscar="personal trabajadores trabajador empleados usuarios cuentas crear contraseña">                {# HU20-HU23 · Ciclo 1 #}
+          <span class="modulo__icono">{% include "iconos/usuario.svg" %}</span>
+          <span class="modulo__titulo">Cuentas del personal</span>
+          <span class="modulo__detalle">Crea, edita y desactiva las cuentas de quienes trabajan en la óptica.</span>
+          <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+        </a>
+        <a href="{% url 'personal:listado' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__numero">{{ resumen.personal_activo }}</span>
+          <span class="modulo-reverso__palabra">activas</span>
+        </a>
+        <button type="button" class="modulo-giro__volver" aria-label="Volver a Cuentas del personal" hidden>
+          {% include "iconos/girar.svg" %} Volver
+        </button>
+      </div>
 
       <a href="{% url 'personal:correo_cliente' %}" class="modulo" data-buscar="correo email cliente cambiar acceso perdió empresa encargado">         {# cuenta que perdió su correo #}
         <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>

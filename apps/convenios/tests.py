@@ -198,6 +198,12 @@ class PanelPruebas(GerenteTestCase):
             self.assertContains(respuesta, categoria)
         self.assertContains(respuesta, 'id="buscar-panel"')
         self.assertContains(respuesta, "js/buscar_panel.js")
+        # Los números van al reverso de Catálogo y Cuentas del personal (solo el número)
+        self.assertContains(respuesta, "data-giro", count=2)
+        self.assertContains(respuesta, "modulo-reverso__numero", count=2)
+        # El detalle está dentro de cada sección
+        self.assertContains(self.client.get(reverse("catalogo:administrar")), "Sin stock")
+        self.assertContains(self.client.get(reverse("personal:listado")), "Trabajadores")
 
     def test_el_menu_del_trabajador_no_lleva_a_convenios(self):
         self.client.force_login(crear_usuario("trabajador", "22.222.222-2"))

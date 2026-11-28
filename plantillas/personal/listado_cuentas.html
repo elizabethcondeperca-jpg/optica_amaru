@@ -41,6 +41,14 @@
     </a>
   </div>
 
+  {# Números de todo el personal (views.listado_cuentas, cifras) #}
+  <div class="cifras" aria-label="Personal en números">
+    <div class="cifra cifra--exito"><strong>{{ cifras.activas }}</strong><span>Activas</span></div>
+    <div class="cifra"><strong>{{ cifras.inactivas }}</strong><span>Inactivas</span></div>
+    <div class="cifra"><strong>{{ cifras.trabajadores }}</strong><span>Trabajadores</span></div>
+    <div class="cifra"><strong>{{ cifras.gerentes }}</strong><span>Gerencia</span></div>
+  </div>
+
   {# ===================================================================== #}
   {# Filtros por rol y estado (HU23) · method="get"                        #}
   {# ===================================================================== #}
