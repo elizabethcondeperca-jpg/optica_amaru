@@ -24,7 +24,7 @@ class OpcionesPruebas(TestCase):
     def test_agregar_editar_y_desactivar_un_cristal(self):
         datos = {"tipo": "cristal", "nombre": "Ocupacional", "detalle": "Para oficina", "precio": 59990,
                  "plazo": "5 días hábiles", "dias_plazo": 5}
-        self.assertRedirects(self.client.post(reverse("pedidos:opciones_nueva"), datos), reverse("pedidos:opciones"))
+        self.assertRedirects(self.client.post(reverse("pedidos:opciones_nueva"), datos), reverse("pedidos:opciones_lentes"))
         nuevo = OpcionLente.objects.get(valor="ocupacional")
         self.client.post(reverse("pedidos:opciones_editar", args=[nuevo.pk]), {**datos, "precio": 61990})
         self.assertEqual(opciones.buscar(opciones.cristales(), "ocupacional")["precio"], 61990)
@@ -39,7 +39,7 @@ class OpcionesPruebas(TestCase):
         self.assertEqual(OpcionLente.objects.filter(tipo="cristal").count(), 3)
 
     def test_laboratorio_desactivado_no_se_ofrece(self):
-        self.client.post(reverse("pedidos:opciones"), {"nombre": "Lab Norte"})
+        self.client.post(reverse("pedidos:opciones_laboratorios"), {"nombre": "Lab Norte"})
         self.assertIn("Lab Norte", opciones.laboratorios())
         laboratorio = Laboratorio.objects.get(nombre="Lab Norte")
         self.client.post(reverse("pedidos:opciones_estado", args=["laboratorio", laboratorio.pk]))
@@ -48,7 +48,7 @@ class OpcionesPruebas(TestCase):
     def test_agregar_editar_y_desactivar_una_garantia(self):
         self.assertEqual(PoliticaGarantia.objects.get().meses, 6)               # la que carga la migración
         datos = {"nombre": "Armazón", "cobertura": "Soldaduras y bisagras.", "meses": 12}
-        self.assertRedirects(self.client.post(reverse("pedidos:garantias_nueva"), datos), reverse("pedidos:opciones"))
+        self.assertRedirects(self.client.post(reverse("pedidos:garantias_nueva"), datos), reverse("pedidos:opciones_garantias"))
         nueva = PoliticaGarantia.objects.get(nombre="Armazón")
         self.client.post(reverse("pedidos:garantias_editar", args=[nueva.pk]), {**datos, "meses": 18})
         nueva.refresh_from_db()
@@ -62,10 +62,13 @@ class OpcionesPruebas(TestCase):
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador",
                                                           email="t@o.cl")
         self.client.force_login(trabajador)
-        self.client.post(reverse("pedidos:opciones"), {"nombre": "Lab Norte"})
+        self.client.post(reverse("pedidos:opciones_laboratorios"), {"nombre": "Lab Norte"})
         self.assertFalse(Laboratorio.objects.filter(nombre="Lab Norte").exists())
         self.assertEqual(self.client.get(reverse("pedidos:opciones")).status_code, 302)
 
     def test_la_pantalla_carga(self):
-        self.assertContains(self.client.get(reverse("pedidos:opciones")), "Multifocal")
+        self.assertContains(self.client.get(reverse("pedidos:opciones")), "Laboratorios")
+        self.assertContains(self.client.get(reverse("pedidos:opciones_lentes")), "Multifocal")
         self.assertEqual(self.client.get(reverse("pedidos:opciones_nueva") + "?tipo=tratamiento").status_code, 200)
+        self.assertContains(self.client.get(reverse("pedidos:opciones_laboratorios")), "Agregar laboratorio")
+        self.assertContains(self.client.get(reverse("pedidos:opciones_garantias")), "Agregar garantía")

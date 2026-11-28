@@ -52,7 +52,10 @@ urlpatterns = [
     path("notificaciones/", views_actividad.notificaciones, name="notificaciones"),
 
     # Cristales, tratamientos, laboratorios y garantías que edita la gerente
-    path("personal/opciones/", views_opciones.lista_opciones, name="opciones"),
+    path("personal/opciones/", views_opciones.inicio_opciones, name="opciones"),               # Servicios
+    path("personal/opciones/lentes/", views_opciones.lentes, name="opciones_lentes"),
+    path("personal/opciones/laboratorios/", views_opciones.laboratorios, name="opciones_laboratorios"),
+    path("personal/opciones/garantia/", views_opciones.garantias, name="opciones_garantias"),
     path("personal/opciones/nueva/", views_opciones.formulario_opcion, name="opciones_nueva"),
     path("personal/opciones/<int:pk>/editar/", views_opciones.formulario_opcion, name="opciones_editar"),
     path("personal/opciones/garantias/nueva/", views_opciones.formulario_garantia, name="garantias_nueva"),

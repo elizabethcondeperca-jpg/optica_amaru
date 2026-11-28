@@ -111,6 +111,14 @@
       <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
     </a>
 
+    {# Servicios: un mini menú con Lentes, Laboratorios y Garantía (views_opciones) #}
+    <a href="{% url 'pedidos:opciones' %}" class="modulo">
+      <span class="modulo__icono">{% include "iconos/receta.svg" %}</span>
+      <span class="modulo__titulo">Servicios</span>
+      <span class="modulo__detalle">Cristales y tratamientos con sus precios, laboratorios y la garantía de los lentes.</span>
+      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+    </a>
+
     <a href="{% url 'convenios:listado' %}" class="modulo">               {# RF04 · HU04 #}
       <span class="modulo__icono">{% include "iconos/sobre.svg" %}</span>
       <span class="modulo__titulo">Convenios</span>
