@@ -1008,9 +1008,14 @@
    COMPUTADOR DE LA ÓPTICA
    ============================================================================= */
 @media (min-width: 640px) {
+  /* Tablet: quién es arriba (ancho completo); la fecha y el botón abajo, lado a lado */
   .fila-receta {
-    grid-template-columns: 1fr 17rem 11rem;
+    grid-template-columns: minmax(0, 1fr) 11rem;
     align-items: center;
+  }
+
+  .fila-receta__datos {
+    grid-column: 1 / -1;
   }
 
   .fila-receta--cerrada {
@@ -1055,6 +1060,17 @@
 
   .pedido-del-lote__acciones .responder {
     flex-direction: column;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* Computador: quién es, la fecha y el botón en una sola fila */
+  .fila-receta {
+    grid-template-columns: minmax(0, 1fr) 17rem 11rem;
+  }
+
+  .fila-receta__datos {
+    grid-column: auto;
   }
 }
 
