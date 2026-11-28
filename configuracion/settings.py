@@ -169,7 +169,7 @@ TEST_RUNNER = "apps.nucleo.pruebas.EjecutorPruebas"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "76"
+VERSION_ESTATICOS = "77"
 
 # =============================================================================
 # ENVÍO DE CORREOS (códigos de verificación y de recuperación de contraseña)

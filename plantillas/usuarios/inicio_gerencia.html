@@ -84,102 +84,131 @@
   {% endif %}
 
   {# ===================================================================== #}
-  {# Módulos de la gerencia                                                 #}
-  {# Los "Próximamente" no son enlaces hasta que exista su vista.           #}
-{# Contadores: etiqueta pendientes_personal.                                #}
+  {# Módulos de la gerencia, ordenados en 4 categorías                      #}
+  {# Arriba, "Buscar en el panel" filtra las tarjetas mientras se escribe   #}
+  {# (js/buscar_panel.js): busca en el título, el detalle y data-buscar    #}
+  {# (palabras parecidas, para encontrarla aunque se escriba distinto).    #}
+  {# Contadores: etiqueta pendientes_personal.                             #}
   {# ===================================================================== #}
-  <h2 class="panel-inicio__subtitulo">Administración</h2>
-  <nav class="modulos" aria-label="Módulos de la gerencia">
-    <a href="{% url 'personal:listado' %}" class="modulo">                {# HU20-HU23 · Ciclo 1 #}
-      <span class="modulo__icono">{% include "iconos/usuario.svg" %}</span>
-      <span class="modulo__titulo">Cuentas del personal</span>
-      <span class="modulo__detalle">Crea, edita y desactiva las cuentas de quienes trabajan en la óptica.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+  <div class="buscar-panel">
+    <label for="buscar-panel" class="buscar-panel__etiqueta">¿Qué quieres hacer?</label>
+    <div class="buscar-panel__caja">
+      {% include "iconos/buscar.svg" %}
+      <input type="search" id="buscar-panel" class="buscar-panel__campo" placeholder="Ej.: precios, trabajadores, convenios"
+             autocomplete="off" aria-describedby="buscar-panel-vacio">
+    </div>
+    <p id="buscar-panel-vacio" class="buscar-panel__vacio" hidden>No encontramos esa opción. Prueba con otra palabra.</p>
+  </div>
 
-    <a href="{% url 'personal:correo_cliente' %}" class="modulo">         {# cuenta que perdió su correo #}
-      <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>
-      <span class="modulo__titulo">Correo de un cliente</span>
-      <span class="modulo__detalle">Cambia el correo de una cuenta que perdió el acceso, como la de una empresa cuyo encargado se fue.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+  <div class="categoria-panel" data-categoria>
+    <h2 class="panel-inicio__subtitulo" id="categoria-atencion">Atención diaria</h2>
+    <nav class="modulos" aria-labelledby="categoria-atencion">
+      <a href="{% url 'lotes:lista' %}" class="modulo" data-buscar="lotes autorización autorizar empresa sindicato convenio enviar descuento planilla">                       {# HU28 · Ciclo 2 #}
+        <span class="modulo__icono">{% include "iconos/paquete.svg" %}</span>
+        {% if pendientes.lotes_por_revisar %}<span class="modulo__contador">{{ pendientes.lotes_por_revisar }} por revisar</span>{% endif %}
+        <span class="modulo__titulo">Lotes por revisar</span>
+        <span class="modulo__detalle">Revisa y envía a cada empresa los pedidos con convenio.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
 
-    <a href="{% url 'catalogo:administrar' %}" class="modulo">            {# HU35 · Ciclo 1 #}
-      <span class="modulo__icono">{% include "iconos/gafas.svg" %}</span>
-      <span class="modulo__titulo">Catálogo</span>
-      <span class="modulo__detalle">Agrega armazones con sus fotos, colores, tallas, precios y stock.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+      {# Pago 50 % / 50 %: pedidos de particulares y empresas sin convenio     #}
+      {# con el adelanto o el saldo pendiente, y el monto total por cobrar.    #}
+      <a href="{% url 'pedidos:personal_lista' %}?estado=por_cobrar" class="modulo" data-buscar="pagos cobrar seña saldo deuda plata dinero abono 50">
+        <span class="modulo__icono">{% include "iconos/documento.svg" %}</span>
+        {% if pendientes.por_cobrar.cantidad %}<span class="modulo__contador">{{ pendientes.por_cobrar.cantidad }} por cobrar</span>{% endif %}
+        <span class="modulo__titulo">Pagos por cobrar</span>
+        <span class="modulo__detalle">
+          {% if pendientes.por_cobrar.cantidad %}
+            {{ pendientes.por_cobrar.monto_clp }} por cobrar · {{ pendientes.por_cobrar.sin_adelanto }} sin seña.
+          {% else %}
+            No hay pagos pendientes de particulares ni empresas sin convenio.
+          {% endif %}
+        </span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
 
-    {# Servicios: un mini menú con Lentes, Laboratorios y Garantía (views_opciones) #}
-    <a href="{% url 'pedidos:opciones' %}" class="modulo">
-      <span class="modulo__icono">{% include "iconos/receta.svg" %}</span>
-      <span class="modulo__titulo">Servicios</span>
-      <span class="modulo__detalle">Cristales y tratamientos con sus precios, laboratorios y la garantía de los lentes.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+      <a href="{% url 'pedidos:personal_garantias' %}" class="modulo" data-buscar="garantía garantias reclamo reclamos laboratorio arreglo falla daño">          {# HU17, HU38 · Ciclo 3 #}
+        <span class="modulo__icono">{% include "iconos/escudo.svg" %}</span>
+        {% if pendientes.garantias %}<span class="modulo__contador">{{ pendientes.garantias }} abierta{{ pendientes.garantias|pluralize }}</span>{% endif %}
+        <span class="modulo__titulo">Garantías</span>
+        <span class="modulo__detalle">Reclamos de los clientes y su seguimiento con el laboratorio.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
+    </nav>
+  </div>
 
-    <a href="{% url 'convenios:listado' %}" class="modulo">               {# RF04 · HU04 #}
-      <span class="modulo__icono">{% include "iconos/sobre.svg" %}</span>
-      <span class="modulo__titulo">Convenios</span>
-      <span class="modulo__detalle">Empresas y sindicatos con convenio, sus códigos y vigencia.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+  <div class="categoria-panel" data-categoria>
+    <h2 class="panel-inicio__subtitulo" id="categoria-ventas">Ventas</h2>
+    <nav class="modulos" aria-labelledby="categoria-ventas">
+      <a href="{% url 'catalogo:administrar' %}" class="modulo" data-buscar="catálogo armazones armazón lentes marcos fotos colores tallas stock precio productos">            {# HU35 · Ciclo 1 #}
+        <span class="modulo__icono">{% include "iconos/gafas.svg" %}</span>
+        <span class="modulo__titulo">Catálogo</span>
+        <span class="modulo__detalle">Agrega armazones con sus fotos, colores, tallas, precios y stock.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
 
-    <a href="{% url 'contacto:editar' %}" class="modulo">                 {# HU33 · Ciclo 1 #}
-      <span class="modulo__icono">{% include "iconos/telefono.svg" %}</span>
-      <span class="modulo__titulo">Datos de contacto</span>
-      <span class="modulo__detalle">WhatsApp, redes, teléfonos, dirección y horario que ven los clientes.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+      {# Servicios: un mini menú con Lentes, Laboratorios y Garantía (views_opciones) #}
+      <a href="{% url 'pedidos:opciones' %}" class="modulo" data-buscar="servicios cristales tratamientos precio precios laboratorios garantía plazo antirreflejo">
+        <span class="modulo__icono">{% include "iconos/receta.svg" %}</span>
+        <span class="modulo__titulo">Servicios</span>
+        <span class="modulo__detalle">Cristales y tratamientos con sus precios, laboratorios y la garantía de los lentes.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
 
-    <a href="{% url 'lotes:lista' %}" class="modulo">                       {# HU28 · Ciclo 2 #}
-      <span class="modulo__icono">{% include "iconos/paquete.svg" %}</span>
-      {% if pendientes.lotes_por_revisar %}<span class="modulo__contador">{{ pendientes.lotes_por_revisar }} por revisar</span>{% endif %}
-      <span class="modulo__titulo">Lotes por revisar</span>
-      <span class="modulo__detalle">Revisa y envía a cada empresa los pedidos con convenio.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+      <a href="{% url 'convenios:listado' %}" class="modulo" data-buscar="convenios empresas sindicatos código descuento áreas vigencia">               {# RF04 · HU04 #}
+        <span class="modulo__icono">{% include "iconos/sobre.svg" %}</span>
+        <span class="modulo__titulo">Convenios</span>
+        <span class="modulo__detalle">Empresas y sindicatos con convenio, sus códigos y vigencia.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
 
-    {# Pago 50 % / 50 %: pedidos de particulares y empresas sin convenio     #}
-    {# con el adelanto o el saldo pendiente, y el monto total por cobrar.    #}
-    <a href="{% url 'pedidos:personal_lista' %}?estado=por_cobrar" class="modulo">
-      <span class="modulo__icono">{% include "iconos/documento.svg" %}</span>
-      {% if pendientes.por_cobrar.cantidad %}<span class="modulo__contador">{{ pendientes.por_cobrar.cantidad }} por cobrar</span>{% endif %}
-      <span class="modulo__titulo">Pagos por cobrar</span>
-      <span class="modulo__detalle">
-        {% if pendientes.por_cobrar.cantidad %}
-          {{ pendientes.por_cobrar.monto_clp }} por cobrar · {{ pendientes.por_cobrar.sin_adelanto }} sin seña.
-        {% else %}
-          No hay pagos pendientes de particulares ni empresas sin convenio.
-        {% endif %}
-      </span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+      {# Cuentas donde los clientes transfieren la seña (apps/pagos) #}
+      <a href="{% url 'pagos:cuentas' %}" class="modulo" data-buscar="cuentas bancarias banco transferencia transferencias depósito pago">
+        <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>
+        <span class="modulo__titulo">Cuentas para transferencias</span>
+        <span class="modulo__detalle">Las cuentas que ven los clientes al pagar la seña. Puedes tener varias.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
+    </nav>
+  </div>
 
-    {# Cuentas donde los clientes transfieren la seña (apps/pagos) #}
-    <a href="{% url 'pagos:cuentas' %}" class="modulo">
-      <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>
-      <span class="modulo__titulo">Cuentas para transferencias</span>
-      <span class="modulo__detalle">Las cuentas que ven los clientes al pagar la seña. Puedes tener varias.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+  <div class="categoria-panel" data-categoria>
+    <h2 class="panel-inicio__subtitulo" id="categoria-cuentas">Cuentas</h2>
+    <nav class="modulos" aria-labelledby="categoria-cuentas">
+      <a href="{% url 'personal:listado' %}" class="modulo" data-buscar="personal trabajadores trabajador empleados usuarios cuentas crear contraseña">                {# HU20-HU23 · Ciclo 1 #}
+        <span class="modulo__icono">{% include "iconos/usuario.svg" %}</span>
+        <span class="modulo__titulo">Cuentas del personal</span>
+        <span class="modulo__detalle">Crea, edita y desactiva las cuentas de quienes trabajan en la óptica.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
 
-    <a href="{% url 'pedidos:historial' %}" class="modulo">                 {# HU29 · Ciclo 3 #}
-      <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>
-      <span class="modulo__titulo">Historial e informe</span>
-      <span class="modulo__detalle">Todos los pedidos con filtros e informe anual en PDF.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
+      <a href="{% url 'personal:correo_cliente' %}" class="modulo" data-buscar="correo email cliente cambiar acceso perdió empresa encargado">         {# cuenta que perdió su correo #}
+        <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>
+        <span class="modulo__titulo">Correo de un cliente</span>
+        <span class="modulo__detalle">Cambia el correo de una cuenta que perdió el acceso, como la de una empresa cuyo encargado se fue.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
+    </nav>
+  </div>
 
-    <a href="{% url 'pedidos:personal_garantias' %}" class="modulo">          {# HU17, HU38 · Ciclo 3 #}
-      <span class="modulo__icono">{% include "iconos/escudo.svg" %}</span>
-      {% if pendientes.garantias %}<span class="modulo__contador">{{ pendientes.garantias }} abierta{{ pendientes.garantias|pluralize }}</span>{% endif %}
-      <span class="modulo__titulo">Garantías</span>
-      <span class="modulo__detalle">Reclamos de los clientes y su seguimiento con el laboratorio.</span>
-      <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
-    </a>
-  </nav>
+  <div class="categoria-panel" data-categoria>
+    <h2 class="panel-inicio__subtitulo" id="categoria-optica">Óptica e informes</h2>
+    <nav class="modulos" aria-labelledby="categoria-optica">
+      <a href="{% url 'contacto:editar' %}" class="modulo" data-buscar="contacto whatsapp teléfono redes instagram facebook dirección horario">                 {# HU33 · Ciclo 1 #}
+        <span class="modulo__icono">{% include "iconos/telefono.svg" %}</span>
+        <span class="modulo__titulo">Datos de contacto</span>
+        <span class="modulo__detalle">WhatsApp, redes, teléfonos, dirección y horario que ven los clientes.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
+
+      <a href="{% url 'pedidos:historial' %}" class="modulo" data-buscar="historial informe reporte anual pdf ventas pedidos estadísticas">                 {# HU29 · Ciclo 3 #}
+        <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>
+        <span class="modulo__titulo">Historial e informe</span>
+        <span class="modulo__detalle">Todos los pedidos con filtros e informe anual en PDF.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
+    </nav>
+  </div>
 </section>
 {% endblock %}
 
@@ -188,4 +217,5 @@
 
 {% block scripts %}
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/buscar_panel.js' %}?v={{ version }}"></script>
 {% endblock %}

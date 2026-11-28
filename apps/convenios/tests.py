@@ -192,6 +192,13 @@ class PanelPruebas(GerenteTestCase):
         # Una vez en la tarjeta del panel y otra en el menú lateral.
         self.assertContains(respuesta, f'href="{reverse("convenios:listado")}"', count=2)
 
+    def test_panel_ordenado_en_categorias_con_buscador(self):
+        respuesta = self.client.get(reverse("usuarios:inicio_gerencia"))
+        for categoria in ("Atención diaria", "Ventas", "Cuentas", "Óptica e informes"):
+            self.assertContains(respuesta, categoria)
+        self.assertContains(respuesta, 'id="buscar-panel"')
+        self.assertContains(respuesta, "js/buscar_panel.js")
+
     def test_el_menu_del_trabajador_no_lleva_a_convenios(self):
         self.client.force_login(crear_usuario("trabajador", "22.222.222-2"))
         respuesta = self.client.get(reverse("usuarios:inicio_trabajador"))
