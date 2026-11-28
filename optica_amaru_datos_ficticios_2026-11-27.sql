@@ -28,6 +28,9 @@
 -- cédula y guarda su N° de serie (HU30), y hay 4 garantías, una en cada etapa del
 -- seguimiento con el laboratorio (HU38): G-0001 en revisión, G-0002 en el
 -- laboratorio, G-0003 lista para entregar y G-0004 entregada.
+-- Actualizado el 28-11-2026: el armazón de prueba "XAZ" pasa a ser "Toconao"
+-- (seguridad, ANSI Z87.1) y las citas, el operativo y la hora bloqueada de muestra
+-- nunca caen en sábado ni domingo (si caen, pasan al lunes).
 -- Actualizado el 27-11-2026 (archivo renombrado a ..._2026-11-27.sql; migración
 -- usuarios 0010): la cuenta de la empresa sin convenio es de la empresa y se entra
 -- con el RUT de la empresa, 76.123.456-0 (antes 44.444.444-4). El RUT de la
@@ -163,7 +166,7 @@ INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `pr
 INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (3,'Pacífico','optico','',45990,'',1);
 INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (4,'Austral','optico','',39990,'',1);
 INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (5,'Patagonia','optico','',52990,'',0);
-INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (6,'XAZ','seguridad','Nose',20000,'',1);
+INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (6,'Toconao','seguridad','ANSI Z87.1',30990,'',1);
 INSERT INTO `catalogo_armazonvariante` (`id`, `color`, `talla`, `stock`, `armazon_id`) VALUES (1,'Negro','M',10,1);
 INSERT INTO `catalogo_armazonvariante` (`id`, `color`, `talla`, `stock`, `armazon_id`) VALUES (2,'Negro','L',6,1);
 INSERT INTO `catalogo_armazonvariante` (`id`, `color`, `talla`, `stock`, `armazon_id`) VALUES (3,'Gris','M',4,1);
@@ -412,13 +415,13 @@ INSERT INTO `pedidos_historialgarantia` (`garantia_id`, `estado`, `texto`, `fech
 -- C-0003: mañana a las 10:00, 33.333.333-3 (sale el recordatorio en sus Notificaciones).
 -- Hora bloqueada: en 2 días a las 12:00 (se ve en Horario de citas de la gerente).
 INSERT INTO `recetas_operativo` (`id`, `convenio_id`, `dia`, `desde`, `hasta`, `lugar`, `cupo`, `creado_por_id`, `creado`) VALUES
-  (1, 3, CURDATE() + INTERVAL 7 DAY, '09:00:00', '13:00:00', 'Faena Minera Ejemplo, policlínico', 2, 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '09:00:00') + INTERVAL 3 HOUR);
+  (1, 3, (CURDATE() + INTERVAL 7 DAY) + INTERVAL (CASE WEEKDAY(CURDATE() + INTERVAL 7 DAY) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '09:00:00', '13:00:00', 'Faena Minera Ejemplo, policlínico', 2, 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '09:00:00') + INTERVAL 3 HOUR);
 INSERT INTO `recetas_cita` (`id`, `titular_id`, `beneficiario_id`, `para`, `para_rut`, `operativo_id`, `dia`, `hora`, `motivo`, `estado`, `creada`, `registrada_por_id`) VALUES
-  (1, 5, NULL, 'Cliente Convenio', '55.555.555-5', NULL, CURDATE(), '16:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '11:00:00') + INTERVAL 3 HOUR, NULL),
-  (2, 7, NULL, 'Cliente Áreas', '77.777.777-7', 1, CURDATE() + INTERVAL 7 DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '12:00:00') + INTERVAL 3 HOUR, NULL),
-  (3, 3, NULL, 'Cliente Particular', '33.333.333-3', NULL, CURDATE() + INTERVAL 1 DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE(), '09:00:00') + INTERVAL 3 HOUR, NULL);
+  (1, 5, NULL, 'Cliente Convenio', '55.555.555-5', NULL, (CURDATE()) + INTERVAL (CASE WEEKDAY(CURDATE()) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '16:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '11:00:00') + INTERVAL 3 HOUR, NULL),
+  (2, 7, NULL, 'Cliente Áreas', '77.777.777-7', 1, (CURDATE() + INTERVAL 7 DAY) + INTERVAL (CASE WEEKDAY(CURDATE() + INTERVAL 7 DAY) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '12:00:00') + INTERVAL 3 HOUR, NULL),
+  (3, 3, NULL, 'Cliente Particular', '33.333.333-3', NULL, (CURDATE() + INTERVAL 1 DAY) + INTERVAL (CASE WEEKDAY(CURDATE() + INTERVAL 1 DAY) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE(), '09:00:00') + INTERVAL 3 HOUR, NULL);
 INSERT INTO `recetas_horabloqueada` (`id`, `dia`, `hora`, `motivo`, `creada_por_id`, `creada`) VALUES
-  (1, CURDATE() + INTERVAL 2 DAY, '12:00:00', 'Capacitación del personal', 1, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:00:00') + INTERVAL 3 HOUR);
+  (1, (CURDATE() + INTERVAL 2 DAY) + INTERVAL (CASE WEEKDAY(CURDATE() + INTERVAL 2 DAY) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '12:00:00', 'Capacitación del personal', 1, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:00:00') + INTERVAL 3 HOUR);
 
 -- Pedido grupal (empresa sin convenio): los datos de la factura se copian al pedido
 -- al aceptarlo (HU41). Aquí se copian de los datos de la empresa de su encargado.

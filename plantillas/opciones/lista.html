@@ -41,7 +41,7 @@
     <a href="{% url 'pedidos:opciones_nueva' %}?tipo={{ tipo }}" class="boton boton--principal cuentas__nueva">{% include "iconos/mas.svg" %} Agregar</a>
     <ul class="cuentas-banco">
       {% for opcion in lista %}
-        <li class="cuenta-banco{% if not opcion.activo %} cuenta-banco--inactiva{% endif %}">
+        <li class="cuenta-banco cuenta-banco--clara{% if not opcion.activo %} cuenta-banco--inactiva{% endif %}">
           <div class="cuenta-banco__cabecera">
             <span class="cuenta-banco__banco">{{ opcion.nombre }}</span>
             <span class="insignia insignia--{% if opcion.activo %}activa">Activo{% else %}inactiva">Desactivado{% endif %}</span>
@@ -63,7 +63,7 @@
   <h2 class="admin__titulo">Laboratorios</h2>
   <ul class="cuentas-banco">
     {% for laboratorio in laboratorios %}
-      <li class="cuenta-banco{% if not laboratorio.activo %} cuenta-banco--inactiva{% endif %}">
+      <li class="cuenta-banco cuenta-banco--clara{% if not laboratorio.activo %} cuenta-banco--inactiva{% endif %}">
         <div class="cuenta-banco__cabecera">
           <span class="cuenta-banco__banco">{{ laboratorio.nombre }}</span>
           <span class="insignia insignia--{% if laboratorio.activo %}activa">Activo{% else %}inactiva">Desactivado{% endif %}</span>
@@ -87,7 +87,7 @@
   <a href="{% url 'pedidos:garantias_nueva' %}" class="boton boton--principal cuentas__nueva">{% include "iconos/mas.svg" %} Agregar garantía</a>
   <ul class="cuentas-banco">
     {% for politica in politicas %}
-      <li class="cuenta-banco{% if not politica.activa %} cuenta-banco--inactiva{% endif %}">
+      <li class="cuenta-banco cuenta-banco--clara{% if not politica.activa %} cuenta-banco--inactiva{% endif %}">
         <div class="cuenta-banco__cabecera">
           <span class="cuenta-banco__banco">{{ politica.nombre }}</span>
           <span class="insignia insignia--{% if politica.activa %}activa">Activa{% else %}inactiva">Desactivada{% endif %}</span>

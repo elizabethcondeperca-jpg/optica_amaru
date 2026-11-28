@@ -271,6 +271,10 @@ def agenda(request):
             cita.registrada_por = request.user
             cita.save(update_fields=["estado", "registrada_por"])
             messages.success(request, f"Cita {cita.numero}: {cita.estado_texto.lower()}.")
+            # Si la canceló la óptica, se le avisa a quien la agendó
+            if estado == "cancelada" and cita.titular.email:
+                correos.enviar("Cancelamos tu cita · Óptica Amaru", "correos/cita_cancelada.txt", {"cita": cita},
+                               cita.titular.email)
         return redirect("pedidos:agenda")
 
     hoy = timezone.localdate()

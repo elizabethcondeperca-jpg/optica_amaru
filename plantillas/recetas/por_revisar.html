@@ -68,6 +68,7 @@
               <button type="submit" name="estado" value="revisada" class="boton-pequeno boton-pequeno--exito">{% include "iconos/check.svg" %} Marcar revisada</button>
             {% endif %}
           </form>
+          {% if not receta.vencida %}{% include "parciales/_graduacion.html" with receta=receta volver=request.path %}{% endif %}
         </li>
       {% endfor %}
     </ul>

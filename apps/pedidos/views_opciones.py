@@ -110,7 +110,7 @@ def formulario_garantia(request, pk=None):
         guardada = form.save()
         messages.success(request, f"Se guardó la garantía {guardada}.")
         return redirect("pedidos:opciones")
-    return render(request, "opciones/opcion.html", {"form": form, "opcion": politica})
+    return render(request, "opciones/opcion.html", {"form": form, "opcion": politica, "es_garantia": True})
 
 
 @solo_gerente

@@ -1217,6 +1217,30 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   margin: 0;
 }
 
+/* Variante clara: Opciones de la óptica (cristales, tratamientos, laboratorios
+   y garantías). La tarjeta oscura queda solo para las cuentas bancarias. */
+.cuenta-banco--clara {
+  border: 1.5px solid var(--color-borde-campo);
+  border-top: 4px solid var(--color-coral);
+  background: var(--color-pantalla);
+  color: var(--color-texto);
+}
+
+.cuenta-banco--clara .cuenta-banco__numero {
+  color: var(--color-naranja-oscuro);
+}
+
+.cuenta-banco--clara .cuenta-banco__titular {
+  color: var(--color-texto-suave);
+  opacity: 1;
+}
+
+.cuenta-banco--clara.cuenta-banco--inactiva {
+  border-top-color: var(--color-borde);
+  background: var(--color-fondo);
+  opacity: 0.7;
+}
+
 
 /* =========================================================================
    CAMBIAR CONTRASEÑA AL EDITAR UNA CUENTA (HU42)

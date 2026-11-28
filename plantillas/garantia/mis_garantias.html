@@ -23,7 +23,7 @@
 {#     estado, estado_texto, laboratorio, accion, respuesta e historial.   #}
 {#   meses: meses de garantía desde el retiro (el plazo más largo).        #}
 {#   politicas: garantías de la óptica (nombre, cobertura, meses), las     #}
-{#     define la gerente. PENDIENTE (frontend · Elizabeth): diseño.        #}
+{#     define la gerente. Van como tarjetas (garantia.css, .politica).    #}
 {# ======================================================================= #}
 <section class="garantia" aria-labelledby="titulo-garantia">
 
@@ -37,11 +37,17 @@
   </div>
 
   {% if politicas %}
+    {# Garantías de la óptica: tarjeta con el nombre, los meses y qué cubre #}
+    <h3 class="garantia__subtitulo">Qué cubre la garantía</h3>
     <ul class="garantia__politicas">
       {% for politica in politicas %}
-        <li>
-          <strong>{{ politica.nombre }}</strong> · {{ politica.meses }} meses desde el retiro
-          <p class="garantia__texto">{{ politica.cobertura|linebreaksbr }}</p>
+        <li class="politica">
+          <div class="politica__fila">
+            <span class="politica__nombre">{{ politica.nombre }}</span>
+            <span class="politica__plazo">{% include "iconos/reloj.svg" %} {{ politica.meses }} meses</span>
+          </div>
+          <p class="politica__cobertura">{{ politica.cobertura|linebreaksbr }}</p>
+          <p class="politica__desde">Desde el día en que retiras tus lentes.</p>
         </li>
       {% endfor %}
     </ul>

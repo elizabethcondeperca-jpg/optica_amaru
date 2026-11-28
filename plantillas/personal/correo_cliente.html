@@ -45,3 +45,10 @@
   </form>
 </section>
 {% endblock %}
+
+{# Sin el pie del sitio, como las demás páginas del personal #}
+{% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
+{% endblock %}

@@ -247,6 +247,10 @@ class Receta(models.Model):
             "cliente": f"{persona.nombre} (carga de {titular})" if persona else titular,
             "rut": persona.rut if persona else rut,
             "graduacion": self.graduacion(),                    # None si aún no se copia
+            # Los mismos campos como números, para llenar el formulario de la graduación
+            "valores": {campo: "" if getattr(self, campo) is None else str(getattr(self, campo))
+                        for campo in ("od_esfera", "od_cilindro", "od_eje", "od_adicion", "oi_esfera",
+                                      "oi_cilindro", "oi_eje", "oi_adicion", "distancia_pupilar")},
         }
 
     def __str__(self):

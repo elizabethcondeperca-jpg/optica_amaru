@@ -103,6 +103,18 @@ class CitasPruebas(ClienteBase):
         cita = Cita.objects.get()
         self.assertEqual((cita.estado, cita.registrada_por), ("atendida", trabajador))
 
+    def test_el_personal_cancela_y_avisa_al_cliente(self):
+        self.agendar()
+        numero = Cita.objects.get().numero
+        trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")
+        self.client.force_login(trabajador)
+        self.assertContains(self.client.get(reverse("pedidos:agenda")), "Sí, cancelar la cita")
+        self.client.post(reverse("pedidos:agenda"), {"cita": numero, "estado": "cancelada"})
+        self.assertEqual(Cita.objects.get().estado, "cancelada")
+        self.assertEqual(mail.outbox[-1].to, ["ana@correo.cl"])
+        self.assertIn("cancelar esta cita", mail.outbox[-1].body)
+        self.assertNotContains(self.client.get(reverse("pedidos:agenda")), "Ana Soto")   # la hora queda libre
+
 
 class HorarioDeCitasPruebas(ClienteBase):
     """La gerente desactiva y vuelve a activar días u horas (HU07)."""
