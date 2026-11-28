@@ -120,7 +120,7 @@
   <div class="categoria-panel" data-categoria>
     <h2 class="panel-inicio__subtitulo" id="categoria-ventas">Ventas</h2>
     <nav class="modulos" aria-labelledby="categoria-ventas">
-      {# Tarjeta que se da vuelta sola cada unos segundos y muestra su número (js/buscar_panel.js) #}
+      {# Tarjeta que se da vuelta al pasar el mouse y muestra su número (js/buscar_panel.js) #}
       <div class="modulo-giro" data-giro>
         <a href="{% url 'catalogo:administrar' %}" class="modulo" data-buscar="catálogo armazones armazón lentes marcos fotos colores tallas stock precio productos">            {# HU35 · Ciclo 1 #}
           <span class="modulo__icono">{% include "iconos/gafas.svg" %}</span>
@@ -129,6 +129,7 @@
           <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
         </a>
         <a href="{% url 'catalogo:administrar' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__marca" aria-hidden="true">{% include "iconos/gafas.svg" %}</span>
           <span class="modulo-reverso__numero">{{ resumen.armazones_visibles }}</span>
           <span class="modulo-reverso__palabra">productos</span>
         </a>
@@ -165,7 +166,7 @@
   <div class="categoria-panel" data-categoria>
     <h2 class="panel-inicio__subtitulo" id="categoria-cuentas">Cuentas</h2>
     <nav class="modulos" aria-labelledby="categoria-cuentas">
-      {# Tarjeta que se da vuelta sola cada unos segundos y muestra su número (js/buscar_panel.js) #}
+      {# Tarjeta que se da vuelta al pasar el mouse y muestra su número (js/buscar_panel.js) #}
       <div class="modulo-giro" data-giro>
         <a href="{% url 'personal:listado' %}" class="modulo" data-buscar="personal trabajadores trabajador empleados usuarios cuentas crear contraseña">                {# HU20-HU23 · Ciclo 1 #}
           <span class="modulo__icono">{% include "iconos/usuario.svg" %}</span>
@@ -174,6 +175,7 @@
           <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
         </a>
         <a href="{% url 'personal:listado' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__marca" aria-hidden="true">{% include "iconos/usuario.svg" %}</span>
           <span class="modulo-reverso__numero">{{ resumen.personal_activo }}</span>
           <span class="modulo-reverso__palabra">activas</span>
         </a>

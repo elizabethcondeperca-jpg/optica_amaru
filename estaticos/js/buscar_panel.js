@@ -49,12 +49,15 @@ if (campoBuscarPanel) {
   });
 }
 
-/* ---------- Tarjetas que se dan vuelta solas (Catálogo y Cuentas del personal)
-   Cada SEGUNDOS_CARA segundos cambian de cara: el frente lleva a la sección y
-   el reverso muestra su número. Con el mouse o el foco encima se quedan quietas.
-   "Volver" pone el frente y la deja quieta un rato. La cara que no se ve queda
-   "inert" (no se puede tocar). Sin giro si la persona pidió menos movimiento. ---------- */
-const SEGUNDOS_CARA = 4;
+/* ---------- Tarjetas que se dan vuelta (Catálogo y Cuentas del personal)
+   Computador: al pasar el mouse se da vuelta y muestra su número; al salir,
+   vuelve al frente. "Volver" pone el frente y ahí se queda, salvo que el mouse
+   siga encima más de SEGUNDOS_ESPERA: entonces se da vuelta otra vez.
+   Celular (sin mouse): giran solas cada SEGUNDOS_CELULAR segundos.
+   La cara que no se ve queda "inert" (no se puede tocar). Sin giro si la
+   persona pidió menos movimiento en su equipo. ---------- */
+const SEGUNDOS_ESPERA = 5;
+const SEGUNDOS_CELULAR = 4;
 
 function mostrarCara(contenedor, reverso) {
   contenedor.classList.toggle("modulo-giro--vuelta", reverso);
@@ -64,30 +67,47 @@ function mostrarCara(contenedor, reverso) {
 }
 
 const menosMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const conMouse = window.matchMedia("(hover: hover)").matches;
 
 document.querySelectorAll("[data-giro]").forEach(function (contenedor, posicion) {
-  let quieta = false;
-  let pausaHasta = 0;
+  let espera = null;          // temporizador del mouse encima
 
-  contenedor.addEventListener("mouseenter", function () { quieta = true; });
-  contenedor.addEventListener("mouseleave", function () { quieta = false; });
-  contenedor.addEventListener("focusin", function () { quieta = true; });
-  contenedor.addEventListener("focusout", function () { quieta = false; });
+  function cancelarEspera() {
+    clearTimeout(espera);
+    espera = null;
+  }
 
+  // "Volver": al frente; si el mouse sigue encima, espera y se da vuelta de nuevo
   contenedor.querySelector(".modulo-giro__volver").addEventListener("click", function () {
     mostrarCara(contenedor, false);
-    pausaHasta = Date.now() + 10000;
+    cancelarEspera();
+    if (conMouse && !menosMovimiento) {
+      espera = setTimeout(function () { mostrarCara(contenedor, true); }, SEGUNDOS_ESPERA * 1000);
+    }
   });
 
   if (menosMovimiento) {
     return;
   }
-  // Las dos tarjetas no giran al mismo tiempo: la segunda parte un poco después
-  setTimeout(function () {
-    setInterval(function () {
-      if (!quieta && Date.now() > pausaHasta && !contenedor.hidden) {
-        mostrarCara(contenedor, !contenedor.classList.contains("modulo-giro--vuelta"));
-      }
-    }, SEGUNDOS_CARA * 1000);
-  }, posicion * 1500);
+
+  if (conMouse) {
+    // Una pausa cortita para que no gire si el mouse solo pasa de largo
+    contenedor.addEventListener("mouseenter", function () {
+      cancelarEspera();
+      espera = setTimeout(function () { mostrarCara(contenedor, true); }, 250);
+    });
+    contenedor.addEventListener("mouseleave", function () {
+      cancelarEspera();
+      mostrarCara(contenedor, false);
+    });
+  } else {
+    // Celular: giran solas, la segunda un poco después que la primera
+    setTimeout(function () {
+      setInterval(function () {
+        if (!contenedor.hidden) {
+          mostrarCara(contenedor, !contenedor.classList.contains("modulo-giro--vuelta"));
+        }
+      }, SEGUNDOS_CELULAR * 1000);
+    }, posicion * 1500);
+  }
 });

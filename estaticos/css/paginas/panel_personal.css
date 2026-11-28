@@ -518,11 +518,36 @@ a.modulo:hover .modulo__entrar .icono {
   justify-content: center;
   gap: 0.2rem;
   padding: var(--espacio-medio);
+  position: relative;
+  overflow: hidden;
   border-radius: var(--radio-borde);
-  background: linear-gradient(135deg, var(--color-coral) 0%, var(--color-naranja-logo) 100%);
+  /* Textura: dos círculos claros, líneas finas en diagonal y el degradado naranja */
+  background:
+    radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.18) 0 18%, transparent 18.5%),
+    radial-gradient(circle at 8% 105%, rgba(255, 255, 255, 0.12) 0 32%, transparent 32.5%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 2px, transparent 2px 12px),
+    linear-gradient(135deg, var(--color-coral) 0%, var(--color-naranja-logo) 100%);
   color: #FFFFFF;
   text-decoration: none;
   transform: rotateY(180deg);
+}
+
+/* El ícono de la tarjeta, grande y transparente de fondo */
+.modulo-reverso__marca {
+  position: absolute;
+  left: -0.8rem;
+  bottom: -0.8rem;
+  opacity: 0.18;
+}
+
+.modulo-reverso__marca .icono {
+  width: 6.5rem;
+  height: 6.5rem;
+}
+
+.modulo-reverso__numero,
+.modulo-reverso__palabra {
+  position: relative;
 }
 
 .modulo-giro--vuelta > .modulo {
