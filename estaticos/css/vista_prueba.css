@@ -1,32 +1,33 @@
 /* =============================================================================
-   VISTA DE PRUEBA DEL DISEÑO (parciales/_vista_prueba.html)
-   Solo en desarrollo. Botón chico abajo a la derecha y una capa oscura con
-   la página dentro de un marco del ancho elegido (celular, tablet o compu).
+   VER EN CELULAR / VER EN COMPUTADOR (parciales/_vista_prueba.html)
+   Un botón chico abajo a la derecha. En celular, una capa oscura con la
+   página dentro de un marco del ancho de un celular, centrado.
    ============================================================================= */
 
-/* ---------- Botón "Vista" ---------- */
+/* ---------- Botón (queda encima de la capa para poder volver) ---------- */
 .vista-prueba__boton {
   position: fixed;
   right: 1rem;
   bottom: 1rem;
-  z-index: 40;
+  z-index: 60;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.75rem;
+  padding: 0.45rem 0.85rem;
   border: 1px solid var(--color-borde);
   border-radius: 999px;
   background: var(--color-pantalla);
   color: var(--color-texto);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(26, 26, 26, 0.15);
+  box-shadow: 0 4px 14px rgba(26, 26, 26, 0.18);
   cursor: pointer;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
-.vista-prueba__boton:hover {
+.vista-prueba__boton:hover,
+.vista-prueba__boton[aria-expanded="true"] {
   opacity: 1;
 }
 
@@ -35,20 +36,22 @@
   height: 16px;
 }
 
-/* En un celular de verdad no hace falta */
+/* En un celular de verdad ya se está viendo en celular */
 @media (max-width: 699px) {
   .vista-prueba__boton {
     display: none;
   }
 }
 
-/* ---------- Capa con el marco ---------- */
+/* ---------- Capa con el celular ---------- */
 .vista-prueba__capa {
   position: fixed;
   inset: 0;
   z-index: 50;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 1.25rem;
   background: #2B2523;
 }
 
@@ -56,85 +59,13 @@
   display: none;
 }
 
-/* Barra de arriba: anchos, medida y cerrar */
-.vista-prueba__barra {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.6rem 1rem;
-  background: #1A1A1A;
-  color: #F3EEEB;
-  font-size: 0.85rem;
-}
-
-.vista-prueba__titulo {
-  font-weight: 700;
-}
-
-.vista-prueba__anchos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.vista-prueba__ancho {
-  padding: 0.3rem 0.75rem;
-  border: 1px solid #5A4F4B;
-  border-radius: 999px;
-  background: transparent;
-  color: #F3EEEB;
-  font: inherit;
-  cursor: pointer;
-}
-
-.vista-prueba__ancho:hover {
-  border-color: #EE6A24;
-}
-
-.vista-prueba__ancho[aria-pressed="true"] {
-  border-color: #EE6A24;
-  background: #EE6A24;
-  color: #FFFFFF;
-}
-
-.vista-prueba__medida {
-  color: #B9AEA9;
-}
-
-.vista-prueba__cerrar {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  margin-left: auto;
-  border: 0;
-  border-radius: 50%;
-  background: #3A322F;
-  color: #F3EEEB;
-  cursor: pointer;
-}
-
-.vista-prueba__cerrar .icono {
-  width: 16px;
-  height: 16px;
-}
-
-/* El marco: la página se ve centrada; si no cabe, se achica (js) */
-.vista-prueba__marco {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  overflow: hidden;
-  padding: 1rem;
-}
-
+/* El celular: 390 px de pantalla (+ 10 px de borde a cada lado) y casi
+   todo el alto de la ventana */
 .vista-prueba__pantalla {
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 12px;
+  width: 410px;
+  height: min(844px, 100%);
+  border: 10px solid #111111;
+  border-radius: 34px;
   background: #FFFFFF;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
-  transform-origin: top center;
+  box-shadow: 0 12px 44px rgba(0, 0, 0, 0.5);
 }

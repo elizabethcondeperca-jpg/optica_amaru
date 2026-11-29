@@ -32,15 +32,16 @@ class FranjaYAcercaPruebas(TestCase):
 
 
 class VistaPruebaPruebas(TestCase):
-    """El botón para probar el diseño solo sale en desarrollo."""
+    """El botón "Ver en celular" sale salvo que se oculte en el .env."""
 
     @override_settings(MOSTRAR_VISTA_PRUEBA=True)
-    def test_en_desarrollo_sale_el_boton_vista(self):
+    def test_sale_el_boton_ver_en_celular(self):
         respuesta = self.client.get(reverse("nucleo:acerca"))
         self.assertContains(respuesta, "data-vista-prueba")
         self.assertContains(respuesta, "js/vista_prueba.js")
+        self.assertContains(respuesta, "Ver en celular")
 
     @override_settings(MOSTRAR_VISTA_PRUEBA=False)
-    def test_fuera_de_desarrollo_no_sale(self):
+    def test_oculto_no_sale(self):
         respuesta = self.client.get(reverse("nucleo:acerca"))
         self.assertNotContains(respuesta, "data-vista-prueba")

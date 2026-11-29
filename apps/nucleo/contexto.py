@@ -7,7 +7,7 @@ def version_estaticos(request):
     """
     Entrega "version" para los enlaces a CSS y JS (?v={{ version }}),
     "equipo" para los créditos y la página Acerca de, y "vista_prueba"
-    para mostrar el botón de probar el diseño (solo en desarrollo).
+    para mostrar el botón "Ver en celular".
     """
     return {
         "version": settings.VERSION_ESTATICOS,
