@@ -1,0 +1,140 @@
+/* =============================================================================
+   VISTA DE PRUEBA DEL DISEÑO (parciales/_vista_prueba.html)
+   Solo en desarrollo. Botón chico abajo a la derecha y una capa oscura con
+   la página dentro de un marco del ancho elegido (celular, tablet o compu).
+   ============================================================================= */
+
+/* ---------- Botón "Vista" ---------- */
+.vista-prueba__boton {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 999px;
+  background: var(--color-pantalla);
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(26, 26, 26, 0.15);
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.vista-prueba__boton:hover {
+  opacity: 1;
+}
+
+.vista-prueba__boton .icono {
+  width: 16px;
+  height: 16px;
+}
+
+/* En un celular de verdad no hace falta */
+@media (max-width: 699px) {
+  .vista-prueba__boton {
+    display: none;
+  }
+}
+
+/* ---------- Capa con el marco ---------- */
+.vista-prueba__capa {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: #2B2523;
+}
+
+.vista-prueba__capa[hidden] {
+  display: none;
+}
+
+/* Barra de arriba: anchos, medida y cerrar */
+.vista-prueba__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  background: #1A1A1A;
+  color: #F3EEEB;
+  font-size: 0.85rem;
+}
+
+.vista-prueba__titulo {
+  font-weight: 700;
+}
+
+.vista-prueba__anchos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.vista-prueba__ancho {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid #5A4F4B;
+  border-radius: 999px;
+  background: transparent;
+  color: #F3EEEB;
+  font: inherit;
+  cursor: pointer;
+}
+
+.vista-prueba__ancho:hover {
+  border-color: #EE6A24;
+}
+
+.vista-prueba__ancho[aria-pressed="true"] {
+  border-color: #EE6A24;
+  background: #EE6A24;
+  color: #FFFFFF;
+}
+
+.vista-prueba__medida {
+  color: #B9AEA9;
+}
+
+.vista-prueba__cerrar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: #3A322F;
+  color: #F3EEEB;
+  cursor: pointer;
+}
+
+.vista-prueba__cerrar .icono {
+  width: 16px;
+  height: 16px;
+}
+
+/* El marco: la página se ve centrada; si no cabe, se achica (js) */
+.vista-prueba__marco {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 1rem;
+}
+
+.vista-prueba__pantalla {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  transform-origin: top center;
+}

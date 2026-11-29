@@ -28,6 +28,15 @@ SECRET_KEY = os.getenv("CLAVE_SECRETA", "solo-para-desarrollo-cambiar-en-producc
 DEBUG = os.getenv("MODO_DEPURACION", "1") == "1"
 ALLOWED_HOSTS = os.getenv("HOSTS_PERMITIDOS", "localhost,127.0.0.1").split(",")
 
+# Botón "Vista" abajo a la derecha para probar el diseño en celular, tablet
+# y computador (parciales/_vista_prueba.html). Solo para revisar el diseño:
+# sale con MODO_DEPURACION=1. Para la presentación, VISTA_PRUEBA=0 en el .env.
+MOSTRAR_VISTA_PRUEBA = DEBUG and os.getenv("VISTA_PRUEBA", "1") == "1"
+
+# La vista de prueba muestra la página dentro de un marco (iframe) del mismo
+# sitio. Fuera del modo de desarrollo ninguna página se puede enmarcar.
+X_FRAME_OPTIONS = "SAMEORIGIN" if MOSTRAR_VISTA_PRUEBA else "DENY"
+
 
 # =============================================================================
 # APLICACIONES
@@ -169,7 +178,7 @@ TEST_RUNNER = "apps.nucleo.pruebas.EjecutorPruebas"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "84"
+VERSION_ESTATICOS = "87"
 
 # Quién desarrolló la app: sale en la franja de abajo y en "Acerca de".
 # Iniciales del equipo (Jorge, Elizabeth y Guido).

@@ -914,7 +914,7 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 
 @media (min-width: 900px) {
   .pagina-panel .mensajes {
-    max-width: 880px;
+    max-width: var(--ancho-pagina);
   }
 
   /* Con más ancho, los cuatro filtros caben en una fila */

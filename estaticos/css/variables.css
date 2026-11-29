@@ -6,8 +6,11 @@
    ============================================================================= */
 
 :root {
-  /* ---------- Franja de abajo (© y Acerca de, parciales/_creditos.html) ---------- */
-  --alto-creditos: 1.5rem;
+  /* ---------- Ancho de la página ----------
+     Lo usan el contenido (.contenido-principal) y las cabeceras, para que
+     siempre queden alineados. Cada página lo cambia en su clase del body
+     (ej.: .pagina-catalogo { --ancho-pagina: 1040px; } en pantallas grandes). */
+  --ancho-pagina: 440px;
 
   /* ---------- Colores principales ---------- */
   --color-fondo: #F7F2EF;

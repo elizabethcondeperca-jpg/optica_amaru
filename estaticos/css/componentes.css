@@ -21,7 +21,7 @@
    parciales/_cabecera_cliente.html (☰, logo, campana y Aa+) y
    parciales/_cabecera_panel.html (☰, logo y Aa+). Queda pegada arriba al
    bajar en todas las páginas con sesión. El fondo ocupa todo el ancho y el
-   contenido se alinea con la columna de 440 px de la página. */
+   contenido se alinea con el ancho de la página (--ancho-pagina). */
 .cabecera-cliente,
 .cabecera-panel {
   position: sticky;
@@ -30,7 +30,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.6rem max(var(--espacio-medio), calc(50% - 220px + var(--espacio-medio)));
+  padding: 0.6rem max(var(--espacio-medio), calc(50% - var(--ancho-pagina) / 2 + var(--espacio-medio)));
   border-bottom: 1px solid var(--color-borde);
   background: var(--color-pantalla);
 }
@@ -91,7 +91,8 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  max-width: 440px;
+  width: 100%;
+  max-width: var(--ancho-pagina);
   margin: 0 auto;
   padding: 0.75rem var(--espacio-medio);
 }
@@ -1174,7 +1175,7 @@ html.filtro-luz-azul body::after {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  max-width: 440px;
+  max-width: var(--ancho-pagina);
   list-style: none;
   margin: var(--espacio-medio) auto 0;
   padding: 0 var(--espacio-medio);
@@ -1353,59 +1354,64 @@ html.filtro-luz-azul body::after {
 }
 
 
-/* ---------- Franja de abajo (parciales/_creditos.html) ----------
-   Una línea delgada, fija abajo y siempre visible: © Óptica Amaru,
-   "Acerca de" y quién desarrolló la app. Usa los colores de la marca
-   (negro de día, claro de noche). Si no cabe, se corta con "…". */
+/* ---------- Páginas con listas de tarjetas (computador) ----------
+   Mis pedidos, Mis citas, Mis garantías y Avisos (body .pagina-lista).
+   En el celular, una tarjeta debajo de otra; desde 900 px, de a dos. */
+@media (min-width: 900px) {
+  .pagina-lista {
+    --ancho-pagina: 880px;
+  }
+
+  .pagina-lista .lista-pedidos,
+  .pagina-lista .lista-citas,
+  .pagina-lista .lista-garantias,
+  .pagina-lista .avisos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .pagina-lista .garantia__politicas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+}
+
+/* ---------- Créditos al final de la página (parciales/_creditos.html) ----------
+   Una línea chica y suave al final de todo: se ve solo al bajar hasta el
+   final. Si la página es corta, igual queda pegada al borde de abajo
+   (body en columna, css/base.css). Sin fondo propio: toma el de la página. */
 .creditos {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 10;                        /* bajo el menú lateral (20) */
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  height: var(--alto-creditos);
-  padding: 0 0.75rem env(safe-area-inset-bottom);
-  overflow: hidden;
-  background: var(--color-marca);
-  color: var(--color-marca-texto);
-  font-size: 0.6875rem;               /* 11 px: chiquita pero se lee */
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  gap: 0.15rem 0.45rem;
+  margin-top: auto;                   /* siempre al final */
+  padding: 1.5rem var(--espacio-medio) calc(1rem + env(safe-area-inset-bottom));
+  color: var(--color-texto-suave);
+  font-size: 0.75rem;
+  text-align: center;
 }
 
 .creditos__enlace {
-  color: inherit;
+  color: var(--color-naranja-oscuro);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .creditos__enlace:hover {
-  color: var(--color-acento);
+  color: var(--color-naranja-logo);
 }
 
 .creditos__punto {
-  opacity: 0.6;
-}
-
-/* En celulares muy angostos solo queda el nombre del grupo */
-@media (max-width: 359px) {
-  .creditos__largo {
-    display: none;
-  }
+  opacity: 0.5;
 }
 
 /* No sale al imprimir (recetas, órdenes de trabajo, informes) */
 @media print {
   .creditos {
     display: none;
-  }
-
-  body {
-    padding-bottom: 0;
   }
 }

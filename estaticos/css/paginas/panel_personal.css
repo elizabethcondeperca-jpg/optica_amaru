@@ -9,7 +9,6 @@
 .pagina-panel {
   min-height: 100vh;
   background: linear-gradient(180deg, var(--color-pantalla) 0%, var(--color-superficie) 100%);
-  padding-bottom: calc(var(--espacio-grande) + var(--alto-creditos));   /* + franja de abajo */
 }
 
 /* ---------- Contenido ---------- */
@@ -377,13 +376,9 @@ a.modulo:hover .modulo__entrar .icono {
 /* ---------- Computador de la óptica ---------- */
 /* En pantallas anchas el panel se ensancha y las tarjetas van en 4 columnas */
 @media (min-width: 900px) {
-  .pagina-panel .contenido-principal {
-    max-width: 880px;
-  }
-
-  /* La cabecera fija (componentes.css) se alinea con el panel ancho */
-  .pagina-panel .cabecera-panel {
-    padding-inline: max(var(--espacio-medio), calc(50% - 440px + var(--espacio-medio)));
+  /* La cabecera fija (componentes.css) se alinea sola con este ancho */
+  .pagina-panel {
+    --ancho-pagina: 880px;
   }
 
   .pagina-panel .menu-tarjetas {

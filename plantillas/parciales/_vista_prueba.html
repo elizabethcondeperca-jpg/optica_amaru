@@ -1,0 +1,33 @@
+{# ========================================================================= #}
+{# VISTA DE PRUEBA DEL DISEÑO (solo en desarrollo)                           #}
+{# Botón "Vista" abajo a la derecha: abre la misma página dentro de un      #}
+{# marco del ancho de un celular, una tablet o un computador, como el modo  #}
+{# celular del F12 pero más a mano. Se puede navegar dentro del marco.      #}
+{# Se muestra si MOSTRAR_VISTA_PRUEBA (settings.py) está activo.            #}
+{# Estilos: css/vista_prueba.css · Funciona con: js/vista_prueba.js         #}
+{# ========================================================================= #}
+<div class="vista-prueba" data-vista-prueba>
+  <button type="button" class="vista-prueba__boton" aria-expanded="false" aria-controls="vista-prueba-capa">
+    {% include "iconos/pantalla.svg" %}
+    <span>Vista</span>
+  </button>
+
+  <div class="vista-prueba__capa" id="vista-prueba-capa" role="dialog" aria-label="Probar el diseño" hidden>
+    <div class="vista-prueba__barra">
+      <span class="vista-prueba__titulo">Probar diseño</span>
+      <div class="vista-prueba__anchos">
+        <button type="button" class="vista-prueba__ancho" data-ancho="360">Celular chico</button>
+        <button type="button" class="vista-prueba__ancho" data-ancho="390">Celular</button>
+        <button type="button" class="vista-prueba__ancho" data-ancho="768">Tablet</button>
+        <button type="button" class="vista-prueba__ancho" data-ancho="1280">Computador</button>
+      </div>
+      <span class="vista-prueba__medida" data-vista-medida></span>
+      <button type="button" class="vista-prueba__cerrar" aria-label="Cerrar la vista de prueba">
+        {% include "iconos/cerrar.svg" %}
+      </button>
+    </div>
+    <div class="vista-prueba__marco" data-vista-marco>
+      <iframe class="vista-prueba__pantalla" title="Vista de prueba de la página"></iframe>
+    </div>
+  </div>
+</div>
