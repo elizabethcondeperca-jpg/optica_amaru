@@ -7,7 +7,14 @@
 
 /* ---------- Filtros: fechas, estado, tipo y buscar ---------- */
 .filtros--historial {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;          /* celular angosto: un filtro por fila */
+}
+
+/* Desde 420 px caben dos filtros por fila (Desde y Hasta juntos) */
+@media (min-width: 420px) {
+  .filtros--historial {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 
 .filtros--historial .filtros__buscar,
@@ -27,6 +34,20 @@
   .filtros--historial .filtros__botones {
     grid-column: auto;
     align-self: end;
+  }
+}
+
+/* ---------- Totales en celular angosto ----------
+   El monto total (ej. $1.234.567) no cabe en un tercio de pantalla:
+   va arriba a lo ancho y debajo Pedidos y Entregados. */
+@media (max-width: 479px) {
+  .historial-pedidos .resumen {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .historial-pedidos .resumen__dato:nth-child(2) {
+    grid-column: 1 / -1;
+    order: -1;
   }
 }
 
