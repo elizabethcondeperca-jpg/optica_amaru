@@ -28,6 +28,17 @@ SECRET_KEY = os.getenv("CLAVE_SECRETA", "solo-para-desarrollo-cambiar-en-producc
 DEBUG = os.getenv("MODO_DEPURACION", "1") == "1"
 ALLOWED_HOSTS = os.getenv("HOSTS_PERMITIDOS", "localhost,127.0.0.1").split(",")
 
+# Botón "Ver en celular" abajo a la derecha (parciales/_vista_prueba.html):
+# al tocarlo muestra la misma página en un celular, y al tocarlo otra vez
+# ("Ver en computador") vuelve a la normal. Para revisar el diseño y para
+# mostrárselo a la clienta en la presentación.
+# Para ocultarlo: VISTA_PRUEBA=0 en el .env.
+MOSTRAR_VISTA_PRUEBA = os.getenv("VISTA_PRUEBA", "1") == "1"
+
+# El botón muestra la página dentro de un marco (iframe) del mismo sitio:
+# solo este sitio puede enmarcar sus páginas, nunca otro.
+X_FRAME_OPTIONS = "SAMEORIGIN" if MOSTRAR_VISTA_PRUEBA else "DENY"
+
 
 # =============================================================================
 # APLICACIONES
@@ -169,7 +180,7 @@ TEST_RUNNER = "apps.nucleo.pruebas.EjecutorPruebas"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "83"
+VERSION_ESTATICOS = "89"
 
 # Quién desarrolló la app: sale en la franja de abajo y en "Acerca de".
 # Iniciales del equipo (Jorge, Elizabeth y Guido).

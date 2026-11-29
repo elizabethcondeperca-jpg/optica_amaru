@@ -71,7 +71,7 @@
             Revisa el dibujo antes de continuar con la gestión.
           </p>
           <img src="{% url 'pedidos:personal_firma' pedido.numero %}" alt="Firma dibujada para el pedido {{ pedido.numero }}"
-               width="600" height="260" style="display: block; max-width: 100%; height: auto; background: white;">
+               width="600" height="260" class="firma-cliente__imagen">
           <a href="{% url 'pedidos:personal_firma' pedido.numero %}" target="_blank" rel="noopener" class="boton boton--secundario">
             Abrir imagen de la firma
           </a>

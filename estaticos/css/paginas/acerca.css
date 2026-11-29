@@ -122,8 +122,8 @@
 
 /* ---------- Pantallas grandes ---------- */
 @media (min-width: 640px) {
-  .pagina-acerca .contenido-principal {
-    max-width: 640px;
+  .pagina-acerca {
+    --ancho-pagina: 640px;
   }
 
   .acerca__quienes {

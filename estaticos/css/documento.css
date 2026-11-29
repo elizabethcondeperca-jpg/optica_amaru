@@ -277,6 +277,15 @@
   color: #5C5350;
 }
 
+/* Celular: las tablas anchas se deslizan de lado dentro de la hoja
+   (sin mover la página completa). Al imprimir se ven enteras. */
+@media screen and (max-width: 639px) {
+  .hoja__tabla {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 @media (min-width: 640px) {
   .hoja {
     padding: 2.25rem 2.5rem;

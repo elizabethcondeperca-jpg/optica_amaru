@@ -83,6 +83,14 @@
   {% endwith %}
 
   {# ===================================================================== #}
+  {# Columna principal: perfil, Solicitar lentes y el pedido en curso.     #}
+  {# En el computador va a la izquierda y "Sugeridos" con los accesos a la #}
+  {# derecha (css/paginas/inicio_cliente.css). En el celular, una debajo   #}
+  {# de la otra, en el mismo orden.                                         #}
+  {# ===================================================================== #}
+  <div class="inicio-cliente__principal">
+
+  {# ===================================================================== #}
   {# Tarjeta de perfil: ilustración según el tipo de cliente               #}
   {# tipo_cliente: "convenio", "empresa" o "particular" (lo envía la vista) #}
   {# ===================================================================== #}
@@ -119,8 +127,7 @@
 
   {# ===================================================================== #}
   {# Pedido en curso (HU13): el más reciente que aún no se retira          #}
-  {# TEMPORAL: lo trae la etiqueta pedidos_en_curso (panel_temporal.py).   #}
-  {# PENDIENTE (backend · Jorge): enviarlo desde la vista con el ORM.      #}
+  {# Lo trae la etiqueta pedidos_en_curso (panel_temporal.py) desde la BD. #}
   {# ===================================================================== #}
   {% pedidos_en_curso user as en_curso %}
   {% with pedido=en_curso.ultimo %}
@@ -152,6 +159,12 @@
       </div>
     {% endif %}
   {% endwith %}
+  </div>
+
+  {# ===================================================================== #}
+  {# Columna lateral: sugeridos y accesos principales                       #}
+  {# ===================================================================== #}
+  <div class="inicio-cliente__lateral">
 
   {# ===================================================================== #}
   {# Sugeridos para ti (HU36): carrusel de Bootstrap                        #}
@@ -258,6 +271,7 @@
       <span class="tarjeta__detalle">WhatsApp y redes</span>
     </a>
   </nav>
+  </div>
 </section>
 {% endblock %}
 

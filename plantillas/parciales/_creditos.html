@@ -1,7 +1,7 @@
 {# ========================================================================= #}
-{# FRANJA DE ABAJO (en todas las páginas, la incluye base.html)              #}
-{# Una línea delgada fija abajo: la marca, "Acerca de" y quién desarrolló   #}
-{# la app ("equipo" viene de EQUIPO_DESARROLLO en settings.py).              #}
+{# CRÉDITOS AL FINAL DE LA PÁGINA (todas las páginas, los incluye base.html) #}
+{# Una línea chica al final del contenido: la marca, "Acerca de" y quién    #}
+{# desarrolló la app ("equipo" viene de EQUIPO_DESARROLLO en settings.py).   #}
 {# Estilos: css/componentes.css (.creditos)                                 #}
 {# ========================================================================= #}
 <footer class="creditos">
@@ -9,5 +9,5 @@
   <span class="creditos__punto" aria-hidden="true">·</span>
   <a href="{% url 'nucleo:acerca' %}" class="creditos__enlace">Acerca de</a>
   <span class="creditos__punto" aria-hidden="true">·</span>
-  <span><span class="creditos__largo">Desarrollado por </span>{{ equipo }}</span>
+  <span>Desarrollado por {{ equipo }}</span>
 </footer>

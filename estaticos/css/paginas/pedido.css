@@ -13,7 +13,7 @@
 }
 
 .pagina-pedido .contenido-principal {
-  max-width: 440px;
+  max-width: var(--ancho-pagina);
   padding-top: 0.25rem;
   padding-bottom: 0;
 }
@@ -670,7 +670,7 @@
    ============================================================================= */
 .barra-pedido {
   position: sticky;
-  bottom: var(--alto-creditos);       /* sobre la franja de abajo */
+  bottom: 0;
   z-index: 5;
   display: flex;
   align-items: center;
