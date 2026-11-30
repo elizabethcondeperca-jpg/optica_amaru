@@ -1590,3 +1590,209 @@ html.filtro-luz-azul body::after {
     display: none;
   }
 }
+
+
+/* =============================================================================
+   CALENDARIO DE FECHAS (js/calendario_fecha.js)
+   Reemplaza el calendario del navegador (en inglés y azul) por uno con los
+   colores del sitio. El campo de fecha queda igual; se le agrega un botón
+   con un calendario a la derecha.
+   ============================================================================= */
+.campo-fecha {
+  position: relative;
+  display: block;
+}
+
+.campo-fecha input[type="date"] {
+  width: 100%;
+  padding-right: 2.8rem;                 /* espacio para el botón */
+}
+
+/* Se esconde el ícono del navegador: lo reemplaza el botón */
+.campo-fecha input[type="date"]::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.campo-fecha__boton {
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-campo);
+  background: none;
+  color: var(--color-naranja-oscuro);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.campo-fecha__boton:hover,
+.campo-fecha__boton[aria-expanded="true"] {
+  background: var(--color-naranja-suave);
+}
+
+.campo-fecha__boton:focus-visible {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 1px;
+}
+
+.campo-fecha__boton .icono {
+  width: 20px;
+  height: 20px;
+}
+
+/* La ventanita del calendario, debajo del campo */
+.selector-fecha {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 50;
+  width: 18rem;
+  padding: 0.8rem;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: 0 10px 30px rgba(26, 26, 26, 0.18);
+}
+
+.selector-fecha--derecha {
+  right: 0;
+  left: auto;
+}
+
+/* Abajo no cabe: se abre hacia arriba del campo */
+.selector-fecha--arriba {
+  top: auto;
+  bottom: calc(100% + 0.35rem);
+}
+
+.selector-fecha__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+/* Mes en naranja, como el calendario de las citas */
+.selector-fecha__mes {
+  font-family: var(--fuente-titulos);
+  font-weight: 700;
+  color: var(--color-naranja-oscuro);
+  text-transform: capitalize;
+}
+
+.selector-fecha__flecha {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--color-borde-campo);
+  border-radius: 50%;
+  background: none;
+  color: var(--color-naranja-oscuro);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.selector-fecha__flecha:hover {
+  background: var(--color-naranja-suave);
+}
+
+.selector-fecha__semana,
+.selector-fecha__dias {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.2rem;
+}
+
+.selector-fecha__semana span {
+  color: var(--color-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.selector-fecha__dia {
+  height: 2.1rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radio-campo);
+  background: none;
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.selector-fecha__dia:hover:not(:disabled) {
+  border-color: var(--color-naranja-logo);
+  background: var(--color-naranja-suave);
+}
+
+.selector-fecha__dia:focus-visible,
+.selector-fecha__flecha:focus-visible,
+.selector-fecha__accion:focus-visible {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 1px;
+}
+
+/* Hoy: con borde naranja */
+.selector-fecha__dia--hoy {
+  border-color: var(--color-borde-campo);
+  font-weight: 700;
+}
+
+/* El elegido: relleno naranja, como el día marcado en las citas */
+.selector-fecha__dia--elegido,
+.selector-fecha__dia--elegido:hover:not(:disabled) {
+  border-color: var(--color-naranja-boton);
+  background: var(--color-naranja-boton);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+/* Fuera de min / max: en gris, no se pueden elegir */
+.selector-fecha__dia:disabled {
+  color: var(--color-texto-ayuda);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.selector-fecha__pie {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-borde);
+}
+
+.selector-fecha__accion {
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: var(--radio-campo);
+  background: none;
+  color: var(--color-texto-suave);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.selector-fecha__accion--hoy {
+  color: var(--color-naranja-oscuro);
+}
+
+.selector-fecha__accion:hover:not(:disabled) {
+  background: var(--color-naranja-suave);
+}
+
+.selector-fecha__accion:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

@@ -1779,8 +1779,7 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 }
 
 .banner-admin {
-  overflow: hidden;
-  min-width: 0;
+  min-width: 0;                 /* sin overflow: hidden, para que el calendario de las fechas no se corte */
   border: 1px solid var(--color-borde);
   border-radius: var(--radio-borde);
   background: var(--color-pantalla);
@@ -1790,6 +1789,7 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 .banner-admin__imagen {
   display: block;
   width: 100%;
+  border-radius: var(--radio-borde) var(--radio-borde) 0 0;
   aspect-ratio: 3 / 1;
   object-fit: cover;
   background: var(--color-naranja-suave);
@@ -1838,4 +1838,24 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   margin: 0;
   color: var(--color-texto-suave);
   font-size: 0.85rem;
+}
+
+/* Ya hay el máximo de banners: aviso en lugar del botón Agregar banner */
+.aviso-limite {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-aviso);
+  border-radius: var(--radio-borde);
+  background: var(--color-aviso-fondo);
+  color: var(--color-aviso);
+  font-weight: 600;
+}
+
+.aviso-limite .icono {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
 }

@@ -103,12 +103,16 @@ class Certificacion(models.Model):
 
 
 
+MAXIMO_BANNERS = 5           # para que el carrusel no sea eterno
+
+
 class Banner(models.Model):
     """Imagen de publicidad de la óptica que ven los clientes (inicio y catálogo).
 
     La gerente la sube en Panel > Banners. Se muestran las activas cuyo
     período (desde / hasta, opcionales) incluye hoy, en el orden elegido.
     Al tocarla puede llevar al catálogo, a agendar una cita o a Contáctanos.
+    Como máximo MAXIMO_BANNERS; cada uno con su posición (1, 2, ...) sin repetir.
     """
 
     # A dónde lleva al tocarla: (valor, texto, nombre de la ruta)

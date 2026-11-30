@@ -475,7 +475,7 @@ class BannersPruebas(TestCase):
 
     def subir(self, **extra):
         datos = {"imagen": imagen_png("promo.png"), "texto": "20% en lentes de sol", "destino": "catalogo",
-                 "desde": "", "hasta": "", "orden": 1}
+                 "desde": "", "hasta": "", "posicion": ""}
         datos.update(extra)
         return self.client.post(self.url, datos)
 
@@ -520,11 +520,36 @@ class BannersPruebas(TestCase):
         imagen = banner.imagen.name
         self.client.post(reverse("catalogo:banner_editar", args=[banner.pk]),
                          {f"b{banner.pk}-texto": "Nuevo texto", f"b{banner.pk}-destino": "cita",
-                          f"b{banner.pk}-desde": "", f"b{banner.pk}-hasta": "", f"b{banner.pk}-orden": 2})
+                          f"b{banner.pk}-desde": "", f"b{banner.pk}-hasta": "", f"b{banner.pk}-posicion": 1})
         banner.refresh_from_db()
-        self.assertEqual((banner.texto, banner.imagen.name, banner.orden), ("Nuevo texto", imagen, 2))
+        self.assertEqual((banner.texto, banner.imagen.name, banner.orden), ("Nuevo texto", imagen, 1))
         self.client.post(reverse("catalogo:banner_eliminar", args=[banner.pk]))
         self.assertFalse(Banner.objects.exists())
+
+    def posiciones(self):
+        return list(Banner.objects.order_by("orden").values_list("texto", "orden"))
+
+    def test_posicion_automatica_y_sin_repetir(self):
+        self.subir(texto="A")
+        self.subir(texto="B")                                  # sin posición: al final
+        self.subir(texto="C", posicion=1)                      # al principio: A y B se corren
+        self.assertEqual(self.posiciones(), [("C", 1), ("A", 2), ("B", 3)])
+        b = Banner.objects.get(texto="B")
+        self.client.post(reverse("catalogo:banner_editar", args=[b.pk]),
+                         {f"b{b.pk}-texto": "B", f"b{b.pk}-destino": "", f"b{b.pk}-desde": "",
+                          f"b{b.pk}-hasta": "", f"b{b.pk}-posicion": 2})
+        self.assertEqual(self.posiciones(), [("C", 1), ("B", 2), ("A", 3)])
+        self.client.post(reverse("catalogo:banner_eliminar", args=[Banner.objects.get(texto="C").pk]))
+        self.assertEqual(self.posiciones(), [("B", 1), ("A", 2)])                 # suben un lugar
+
+    def test_maximo_cinco_banners(self):
+        for letra in "ABCDE":
+            self.subir(texto=letra)
+        pagina = self.client.get(self.url)
+        self.assertContains(pagina, "el máximo")
+        self.assertNotContains(pagina, "agregar-desplegable__boton")
+        self.subir(texto="F")
+        self.assertEqual(Banner.objects.count(), 5)
 
     def test_solo_la_gerente(self):
         self.client.force_login(Usuario.objects.create_user(username="22.222.222-2", email="t@ejemplo.cl", rol="trabajador"))

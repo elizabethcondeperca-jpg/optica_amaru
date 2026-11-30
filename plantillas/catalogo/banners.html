@@ -20,7 +20,9 @@
 {# Publicidad de la óptica que ven los clientes arriba de su Inicio y del #}
 {# Catálogo (parciales/_banners.html).                                     #}
 {#   form: BannerForm para subir uno nuevo (imagen, texto, destino,        #}
-{#     desde, hasta, orden).                                               #}
+{#     desde, hasta y posición: vacía = automática; los demás se corren).  #}
+{#   lleno / maximo: ya hay el máximo de banners (5): no se pueden subir   #}
+{#     más; en vez del botón sale un aviso.                                #}
 {#   banners: [{banner, form (BannerForm del banner, prefijo "b<pk>")}].   #}
 {#   visibles: cuántos ven hoy los clientes.                               #}
 {#   abrir: True si viene de "Agregar banner" del panel (?nuevo=1).       #}
@@ -34,11 +36,15 @@
     <h1 id="titulo-banners" class="admin__titulo">Banners</h1>
     <p class="admin__intro">Imágenes de publicidad de la óptica (promociones, operativos, productos nuevos). Los clientes las ven arriba de su inicio y del catálogo, y van pasando solas.</p>
     {% if banners %}
-      <p class="resultado-filtro">{% include "iconos/ojo.svg" %} Hoy los clientes ven {{ visibles }} banner{{ visibles|pluralize:"s" }}</p>
+      <p class="resultado-filtro">{% include "iconos/ojo.svg" %} Hoy los clientes ven {{ visibles }} banner{{ visibles|pluralize:"s" }} · Máximo {{ maximo }}</p>
     {% endif %}
   </div>
 
   {# ----- Subir un banner: primero el botón; al tocarlo se abre el formulario ----- #}
+  {# Con el máximo de banners, en vez del botón sale un aviso.                       #}
+  {% if lleno %}
+    <p class="aviso-limite" role="status">{% include "iconos/info.svg" %} Ya tienes {{ maximo }} banners, el máximo. Para subir otro, elimina uno de abajo.</p>
+  {% else %}
   <details class="agregar-desplegable"{% if form.errors or abrir %} open{% endif %}>
   <summary class="boton boton--principal agregar-desplegable__boton">{% include "iconos/mas.svg" %} Agregar banner</summary>
   <form method="post" enctype="multipart/form-data" class="formulario tarjeta-formulario certificacion-nueva">
@@ -52,13 +58,14 @@
       {% include "parciales/_campo_formulario.html" with campo=form.hasta %}
     </div>
     <p class="formulario__ayuda">Las fechas son opcionales: sin fechas se muestra siempre (mientras esté activo).</p>
-    {% include "parciales/_campo_formulario.html" with campo=form.orden %}
+    {% include "parciales/_campo_formulario.html" with campo=form.posicion %}
     <div class="formulario-botones">
       <button type="submit" class="boton boton--principal">{% include "iconos/check.svg" %} Guardar banner</button>
       <a href="{% url 'catalogo:banners' %}" class="boton boton--secundario">Cancelar</a>
     </div>
   </form>
   </details>
+  {% endif %}
 
   {# ----- Los banners subidos ----- #}
   {% if banners %}
@@ -90,7 +97,7 @@
                     {% include "parciales/_campo_formulario.html" with campo=f.desde %}
                     {% include "parciales/_campo_formulario.html" with campo=f.hasta %}
                   </div>
-                  {% include "parciales/_campo_formulario.html" with campo=f.orden %}
+                  {% include "parciales/_campo_formulario.html" with campo=f.posicion %}
                   <button type="submit" class="boton boton--secundario">Guardar</button>
                 </form>
               </details>

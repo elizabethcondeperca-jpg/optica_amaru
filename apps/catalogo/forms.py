@@ -97,27 +97,40 @@ ArmazonVarianteFormSet = forms.inlineformset_factory(
 
 
 class BannerForm(FormularioCatalogo):
-    """Imagen de publicidad (Panel > Banners). Al editar, la imagen es opcional (se mantiene la que había)."""
+    """Imagen de publicidad (Panel > Banners). Al editar, la imagen es opcional (se mantiene la que había).
+
+    "posicion" no es un campo del modelo: es dónde va el banner en el
+    carrusel (1, 2, ...) o vacío = automática (al final si es nuevo, o donde
+    estaba si se edita). La vista corre los demás para que no se repita
+    (views.ordenar_banners).
+    """
+
+    posicion = forms.TypedChoiceField(label="Posición", required=False, coerce=int, empty_value=None,
+                                      help_text="El 1 se muestra primero. Los demás se corren solos.")
 
     class Meta:
         model = Banner
-        fields = ["imagen", "texto", "destino", "desde", "hasta", "orden"]
+        fields = ["imagen", "texto", "destino", "desde", "hasta"]
         labels = {"imagen": "Imagen del banner"}
         help_texts = {
             "texto": "Lo que dice la imagen, para quien no la puede ver. Ej.: 20% de descuento en lentes de sol.",
-            "orden": "El 1 se muestra primero.",
         }
         widgets = {
             "texto": forms.TextInput(attrs={"placeholder": "Ej.: 20% de descuento en lentes de sol"}),
             "desde": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "hasta": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "orden": forms.NumberInput(attrs={"min": 1, "max": 99}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Posiciones posibles: tantas como banners habrá (el nuevo suma uno)
+        total = Banner.objects.count() + (0 if self.instance.pk else 1)
+        vacia = "Donde está ahora" if self.instance.pk else "Automática (al final)"
+        self.fields["posicion"].choices = [("", vacia)] + [(n, str(n)) for n in range(1, total + 1)]
+        self.fields["posicion"].widget.attrs["class"] = "formulario__control"
         if self.instance.pk:
             self.fields["imagen"].required = False
+            self.initial["posicion"] = self.instance.orden
 
     def clean_imagen(self):
         """Que sea de verdad una imagen JPG o PNG (PS-09)."""

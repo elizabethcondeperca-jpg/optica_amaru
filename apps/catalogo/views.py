@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 from apps.usuarios.decoradores import solo_gerente
 
 from .forms import ArmazonForm, ArmazonVarianteFormSet, BannerForm, CertificacionForm
-from .models import Armazon, ArmazonVariante, Banner, Certificacion
+from .models import MAXIMO_BANNERS, Armazon, ArmazonVariante, Banner, Certificacion
 
 
 def listado(request):
@@ -196,17 +196,44 @@ def eliminar_certificacion(request, pk):
 # =============================================================================
 # BANNERS: publicidad de la óptica que ven los clientes (solo gerencia)
 # =============================================================================
+def ordenar_banners(movido=None, posicion=None):
+    """
+    Deja las posiciones 1, 2, 3... sin repetir. Si se movió un banner, va en
+    "posicion" y los demás se corren; sin posición se queda donde estaba
+    (o al final, si es nuevo).
+    """
+    otros = list(Banner.objects.exclude(pk=getattr(movido, "pk", None)).order_by("orden", "creado"))
+    if movido is not None:
+        if posicion is None:
+            # Donde estaba: delante del primero que tenía su misma posición o una mayor
+            posicion = next((n for n, b in enumerate(otros, 1) if b.orden >= movido.orden), len(otros) + 1)
+        posicion = min(max(posicion, 1), len(otros) + 1)
+        otros.insert(posicion - 1, movido)
+    for numero, banner in enumerate(otros, 1):
+        if banner.orden != numero:
+            Banner.objects.filter(pk=banner.pk).update(orden=numero)
+
+
 @solo_gerente
 def banners(request):
-    """Lista de banners. POST: sube uno nuevo."""
+    """Lista de banners. POST: sube uno nuevo (máximo MAXIMO_BANNERS)."""
+    lleno = Banner.objects.count() >= MAXIMO_BANNERS
     form = BannerForm(request.POST or None, request.FILES or None)
-    if request.method == "POST" and form.is_valid():
-        nuevo = form.save()
-        messages.success(request, f"Agregaste el banner «{nuevo}».")
-        return redirect("catalogo:banners")
+    if request.method == "POST":
+        if lleno:
+            messages.error(request, f"Ya hay {MAXIMO_BANNERS} banners, el máximo. Elimina uno para subir otro.")
+            return redirect("catalogo:banners")
+        if form.is_valid():
+            nuevo = form.save(commit=False)
+            nuevo.orden = MAXIMO_BANNERS + 1                  # al final mientras se ordena
+            nuevo.save()
+            ordenar_banners(nuevo, form.cleaned_data["posicion"])
+            messages.success(request, f"Agregaste el banner «{nuevo}».")
+            return redirect("catalogo:banners")
     lista = [{"banner": b, "form": BannerForm(instance=b, prefix=f"b{b.pk}")} for b in Banner.objects.all()]
     return render(request, "catalogo/banners.html", {
         "form": form, "banners": lista, "visibles": Banner.visibles().count(),
+        "lleno": lleno, "maximo": MAXIMO_BANNERS,
         # Desde "Agregar banner" del panel: el formulario ya abierto
         "abrir": request.GET.get("nuevo") == "1",
     })
@@ -221,6 +248,7 @@ def editar_banner(request, pk):
     form = BannerForm(request.POST, request.FILES, instance=banner, prefix=f"b{pk}")
     if form.is_valid():
         guardado = form.save()
+        ordenar_banners(guardado, form.cleaned_data["posicion"])
         # Imagen nueva: se borra la anterior para no dejar archivos sueltos
         if imagen_anterior and guardado.imagen.name != imagen_anterior:
             guardado.imagen.storage.delete(imagen_anterior)
@@ -250,5 +278,6 @@ def eliminar_banner(request, pk):
     banner = get_object_or_404(Banner, pk=pk)
     banner.imagen.delete(save=False)
     banner.delete()
+    ordenar_banners()                     # los de atrás suben un lugar
     messages.success(request, f"Eliminaste el banner «{banner.texto}».")
     return redirect("catalogo:banners")
