@@ -1521,3 +1521,115 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   }
 }
 
+
+/* =============================================================================
+   CERTIFICACIONES (catalogo/certificaciones.html)
+   Tarjeta para agregar arriba y la lista con Editar (se abre en la misma
+   tarjeta con <details>), Desactivar y Eliminar.
+   ============================================================================= */
+/* "Agregar certificación": un botón que abre el formulario debajo */
+.certificacion-agregar {
+  margin-bottom: var(--espacio-medio);
+}
+
+.certificacion-agregar__boton {
+  width: auto;
+  list-style: none;
+  cursor: pointer;
+}
+
+.certificacion-agregar__boton::-webkit-details-marker {
+  display: none;
+}
+
+/* Abierto: el botón se esconde y queda solo el formulario (con su Cancelar) */
+.certificacion-agregar[open] .certificacion-agregar__boton {
+  display: none;
+}
+
+/* Guardar y Cancelar: uno debajo del otro en el celular, en fila en el computador */
+.certificacion-nueva__botones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+@media (min-width: 640px) {
+  .certificacion-nueva__botones {
+    flex-direction: row;
+  }
+
+  .certificacion-nueva__botones .boton--secundario {
+    width: auto;
+    padding-inline: 1.75rem;
+  }
+}
+
+.certificacion-nueva {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: var(--espacio-medio);
+}
+
+.certificacion-nueva__titulo {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* Nombre con el escudo al lado, en la misma línea */
+.cuenta-banco__banco:has(.icono) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cuenta-banco__banco .icono {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--color-exito);
+}
+
+/* Enlace al documento de la norma */
+.certificacion__documento {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  margin-top: 0.3rem;
+  color: var(--color-naranja-oscuro);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.certificacion__documento .icono {
+  width: 18px;
+  height: 18px;
+}
+
+/* Editar: el botón y, al abrirlo, el formulario a todo el ancho */
+.certificacion__editar summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.certificacion__editar summary::-webkit-details-marker {
+  display: none;
+}
+
+.certificacion__editar[open] {
+  flex-basis: 100%;
+}
+
+.certificacion__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.cuenta-banco__acciones:has(.certificacion__editar) {
+  flex-wrap: wrap;
+}
+

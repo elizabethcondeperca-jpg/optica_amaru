@@ -35,6 +35,9 @@
 -- usuarios 0010): la cuenta de la empresa sin convenio es de la empresa y se entra
 -- con el RUT de la empresa, 76.123.456-0 (antes 44.444.444-4). El RUT de la
 -- encargada (44.444.444-4) queda en usuarios_datosempresa.encargado_rut.
+-- Actualizado el 30-11-2026 (migración catalogo 0002): las certificaciones de los
+-- armazones (ANSI Z87.1 e ISO 12312-1), que la gerente edita en Catálogo >
+-- Certificaciones y se eligen de una lista al crear un armazón.
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -108,6 +111,7 @@ DELETE FROM recetas_beneficiario;
 DELETE FROM recetas_clienteinvitado;
 DELETE FROM catalogo_armazonvariante;
 DELETE FROM catalogo_armazon;
+DELETE FROM catalogo_certificacion;
 DELETE FROM contacto_datoscontacto;
 DELETE FROM pagos_datostransferencia;
 DELETE FROM usuarios_datosempresa;
@@ -159,6 +163,10 @@ INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, 
 
 -- Empresa sin convenio: datos para la factura de la cuenta 76.123.456-0 (encargado 44.444.444-4)
 INSERT INTO `usuarios_datosempresa` (`id`, `usuario_id`, `rut`, `razon_social`, `giro`, `direccion`, `cargo`, `encargado_rut`) VALUES (1,4,'76.123.456-0','Constructora Ejemplo SpA','Construcción de obras civiles','Av. Ficticia 2040, Calama','Encargada de prevención de riesgos','44.444.444-4');
+
+-- Certificaciones de los armazones (Catálogo > Certificaciones)
+INSERT INTO `catalogo_certificacion` (`id`, `nombre`, `detalle`, `activa`) VALUES (1,'ANSI Z87.1','Lentes de seguridad: resistencia a impactos (norma de Estados Unidos)',1);
+INSERT INTO `catalogo_certificacion` (`id`, `nombre`, `detalle`, `activa`) VALUES (2,'ISO 12312-1','Lentes de sol: filtro UV y transmisión de luz',1);
 
 -- Catálogo
 INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (1,'Andes','seguridad','ANSI Z87.1',32990,'',1);

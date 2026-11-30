@@ -9,8 +9,8 @@ from django.views.decorators.http import require_POST
 
 from apps.usuarios.decoradores import solo_gerente
 
-from .forms import ArmazonForm, ArmazonVarianteFormSet
-from .models import Armazon, ArmazonVariante
+from .forms import ArmazonForm, ArmazonVarianteFormSet, CertificacionForm
+from .models import Armazon, ArmazonVariante, Certificacion
 
 
 def listado(request):
@@ -126,3 +126,68 @@ def cambiar_estado(request, pk):
     estado = "activó" if armazon.activo else "desactivó"
     messages.success(request, f"Se {estado} el armazón {armazon.modelo}.")
     return redirect("catalogo:administrar")
+
+
+# =============================================================================
+# CERTIFICACIONES (Catálogo > Certificaciones · solo gerencia)
+# La gerente las agrega, edita, desactiva o elimina; al crear un armazón se
+# elige una de la lista (forms.ArmazonForm).
+# =============================================================================
+@solo_gerente
+def certificaciones(request):
+    """Lista de certificaciones. POST: agrega una nueva."""
+    form = CertificacionForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        nueva = form.save()
+        messages.success(request, f"Agregaste la certificación {nueva}.")
+        return redirect("catalogo:certificaciones")
+    lista = [{"certificacion": c, "armazones": c.armazones_que_la_usan()} for c in Certificacion.objects.all()]
+    return render(request, "catalogo/certificaciones.html", {"form": form, "certificaciones": lista})
+
+
+@solo_gerente
+@require_POST
+def editar_certificacion(request, pk):
+    """Cambia el nombre o el detalle. Los armazones que la usan toman el nombre nuevo."""
+    certificacion = get_object_or_404(Certificacion, pk=pk)
+    nombre_anterior = certificacion.nombre
+    form = CertificacionForm(request.POST, request.FILES, instance=certificacion, prefix=f"c{pk}")
+    if form.is_valid():
+        with transaction.atomic():
+            guardada = form.save()
+            if guardada.nombre != nombre_anterior:
+                Armazon.objects.filter(certificacion=nombre_anterior).update(certificacion=guardada.nombre)
+        messages.success(request, f"Se guardó la certificación {guardada}.")
+    else:
+        for errores in form.errors.values():
+            for error in errores:
+                messages.error(request, error)
+    return redirect("catalogo:certificaciones")
+
+
+@solo_gerente
+@require_POST
+def estado_certificacion(request, pk):
+    """Desactivar o activar: la desactivada ya no se ofrece al crear armazones."""
+    certificacion = get_object_or_404(Certificacion, pk=pk)
+    certificacion.activa = not certificacion.activa
+    certificacion.save(update_fields=["activa"])
+    messages.success(request, f"Se {'activó' if certificacion.activa else 'desactivó'} {certificacion}.")
+    return redirect("catalogo:certificaciones")
+
+
+@solo_gerente
+@require_POST
+def eliminar_certificacion(request, pk):
+    """Elimina una certificación que ningún armazón usa."""
+    certificacion = get_object_or_404(Certificacion, pk=pk)
+    usan = certificacion.armazones_que_la_usan()
+    if usan:
+        cuantos = "1 armazón" if usan == 1 else f"{usan} armazones"
+        messages.error(request, f"{certificacion} la usa{'n' if usan != 1 else ''} {cuantos}: "
+                                "cámbiala en ellos primero o desactívala.")
+    else:
+        certificacion.delete()
+        messages.success(request, f"Eliminaste la certificación {certificacion.nombre}.")
+    return redirect("catalogo:certificaciones")
+

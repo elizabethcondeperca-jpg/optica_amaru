@@ -13,7 +13,7 @@ from PIL import Image
 from apps.usuarios.models import Usuario
 
 from .forms import ArmazonVarianteForm
-from .models import Armazon, ArmazonVariante
+from .models import Armazon, ArmazonVariante, Certificacion
 from .validadores import TAMANO_MAXIMO_MB, validar_tamano_foto
 
 
@@ -90,6 +90,7 @@ class AdministrarPruebas(TestCase):
 
     def setUp(self):
         self.client.force_login(Usuario.objects.create_user(username="11.111.111-1", email="g@ejemplo.cl", rol="gerente"))
+        Certificacion.objects.create(nombre="ANSI Z87.1")      # se elige de la lista al guardar un armazón
         self.armazon = Armazon.objects.create(modelo="Andes", tipo_uso="seguridad", precio=25000)
         self.variante = ArmazonVariante.objects.create(armazon=self.armazon, color="Negro", talla="M", stock=4)
 
@@ -400,3 +401,61 @@ class FotoArmazonPruebas(TestCase):
     def test_rechaza_foto_muy_pesada(self):
         with self.assertRaises(ValidationError):
             validar_tamano_foto(SimpleUploadedFile("foto.png", b"x" * (TAMANO_MAXIMO_MB * 1024 * 1024 + 1)))
+
+
+class CertificacionesPruebas(TestCase):
+    """La gerente carga las certificaciones y se eligen de una lista en el armazón."""
+
+    def setUp(self):
+        self.client.force_login(Usuario.objects.create_user(username="11.111.111-1", email="g@ejemplo.cl", rol="gerente"))
+        self.ansi = Certificacion.objects.create(nombre="ANSI Z87.1")
+        self.armazon = Armazon.objects.create(modelo="Andes", tipo_uso="seguridad", precio=25000,
+                                              certificacion="ANSI Z87.1")
+
+    def test_agregar_y_no_repetir(self):
+        url = reverse("catalogo:certificaciones")
+        self.client.post(url, {"nombre": "ISO 12312-1", "detalle": "Lentes de sol"})
+        self.assertTrue(Certificacion.objects.filter(nombre="ISO 12312-1").exists())
+        respuesta = self.client.post(url, {"nombre": "iso 12312-1"})
+        self.assertContains(respuesta, "ya está en la lista")
+        self.assertEqual(Certificacion.objects.count(), 2)
+
+    def test_el_armazon_la_elige_de_la_lista(self):
+        Certificacion.objects.create(nombre="Vieja", activa=False)
+        campo = self.client.get(reverse("catalogo:nuevo")).context["form"].fields["certificacion"]
+        opciones = [valor for valor, _ in campo.choices]
+        self.assertIn("ANSI Z87.1", opciones)
+        self.assertNotIn("Vieja", opciones)                    # la desactivada no se ofrece
+        self.assertIn("", opciones)                            # "Sin certificación"
+
+    def test_cambiar_el_nombre_cambia_los_armazones(self):
+        self.client.post(reverse("catalogo:certificacion_editar", args=[self.ansi.pk]),
+                         {f"c{self.ansi.pk}-nombre": "ANSI Z87.1-2020", f"c{self.ansi.pk}-detalle": ""})
+        self.armazon.refresh_from_db()
+        self.assertEqual(self.armazon.certificacion, "ANSI Z87.1-2020")
+
+    def test_solo_se_elimina_si_nadie_la_usa(self):
+        self.client.post(reverse("catalogo:certificacion_eliminar", args=[self.ansi.pk]))
+        self.assertTrue(Certificacion.objects.filter(pk=self.ansi.pk).exists())     # la usa Andes
+        libre = Certificacion.objects.create(nombre="ISO 12312-1")
+        self.client.post(reverse("catalogo:certificacion_eliminar", args=[libre.pk]))
+        self.assertFalse(Certificacion.objects.filter(pk=libre.pk).exists())
+
+    def test_desactivar(self):
+        self.client.post(reverse("catalogo:certificacion_estado", args=[self.ansi.pk]))
+        self.ansi.refresh_from_db()
+        self.assertFalse(self.ansi.activa)
+
+    def test_documento_opcional(self):
+        """Se puede adjuntar el PDF de la norma; un archivo que no es PDF se rechaza."""
+        with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
+            pdf = SimpleUploadedFile("iso.pdf", b"%PDF-1.4 documento", content_type="application/pdf")
+            self.client.post(reverse("catalogo:certificaciones"), {"nombre": "ISO 12312-1", "archivo": pdf})
+            iso = Certificacion.objects.get(nombre="ISO 12312-1")
+            self.assertTrue(iso.archivo.name.startswith("certificaciones/"))
+            self.assertContains(self.client.get(reverse("catalogo:certificaciones")), "Ver documento")
+            falso = SimpleUploadedFile("otro.pdf", b"MZ no soy un pdf", content_type="application/pdf")
+            respuesta = self.client.post(reverse("catalogo:certificaciones"), {"nombre": "Otra", "archivo": falso})
+            self.assertContains(respuesta, "no es un PDF, JPG o PNG válido")
+            self.assertFalse(Certificacion.objects.filter(nombre="Otra").exists())
+

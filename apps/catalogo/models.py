@@ -8,7 +8,7 @@ los tratamientos están en apps/pedidos (modelo OpcionLente).
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
-from .validadores import validar_tamano_foto
+from .validadores import validar_tamano_documento, validar_tamano_foto
 
 
 class Armazon(models.Model):
@@ -63,3 +63,38 @@ class ArmazonVariante(models.Model):
 
     def __str__(self):
         return f"{self.armazon} ({self.color}, {self.talla})"
+
+
+class Certificacion(models.Model):
+    """Certificación (norma) que puede tener un armazón: ANSI Z87.1, ISO 12312-1...
+
+    La carga la gerente en Catálogo > Certificaciones y se elige de una lista
+    al crear o editar un armazón. El armazón copia el nombre (como el
+    laboratorio en la orden de trabajo): si se cambia el nombre aquí, se
+    cambia también en los armazones que la usan. Solo se puede eliminar si
+    ningún armazón la usa; si no, se desactiva. Puede llevar el documento de
+    la norma (PDF o imagen), opcional.
+    """
+
+    nombre = models.CharField(max_length=60, unique=True)
+    detalle = models.CharField("qué certifica", max_length=200, blank=True)
+    # El documento de la norma (PDF o imagen), opcional: la óptica lo descarga
+    # de quien certifica y lo deja aquí para tenerlo a mano. db_default: el
+    # script .sql de datos de muestra inserta certificaciones sin documento.
+    archivo = models.FileField(
+        "documento", upload_to="certificaciones/", blank=True, default="", db_default="",
+        validators=[FileExtensionValidator(["pdf", "jpg", "jpeg", "png"]), validar_tamano_documento],
+    )
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "certificación"
+        verbose_name_plural = "certificaciones"
+        ordering = ["-activa", "nombre"]
+
+    def __str__(self):
+        return self.nombre
+
+    def armazones_que_la_usan(self):
+        return Armazon.objects.filter(certificacion=self.nombre).count()
+
