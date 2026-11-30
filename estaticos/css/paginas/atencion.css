@@ -1369,3 +1369,58 @@
   border-radius: 10px;
   background: #FFFFFF;
 }
+
+
+/* ---------- Datos de la óptica: boleta y nota interna ----------
+   Guardados: se ven como texto y "Editar datos" abre el formulario.
+   Sin datos: el formulario se ve abierto y sin el botón. */
+.datos-optica {
+  margin-top: 0.85rem;
+}
+
+.datos-optica--vacio {
+  margin-top: 0;
+}
+
+.datos-optica__editar {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.9rem;
+  border: 1.5px solid var(--color-naranja-logo);
+  border-radius: 999px;
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  font-size: 0.85rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.datos-optica__editar::-webkit-details-marker {
+  display: none;
+}
+
+.datos-optica__editar:hover {
+  background: var(--color-naranja-suave);
+}
+
+/* Abierto: el botón dice "Cancelar" y el formulario queda debajo */
+.datos-optica[open] .datos-optica__editar {
+  margin-bottom: 0.85rem;
+  font-size: 0;
+}
+
+.datos-optica[open] .datos-optica__editar::after {
+  content: "Cancelar";
+  font-size: 0.85rem;
+}
+
+.datos-optica--vacio .datos-optica__editar {
+  display: none;
+}
+
+.datos-optica__nota {
+  font-weight: 400;
+  white-space: normal;
+}
+

@@ -639,3 +639,19 @@ class IvaPruebas(ConDatosDelScript):
         impreso = self.client.get(reverse("pedidos:imprimir", args=["OA-0010"]))
         self.assertContains(impreso, "IVA (19 %)")
         self.assertContains(impreso, "Neto")
+
+
+class DatosOpticaPruebas(ConDatosDelScript):
+    """La boleta y la nota guardadas se ven como texto, con "Editar datos"."""
+
+    def test_guardados_se_ven_como_texto(self):
+        self.client.force_login(cuenta("11.111.111-1"))
+        url = reverse("pedidos:personal_detalle", args=["OA-0013"])
+        self.assertContains(self.client.get(url), "datos-optica--vacio")           # sin datos: formulario abierto
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0013"]),
+                         {"accion": "datos", "boleta": "B-234", "notas": ""})
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, "<dd>B-234</dd>", html=True)
+        self.assertNotContains(respuesta, "datos-optica--vacio")                   # con datos: "Editar datos"
+        # Un pedido particular no habla de la autorización del sindicato
+        self.assertNotContains(respuesta, "Va en la autorización de descuento del sindicato")
