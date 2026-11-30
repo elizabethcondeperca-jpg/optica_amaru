@@ -1354,6 +1354,17 @@ html.filtro-luz-azul body::after {
 }
 
 
+/* ---------- "IVA incluido" junto al Total ----------
+   En Chile el precio al cliente ya trae el IVA (Ley del Consumidor): solo se
+   aclara. A las empresas con factura además se les muestra neto + IVA. */
+.nota-iva {
+  margin-left: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--color-texto-suave);
+  white-space: nowrap;
+}
+
 /* ---------- Subir un archivo (receta, comprobante, autorización escaneada) ----------
    El <input type="file"> del navegador queda oculto y en su lugar se ve un
    recuadro naranja punteado (su <label>). js/archivo_elegido.js pone el

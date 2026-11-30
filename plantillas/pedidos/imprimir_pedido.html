@@ -59,7 +59,7 @@
         <tr><td>Neto</td><td>{{ pedido.factura.neto_clp }}</td></tr>
         <tr><td>IVA (19 %)</td><td>{{ pedido.factura.iva_clp }}</td></tr>
       {% endif %}
-      <tr class="hoja__fila-destacada"><th scope="row">Total</th><td>{{ pedido.total_clp }}</td></tr>
+      <tr class="hoja__fila-destacada"><th scope="row">Total (IVA incluido)</th><td>{{ pedido.total_clp }}</td></tr>
       {% if pedido.con_convenio %}
         <tr><td>Cubre {{ pedido.empresa }} ({{ pedido.descuento_texto }})</td><td>− {{ pedido.cubre_clp }}</td></tr>
         <tr class="hoja__fila-destacada"><th scope="row">Paga el cliente</th><td>{{ pedido.paga_clp }}</td></tr>

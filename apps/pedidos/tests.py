@@ -621,3 +621,21 @@ class SenaClientePruebas(ConDatosDelScript):
     def test_plazo_de_cinco_dias_habiles(self):
         from datetime import date
         self.assertEqual(presentar.sumar_dias_habiles(date(2026, 11, 13), 5), date(2026, 11, 20))   # viernes -> viernes
+
+
+class IvaPruebas(ConDatosDelScript):
+    """Los precios ya traen el IVA: se aclara junto al Total y a la empresa se le desglosa."""
+
+    def test_el_total_dice_iva_incluido(self):
+        self.client.force_login(cuenta("11.111.111-1"))
+        respuesta = self.client.get(reverse("pedidos:personal_detalle", args=["OA-0013"]))
+        self.assertContains(respuesta, "IVA incluido")
+        self.client.force_login(cuenta("33.333.333-3"))        # el detalle para imprimir es del cliente
+        impreso = self.client.get(reverse("pedidos:imprimir", args=["OA-0013"]))
+        self.assertContains(impreso, "Total (IVA incluido)")
+
+    def test_la_empresa_ve_neto_e_iva(self):
+        self.client.force_login(cuenta("76.123.456-0"))
+        impreso = self.client.get(reverse("pedidos:imprimir", args=["OA-0010"]))
+        self.assertContains(impreso, "IVA (19 %)")
+        self.assertContains(impreso, "Neto")

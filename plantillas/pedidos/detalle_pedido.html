@@ -155,7 +155,7 @@
         {% endfor %}
       </ul>
 
-      <p class="ticket__total"><span>Total</span><strong>{{ pedido.total_clp }}</strong></p>
+      <p class="ticket__total"><span>Total <small class="nota-iva">IVA incluido</small></span><strong>{{ pedido.total_clp }}</strong></p>
       {% if pedido.grupal and pedido.factura %}
         <p class="ticket__nota">Neto {{ pedido.factura.neto_clp }} + IVA {{ pedido.factura.iva_clp }}</p>
       {% endif %}
