@@ -271,8 +271,11 @@ def agenda(request):
         estado = request.POST.get("estado")
         if cita is None:
             raise Http404("No encontramos esa cita.")
-        # "cancelada": para liberar un día u hora que la gerente quiere desactivar
-        if cita.estado == "agendada" and estado in ("atendida", "no_asistio", "cancelada"):
+        # "cancelada": para liberar un día u hora que la gerente quiere desactivar.
+        # "Atendida" o "No asistió" recién desde el día de la cita (no antes).
+        if estado in ("atendida", "no_asistio") and cita.dia > timezone.localdate():
+            messages.error(request, f"La cita {cita.numero} es el {cita.dia_texto}: se marca ese día.")
+        elif cita.estado == "agendada" and estado in ("atendida", "no_asistio", "cancelada"):
             cita.estado = estado
             cita.registrada_por = request.user
             cita.save(update_fields=["estado", "registrada_por"])
@@ -285,14 +288,18 @@ def agenda(request):
 
     hoy = timezone.localdate()
     proximas = Cita.objects.filter(dia__gte=hoy, estado="agendada").select_related("titular", "operativo")
-    # Agrupadas por día
+    # Agrupadas por día; las de hoy se pueden marcar, las que vienen solo cancelar
     por_dia = []
     for cita in proximas:
         if not por_dia or por_dia[-1]["dia"] != cita.dia:
             por_dia.append({"dia": cita.dia, "texto": cita.dia_texto, "hoy": cita.dia == hoy, "citas": []})
         por_dia[-1]["citas"].append(cita)
+    # Las de días que ya pasaron y nadie marcó: para no perderlas de vista
+    sin_marcar = (Cita.objects.filter(dia__lt=hoy, estado="agendada")
+                  .select_related("titular", "operativo").order_by("dia", "hora"))
 
-    return render(request, "citas/agenda.html", {"por_dia": por_dia, "panel": panel_de(request.user)})
+    return render(request, "citas/agenda.html", {"por_dia": por_dia, "sin_marcar": sin_marcar,
+                                                 "panel": panel_de(request.user)})
 
 
 # =============================================================================

@@ -90,6 +90,12 @@
           </a>
         </li>
         <li>
+          <a href="{% url 'pedidos:registro_actividad' %}" class="menu-lateral__enlace"
+             {% if activa == "registro" %}aria-current="page"{% endif %}>
+            {% include "iconos/reloj.svg" %} Registro de actividad
+          </a>
+        </li>
+        <li>
           <a href="{% url 'catalogo:administrar' %}" class="menu-lateral__enlace"
              {% if activa == "catalogo" %}aria-current="page"{% endif %}>            {# HU35 #}
             {% include "iconos/gafas.svg" %} Catálogo

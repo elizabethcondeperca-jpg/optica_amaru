@@ -77,6 +77,9 @@
     </div>
   {% endif %}
 
+  {# Banners de la óptica: así el personal sabe qué promociones ven los clientes #}
+  {% include "parciales/_banners.html" %}
+
   {# ===================================================================== #}
   {# Módulos del trabajador                                                 #}
   {# ===================================================================== #}
@@ -230,4 +233,5 @@
 {% block scripts %}
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/buscar_panel.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/banners.js' %}?v={{ version }}"></script>
 {% endblock %}

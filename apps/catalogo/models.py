@@ -113,7 +113,15 @@ class Banner(models.Model):
     período (desde / hasta, opcionales) incluye hoy, en el orden elegido.
     Al tocarla puede llevar al catálogo, a agendar una cita o a Contáctanos.
     Como máximo MAXIMO_BANNERS; cada uno con su posición (1, 2, ...) sin repetir.
+    Se ven en un mosaico (uno grande y dos chicos que cambian cada 5 segundos):
+    "ajuste" dice si la imagen se ve completa (con la misma imagen difuminada
+    de fondo) o llena el recuadro recortando lo que sobra, y "enfoque" qué
+    parte se deja al recortar (arriba, al centro o abajo).
     """
+
+    AJUSTES = [("completa", "Mostrar la imagen completa (con fondo difuminado)"),
+               ("llenar", "Llenar el recuadro (recorta lo que sobra)")]
+    ENFOQUES = [("arriba", "Arriba"), ("centro", "Al centro"), ("abajo", "Abajo")]
 
     # A dónde lleva al tocarla: (valor, texto, nombre de la ruta)
     DESTINOS = [
@@ -133,6 +141,10 @@ class Banner(models.Model):
                                choices=[(valor, texto) for valor, texto, _ in DESTINOS])
     desde = models.DateField("se muestra desde", null=True, blank=True)
     hasta = models.DateField("se muestra hasta", null=True, blank=True)
+    ajuste = models.CharField("cómo se ve la imagen", max_length=8, choices=AJUSTES,
+                              default="completa", db_default="completa")
+    enfoque = models.CharField("al recortar, mostrar", max_length=6, choices=ENFOQUES,
+                               default="centro", db_default="centro")
     orden = models.PositiveSmallIntegerField("posición", default=1)
     activo = models.BooleanField(default=True)
     creado = models.DateTimeField(auto_now_add=True)

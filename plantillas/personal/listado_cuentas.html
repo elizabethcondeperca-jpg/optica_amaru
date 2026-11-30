@@ -138,6 +138,8 @@
 
           <div class="fila-admin__acciones">
             <a href="{% url 'personal:editar' cuenta.pk %}" class="boton-pequeno">Editar</a>
+            {# Lo que hizo esta persona (Registro de actividad, ya filtrado) #}
+            <a href="{% url 'pedidos:registro_actividad' %}?persona={{ cuenta.get_full_name|default:cuenta.username|urlencode }}" class="boton-pequeno">Actividad</a>
 
             {% if cuenta != user %}
               <form method="post" action="{% url 'personal:estado' cuenta.pk %}">

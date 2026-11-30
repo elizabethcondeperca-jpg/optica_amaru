@@ -25,6 +25,7 @@ Se guarda en el modelo Retiro (la firma dibujada como PNG en privado/firmas/,
 igual que la del presupuesto); el saldo que falte, como Pago.
 """
 
+import re
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib import messages
@@ -53,24 +54,47 @@ def clave_codigo(numero):
     return f"codigo_retiro_{numero}"
 
 
+def datos_del_qr(texto):
+    """Los datos del enlace del QR ({"run": [...], "serial": [...]}, con las claves en minúscula)."""
+    try:
+        consulta = parse_qs(urlparse(texto.strip()).query)
+    except ValueError:
+        return {}
+    return {clave.lower(): valores for clave, valores in consulta.items()}
+
+
 def serie_del_qr(texto):
     """El N° de serie de la cédula que trae el QR (…&serial=106123456…), o ""."""
-    return parse_qs(urlparse(texto.strip()).query).get("serial", [""])[0][:20]
+    datos = datos_del_qr(texto)
+    for clave in ("serial", "serie", "numero_documento", "docnumber"):
+        if datos.get(clave):
+            return datos[clave][0][:20]
+    return ""
+
+
+# Un RUN escrito con o sin puntos: 15.234.678-6 o 15234678-6
+PATRON_RUN = re.compile(r"(?<![\d.])(\d{1,2}\.?\d{3}\.?\d{3})\s*-\s*([\dkK])(?![\dkK])")
 
 
 def run_del_qr(texto):
     """
-    El RUN que trae el QR de la cédula chilena.
+    El RUN que trae el QR de la cédula chilena, con puntos y guion, o "".
 
     El QR es un enlace del Registro Civil, por ejemplo:
     https://portal.sidiv.registrocivil.cl/docstatus?RUN=15234678-9&type=CEDULA&serial=...
-    Devuelve el RUN con puntos y guion, o "" si no se puede leer.
+    Por si otro modelo de cédula lo escribe distinto, también acepta
+    "run=" o "rut=" en minúscula y, si no, el primer RUN válido que aparezca
+    en el texto (el dígito verificador tiene que cuadrar).
     """
-    try:
-        run = parse_qs(urlparse(texto.strip()).query).get("RUN", [""])[0]
-        return normalizar_rut(run) if run else ""
-    except ValidationError:
-        return ""
+    datos = datos_del_qr(texto)
+    candidatos = datos.get("run", []) + datos.get("rut", [])
+    candidatos += ["-".join(partes) for partes in PATRON_RUN.findall(texto)]
+    for candidato in candidatos:
+        try:
+            return normalizar_rut(candidato)
+        except ValidationError:
+            continue
+    return ""
 
 
 def revisar_conformidad(request, metodo, rut, clave, errores):

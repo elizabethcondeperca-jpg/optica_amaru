@@ -302,6 +302,13 @@
         </button>
       </div>
 
+      <a href="{% url 'pedidos:registro_actividad' %}" class="modulo" data-buscar="registro actividad quién hizo responsable auditoría trabajador error cambios bitácora">
+        <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>
+        <span class="modulo__titulo">Registro de actividad</span>
+        <span class="modulo__detalle">Quién hizo qué con los pedidos, pagos, retiros y garantías.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
+
       <a href="{% url 'personal:correo_cliente' %}" class="modulo" data-buscar="correo email cliente cambiar acceso perdió empresa encargado">         {# cuenta que perdió su correo #}
         <span class="modulo__icono">{% include "iconos/candado.svg" %}</span>
         <span class="modulo__titulo">Correo de un cliente</span>
