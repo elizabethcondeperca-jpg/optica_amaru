@@ -199,6 +199,32 @@ class HorarioDeCitasPruebas(ClienteBase):
         self.assertEqual(presentar.sumar_dias_habiles(date(2026, 12, 7), 1), date(2026, 12, 9))
         self.assertTrue(all(presentar.es_dia_habil(d) for d in dias_habiles()))
 
+    def cambiar_horario(self, abre, cierra):
+        self.client.force_login(self.gerente)
+        respuesta = self.client.post(reverse("pedidos:horario_citas"),
+                                     {"accion": "horario", "abre_semana": abre, "cierra_semana": cierra}, follow=True)
+        self.client.force_login(self.cliente)
+        return respuesta
+
+    def test_horario_de_atencion_cambia_las_horas_y_contactanos(self):
+        self.assertContains(self.cambiar_horario("09:00", "14:00"), "citas de 09:00 a 13:30")
+        libres = self.libres()
+        self.assertEqual((libres[0], libres[-1]), ("09:00", "13:30"))
+        self.assertContains(self.client.get(reverse("contacto:contacto")), "09:00 a 14:00")
+
+    def test_horario_de_atencion_no_deja_citas_fuera(self):
+        self.agendar(dia=self.dia["valor"], hora="17:00")
+        self.assertContains(self.cambiar_horario("10:00", "15:00"), "fuera de ese horario")
+        self.assertEqual(self.libres()[-1], "18:30")                    # no cambió
+
+    def test_calendario_y_dia_elegido(self):
+        self.horario("desactivar")
+        self.client.force_login(self.gerente)
+        respuesta = self.client.get(reverse("pedidos:horario_citas") + f"?dia={self.dia['valor']}")
+        self.assertEqual(respuesta.context["elegido"]["valor"], self.dia["valor"])
+        self.assertContains(respuesta, "dia-gerente--cerrado dia-gerente--elegido")
+        self.assertContains(respuesta, "Volver a abrir el día")
+
     def test_solo_la_gerente(self):
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")
         self.client.force_login(trabajador)
