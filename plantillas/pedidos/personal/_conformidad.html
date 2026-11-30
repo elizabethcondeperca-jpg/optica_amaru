@@ -59,6 +59,9 @@
     {# cámara de fotos (más resolución que el video) o una foto de la galería. #}
     {# La foto no se envía: solo se lee aquí (js/retiro.js) y se copia el texto #}
     {# del QR al campo.                                                        #}
+    {# Solo en el computador (mouse): su cámara no enfoca de cerca el QR del carnet #}
+    {# nuevo, que es muy denso. Los botones siguen, para lectores USB y pruebas.    #}
+    <p class="retiro__aviso-qr">{% include "iconos/info.svg" %} <span>Para leer el QR del carnet usa un <strong>iPad o celular</strong>: la cámara del computador no enfoca de cerca. En el computador puedes usar un lector de QR USB o pegar el texto del QR.</span></p>
     <div class="retiro__botones-qr">
       <button type="button" class="boton boton--secundario" data-qr-camara hidden>{% include "iconos/camara.svg" %} <span data-qr-camara-texto>Escanear con la cámara</span></button>
       <input type="file" id="foto-qr" class="subir-archivo__campo" accept="image/*" data-qr-foto>
