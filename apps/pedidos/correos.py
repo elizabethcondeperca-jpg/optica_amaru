@@ -92,15 +92,19 @@ def enviar_pedido_recibido(request, pedido, url_estado):
 # =============================================================================
 # aviso: (asunto, plantilla)
 AVISOS_PEDIDO = {
+    "autorizado": ("Tu empresa autorizó el pedido {numero}", "correos/pedido_autorizado.txt"),
+    "en_laboratorio": ("Tus lentes se están fabricando · Pedido {numero}", "correos/pedido_en_laboratorio.txt"),
     "listo": ("Tus lentes están listos · Pedido {numero}", "correos/pedido_listo.txt"),
     "no_autorizado": ("Tu empresa no autorizó el pedido {numero}", "correos/pedido_no_autorizado.txt"),
+    "cancelado": ("Cancelamos tu pedido {numero}", "correos/pedido_cancelado.txt"),
 }
 
 
-def enviar_aviso_pedido(request, pedido, aviso):
+def enviar_aviso_pedido(request, pedido, aviso, motivo=""):
     """
-    Avisa al cliente un cambio de estado de su pedido. aviso: "listo" o
-    "no_autorizado". Devuelve True si el correo salió.
+    Avisa al cliente un cambio de estado de su pedido. aviso: una llave de
+    AVISOS_PEDIDO. motivo: solo para "cancelado". Devuelve True si el correo
+    salió.
 
     Si no sale, lo anota en el historial del pedido.
     """
@@ -116,6 +120,7 @@ def enviar_aviso_pedido(request, pedido, aviso):
         "pedido": datos,
         "url_estado": request.build_absolute_uri(url),
         "contacto": DatosContacto.obtener(),
+        "motivo": motivo,
     }
     enviado = enviar(asunto.format(numero=pedido.numero) + " · Óptica Amaru", plantilla, contexto, correo)
     if not enviado:

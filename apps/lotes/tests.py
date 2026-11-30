@@ -76,12 +76,15 @@ class LotesPruebas(ConDatosDelScript):
         self.assertEqual(guardado("OA-0012")["estado"], "rechazado")
         vigente.refresh_from_db()
         self.assertEqual(vigente.estado, "respondido")
-        # HU19: solo el no autorizado recibe correo, con el enlace para decidir
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, [cuenta("77.777.777-7").email])
-        self.assertIn("OA-0012", mail.outbox[0].subject)
-        self.assertIn("Minera Ejemplo no autorizó", mail.outbox[0].body)
-        self.assertIn(reverse("pedidos:detalle", args=["OA-0012"]), mail.outbox[0].body)
+        # HU19: los dos reciben correo; el no autorizado, con el enlace para decidir
+        self.assertEqual(len(mail.outbox), 2)
+        autorizado, no_autorizado = mail.outbox
+        self.assertEqual(autorizado.to, [cuenta("55.555.555-5").email])
+        self.assertIn("autorizó el pedido OA-0011", autorizado.subject)
+        self.assertEqual(no_autorizado.to, [cuenta("77.777.777-7").email])
+        self.assertIn("OA-0012", no_autorizado.subject)
+        self.assertIn("Minera Ejemplo no autorizó", no_autorizado.body)
+        self.assertIn(reverse("pedidos:detalle", args=["OA-0012"]), no_autorizado.body)
 
     def test_quitar_el_ultimo_pedido_borra_el_lote(self):
         lote = self.armar_lote("Empresa Vigente", "OA-0011")

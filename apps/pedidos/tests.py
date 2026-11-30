@@ -655,3 +655,40 @@ class DatosOpticaPruebas(ConDatosDelScript):
         self.assertNotContains(respuesta, "datos-optica--vacio")                   # con datos: "Editar datos"
         # Un pedido particular no habla de la autorización del sindicato
         self.assertNotContains(respuesta, "Va en la autorización de descuento del sindicato")
+
+
+class AvisosClientePruebas(ConDatosDelScript):
+    """Cada cambio de estado avisa por correo, y el personal puede avisar por WhatsApp."""
+
+    def test_numero_para_whatsapp(self):
+        from apps.pedidos.whatsapp import numero_whatsapp
+        self.assertEqual(numero_whatsapp("+56 9 9876 1823"), "56998761823")
+        self.assertEqual(numero_whatsapp("998761823"), "56998761823")
+        self.assertEqual(numero_whatsapp("552123456"), "")          # fijo: no tiene WhatsApp
+        self.assertEqual(numero_whatsapp(""), "")
+
+    def test_boton_avisar_por_whatsapp(self):
+        self.client.force_login(cuenta("11.111.111-1"))
+        respuesta = self.client.get(reverse("pedidos:personal_detalle", args=["OA-0013"]))
+        self.assertContains(respuesta, "Avisar por WhatsApp")
+        self.assertContains(respuesta, "https://wa.me/56900000003?text=")
+        self.assertContains(respuesta, "OA-0013")
+
+    def test_enviar_a_laboratorio_avisa_por_correo(self):
+        from django.core import mail
+        self.client.force_login(cuenta("11.111.111-1"))
+        # OA-0011 (convenio, sin seña): ya autorizado en el script
+        pedido = Pedido.objects.get(pk=11)
+        pedido.estado = "recibido"
+        pedido.save(update_fields=["estado"])
+        mail.outbox.clear()
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0011"]),
+                         {"accion": "enviar_laboratorio", "laboratorio": opciones_laboratorio()})
+        self.assertEqual(Pedido.objects.get(pk=11).estado, "en_laboratorio")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("se están fabricando", mail.outbox[0].subject)
+
+
+def opciones_laboratorio():
+    from apps.pedidos import opciones
+    return opciones.laboratorios()[0]

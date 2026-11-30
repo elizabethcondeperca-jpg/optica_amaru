@@ -18,7 +18,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from . import correos, opciones, presentar
+from . import correos, opciones, presentar, whatsapp
 from .models import OrdenTrabajo, Pago, Pedido
 
 
@@ -136,6 +136,8 @@ def detalle_pedido(request, numero):
         # El historial se muestra del más nuevo al más antiguo
         "historial": list(reversed(datos["historial"])),
         "panel": panel_de(request.user),
+        # Botón "Avisar por WhatsApp" con el mensaje según el estado (HU19)
+        "whatsapp": whatsapp.aviso_whatsapp(request, datos),
     })
 
 
@@ -177,7 +179,10 @@ def accion_pedido(request, numero):
                                                 observaciones=request.POST.get("observaciones", "").strip())
             pedido.registrar(f"Orden creada · {laboratorio}", responsable, "orden")
         pedido.cambiar_estado("en_laboratorio", f"Enviado a {laboratorio} · {orden.numero}", responsable)
-        messages.success(request, f"Creaste la orden {orden.numero} y el pedido quedó en laboratorio.")
+        # El cliente se entera por correo (HU19)
+        avisado = correos.enviar_aviso_pedido(request, pedido, "en_laboratorio")
+        messages.success(request, f"Creaste la orden {orden.numero} y el pedido quedó en laboratorio. "
+                         + ("Avisamos al cliente por correo." if avisado else "No pudimos avisarle por correo."))
 
     # ----- Volvió del laboratorio -----
     elif accion == "listo" and estado == "en_laboratorio":
@@ -187,13 +192,15 @@ def accion_pedido(request, numero):
         # El cliente se entera por correo (HU19)
         avisado = correos.enviar_aviso_pedido(request, pedido, "listo")
         messages.success(request, f"El pedido {numero} quedó listo para retiro. "
-                         + ("Avisamos al cliente por correo." if avisado else "No pudimos avisarle por correo: llámalo."))
+                         + ("Avisamos al cliente por correo." if avisado else "No pudimos avisarle por correo: avísale por WhatsApp."))
 
     # ----- Cancelar (solo antes de fabricar) -----
     elif accion == "cancelar" and estado in ("recibido", "por_autorizar"):
         motivo = request.POST.get("motivo", "").strip()
         pedido.cambiar_estado("cancelado", "Pedido cancelado" + (f": {motivo}" if motivo else ""), responsable)
-        messages.info(request, f"Cancelaste el pedido {numero}.")
+        avisado = correos.enviar_aviso_pedido(request, pedido, "cancelado", motivo)
+        messages.info(request, f"Cancelaste el pedido {numero}. "
+                      + ("Avisamos al cliente por correo." if avisado else "No pudimos avisarle por correo."))
 
     # ----- Orden de trabajo: reasignar, cambiar laboratorio u observaciones (HU12) -----
     elif accion == "orden" and orden:

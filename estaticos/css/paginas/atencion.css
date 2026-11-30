@@ -1424,3 +1424,54 @@
   white-space: normal;
 }
 
+
+/* ---------- Avisar al cliente por WhatsApp (tarjeta Cliente) ----------
+   Verde de WhatsApp (el mismo de Contáctanos), con buen contraste. */
+.aviso-whatsapp {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--color-borde);
+}
+
+.aviso-whatsapp__boton {
+  gap: 0.45rem;
+  background: #1C8C4E;
+  color: #FFFFFF;
+}
+
+.aviso-whatsapp__boton:hover {
+  background: #17763F;
+  color: #FFFFFF;
+}
+
+.aviso-whatsapp__boton .icono {
+  width: 18px;
+  height: 18px;
+}
+
+.aviso-whatsapp__vista summary {
+  color: var(--color-naranja-oscuro);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aviso-whatsapp__vista p {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: #E3F3EA;
+  color: #1A1A1A;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.aviso-whatsapp__nota {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--color-texto-suave);
+}
+
