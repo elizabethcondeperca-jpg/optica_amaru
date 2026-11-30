@@ -72,8 +72,8 @@
 
           {# Qué pasa ahora, según el estado #}
           <p class="reclamo__paso">
-            {% if garantia.estado == "recibida" %}La óptica revisará tu reclamo y te contactará.
-            {% elif garantia.estado == "en_revision" %}Lleva tus lentes a la óptica para revisarlos.
+            {% if garantia.estado == "recibida" %}Trae tus lentes a la óptica para revisarlos (te enviamos la dirección y el horario a tu correo).
+            {% elif garantia.estado == "en_revision" %}La óptica está revisando tus lentes.
             {% elif garantia.estado == "en_laboratorio" %}Tus lentes están en el laboratorio {{ garantia.laboratorio }}.
             {% elif garantia.estado == "recibida_laboratorio" %}Tus lentes volvieron del laboratorio. La óptica los está revisando.
             {% elif garantia.estado == "resuelta" %}<strong>Resuelta:</strong> {{ garantia.accion|lower }}. Puedes retirarlos en la óptica.

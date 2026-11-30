@@ -37,7 +37,7 @@ from django.utils import timezone
 from apps.nucleo.archivos import contenido_valido
 from apps.usuarios.views import enmascarar_correo
 
-from . import correos, opciones, presentar
+from . import correos, opciones, presentar, whatsapp
 from .archivos_firma import guardar_imagen_firma
 from .models import ArchivoGarantia, Garantia, HistorialGarantia, Pedido, PoliticaGarantia, Retiro
 from .views import solo_clientes
@@ -300,10 +300,12 @@ def nueva_garantia(request):
                         tamano=foto.size,
                     )
 
+            # Lo primero: que traiga los lentes a la óptica (correo automático)
+            correos.enviar_aviso_garantia(request, _presentar_garantia(garantia), "recibida")
             messages.success(
                 request,
-                f"Recibimos tu reclamo {garantia.numero}. "
-                "La óptica lo revisará y te contactará.",
+                f"Recibimos tu reclamo {garantia.numero}. Trae tus lentes a la óptica para revisarlos: "
+                "te enviamos la dirección y el horario a tu correo.",
             )
             return redirect("pedidos:mis_garantias")
 
@@ -399,7 +401,7 @@ def detalle_garantia(request, numero):
             estado = garantia.estado
 
             if accion == "revisar" and estado == "recibida":
-                _registrar(garantia, "La óptica revisa los lentes", responsable, "en_revision")
+                _registrar(garantia, "El cliente trajo los lentes: la óptica los revisa", responsable, "en_revision")
                 messages.success(request, "El reclamo quedó en revisión.")
 
             elif accion == "laboratorio" and estado == "en_revision":
@@ -431,7 +433,9 @@ def detalle_garantia(request, numero):
                 garantia.respuesta = request.POST.get("respuesta", "").strip()
                 garantia.save(update_fields=["accion", "respuesta"])
                 _registrar(garantia, f"Resuelta: {hecha.lower()}", responsable, "resuelta")
-                messages.success(request, "Reclamo resuelto. Cuando el cliente venga, registra la entrega.")
+                avisado = correos.enviar_aviso_garantia(request, _presentar_garantia(garantia), "resuelta")
+                messages.success(request, "Reclamo resuelto. Cuando el cliente venga, registra la entrega. "
+                                 + ("Le avisamos por correo." if avisado else "No pudimos avisarle por correo: avísale por WhatsApp."))
 
             elif accion == "entregar" and estado == "resuelta":
                 metodo = request.POST.get("metodo", "")
@@ -458,14 +462,19 @@ def detalle_garantia(request, numero):
                 garantia.respuesta = respuesta
                 garantia.save(update_fields=["respuesta"])
                 _registrar(garantia, "No corresponde la garantía", responsable, "rechazada")
-                messages.success(request, "Registraste que no corresponde la garantía.")
+                avisado = correos.enviar_aviso_garantia(request, _presentar_garantia(garantia), "rechazada")
+                messages.success(request, "Registraste que no corresponde la garantía. "
+                                 + ("Le avisamos por correo." if avisado else "No pudimos avisarle por correo: avísale por WhatsApp."))
 
         return volver
 
     retiro = Retiro.objects.filter(pedido=garantia.pedido).first()
     codigo_enviado = correos.codigo_enviado(request, clave)
+    datos_garantia = _presentar_garantia(garantia)
     return render(request, "garantia/personal_detalle.html", {
-        "garantia": _presentar_garantia(garantia),
+        "garantia": datos_garantia,
+        # Botón "Avisar por WhatsApp" con el mensaje según el estado del reclamo
+        "whatsapp": whatsapp.aviso_garantia(request, datos_garantia),
         "pedido": {"retiro": {"fecha": _fecha_texto(retiro.fecha)} if retiro else None},
         "laboratorios": opciones.laboratorios(),
         "acciones": ACCIONES,

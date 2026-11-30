@@ -128,6 +128,34 @@ def enviar_aviso_pedido(request, pedido, aviso, motivo=""):
     return enviado
 
 
+# =============================================================================
+# AVISOS DE LA GARANTÍA (HU38)
+# =============================================================================
+AVISOS_GARANTIA = {
+    "recibida": ("Recibimos tu reclamo {numero}: trae tus lentes a la óptica", "correos/garantia_recibida.txt"),
+    "resuelta": ("Tus lentes del reclamo {numero} están listos", "correos/garantia_resuelta.txt"),
+    "rechazada": ("Revisamos tu reclamo {numero}", "correos/garantia_rechazada.txt"),
+}
+
+
+def enviar_aviso_garantia(request, garantia, aviso):
+    """
+    Avisa al cliente un paso de su reclamo. garantia: el diccionario de
+    views_garantia._presentar_garantia. aviso: una llave de AVISOS_GARANTIA.
+    Devuelve True si el correo salió.
+    """
+    correo = garantia["cliente"]["correo"]
+    if not correo:
+        return False
+    asunto, plantilla = AVISOS_GARANTIA[aviso]
+    contexto = {
+        "garantia": garantia,
+        "url": request.build_absolute_uri(reverse("pedidos:mis_garantias")),
+        "contacto": DatosContacto.obtener(),
+    }
+    return enviar(asunto.format(numero=garantia["numero"]) + " · Óptica Amaru", plantilla, contexto, correo)
+
+
 def enviar_receta_vencida(request, receta):
     """Avisa al titular (o al invitado) que su receta o la de su carga venció y debe agendar un examen."""
     if receta.invitado:

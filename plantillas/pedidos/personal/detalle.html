@@ -408,20 +408,7 @@
         {# ----- Avisar al cliente por WhatsApp (pedidos/whatsapp.py, HU19) ----- #}
         {# Abre WhatsApp con su número y un mensaje según el estado del pedido. #}
         {# Los correos de cada cambio de estado ya salen solos.                 #}
-        {% if whatsapp %}
-          <div class="aviso-whatsapp">
-            <a href="{{ whatsapp.url }}" target="_blank" rel="noopener" class="boton aviso-whatsapp__boton">
-              {% include "iconos/mensaje.svg" %} Avisar por WhatsApp
-            </a>
-            <details class="aviso-whatsapp__vista">
-              <summary>Ver el mensaje</summary>
-              <p>{{ whatsapp.mensaje|linebreaksbr }}</p>
-            </details>
-            <p class="aviso-whatsapp__nota">Se abre WhatsApp con el mensaje listo: revísalo y envíalo.</p>
-          </div>
-        {% else %}
-          <p class="aviso-whatsapp__nota">Sin celular registrado: no se puede avisar por WhatsApp.</p>
-        {% endif %}
+        {% include "pedidos/personal/_aviso_whatsapp.html" with whatsapp=whatsapp %}
       </article>
 
       {% if pedido.grupal %}

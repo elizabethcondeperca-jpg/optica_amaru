@@ -1475,3 +1475,31 @@
   color: var(--color-texto-suave);
 }
 
+
+/* ---------- Garantía recibida: los dos primeros pasos ----------
+   1. Pedir que traiga los lentes (correo automático + WhatsApp).
+   2. Cuando los trae, empezar la revisión. */
+.pasos-garantia {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.pasos-garantia li::marker {
+  color: var(--color-naranja-oscuro);
+  font-weight: 700;
+}
+
+.pasos-garantia .aviso-whatsapp {
+  margin-top: 0.6rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pasos-garantia__accion {
+  margin-top: 0.6rem;
+}
+

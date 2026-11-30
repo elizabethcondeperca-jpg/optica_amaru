@@ -144,5 +144,7 @@
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/codigo_verificacion.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/firma_presupuesto.js' %}?v={{ version }}"></script>
+  {# Lector de QR para la cámara si el navegador no trae uno (Chrome en Windows) #}
+  <script src="{% static 'js/librerias/jsQR.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/retiro.js' %}?v={{ version }}"></script>
 {% endblock %}

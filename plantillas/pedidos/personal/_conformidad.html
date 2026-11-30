@@ -55,7 +55,7 @@
   {# ----- QR de la cédula (HU30): cámara o lector (js/retiro.js) ----- #}
   <div class="firma__panel firma__panel--qr" data-qr>
     <p class="firma__instruccion">Escanea el QR de la parte de atrás de la cédula de quien retira. Su RUN debe coincidir con el de quien retira.</p>
-    <button type="button" class="boton boton--secundario" data-qr-camara hidden>{% include "iconos/camara.svg" %} Escanear con la cámara</button>
+    <button type="button" class="boton boton--secundario" data-qr-camara hidden>{% include "iconos/camara.svg" %} <span data-qr-camara-texto>Escanear con la cámara</span></button>
     <video class="retiro__video" data-qr-video playsinline muted hidden></video>
     <div class="formulario__campo">
       <label for="campo-qr" class="formulario__etiqueta">Contenido del QR</label>
