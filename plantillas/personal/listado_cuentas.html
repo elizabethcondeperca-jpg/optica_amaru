@@ -101,7 +101,11 @@
   {# Listado: una tarjeta por cuenta                                       #}
   {# ===================================================================== #}
   {% if cuentas %}
-    <p class="admin__conteo">{{ cuentas|length }} cuenta{{ cuentas|length|pluralize }}</p>
+    {# Sin filtros, los totales ya están en las cifras de arriba: el conteo #}
+    {# solo aparece al filtrar, para saber cuántas quedaron.               #}
+    {% if rol or estado %}
+      <p class="resultado-filtro">{% include "iconos/buscar.svg" %} Mostrando {{ cuentas|length }} de {{ cifras.activas|add:cifras.inactivas }} cuentas</p>
+    {% endif %}
 
     <ul class="lista-admin">
       {% for cuenta in cuentas %}

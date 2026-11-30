@@ -119,7 +119,11 @@
   </form>
 
   {% if armazones %}
-    <p class="admin__conteo">{% if armazones|length == 1 %}1 armazón{% else %}{{ armazones|length }} armazones{% endif %}</p>
+    {# Sin filtros, el total ya está en las cifras de arriba: el conteo solo #}
+    {# aparece al filtrar, para saber cuántos quedaron.                     #}
+    {% if q or tipo or estado or stock %}
+      <p class="resultado-filtro">{% include "iconos/buscar.svg" %} Mostrando {{ armazones|length }} de {{ cifras.productos }} armazones</p>
+    {% endif %}
 
     <ul class="lista-admin lista-admin--fotos">
       {% for armazon in armazones %}

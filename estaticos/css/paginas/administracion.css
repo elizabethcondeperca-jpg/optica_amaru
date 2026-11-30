@@ -1522,6 +1522,24 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 }
 
 
+/* ---------- Resultado de los filtros (Catálogo y Cuentas del personal) ----------
+   Solo al filtrar: "Mostrando 2 de 6 armazones". Una línea simple, sin
+   tarjeta, para no competir con las cifras de colores de arriba. */
+.resultado-filtro {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-naranja-oscuro);
+}
+
+.resultado-filtro .icono {
+  width: 16px;
+  height: 16px;
+}
+
 /* =============================================================================
    CERTIFICACIONES (catalogo/certificaciones.html)
    Tarjeta para agregar arriba y la lista con Editar (se abre en la misma
