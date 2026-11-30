@@ -66,8 +66,6 @@ def pedidos_en_curso(usuario):
 @register.simple_tag
 def resumen_gerencia():
     """Números del reverso de las tarjetas del panel de gerencia."""
-    from django.utils import timezone
-
     from apps.catalogo.models import Banner
     from apps.contacto.models import DatosContacto
     from apps.convenios.models import Convenio
