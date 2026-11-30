@@ -63,7 +63,7 @@ class InvitadoBase(TestCase):
         # El archivo temporal de la receta se borra al confirmar la transacción (on_commit)
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("pedidos:invitado_firmar"), {"acepto": "1", "metodo": "dibujo"})
-        return guardado(Pedido.objects.filter(invitado__rut=DATOS["rut"]).first().numero)
+        return guardado(Pedido.objects.latest("pk").numero)
 
 
 class InicioInvitadoPruebas(InvitadoBase):
@@ -203,6 +203,39 @@ class PedidoInvitadoPruebas(InvitadoBase):
         pedido = self.pedir()
         self.client.post(reverse("pedidos:invitado_pago", args=[pedido["numero"]]), {"accion": "presencial"})
         self.assertEqual(guardado(pedido["numero"])["pago"]["metodo"], "presencial")
+
+
+class InvitadoConCuentaPruebas(InvitadoBase):
+    """Cliente con cuenta que pide en la óptica como invitado (sin dar su clave)."""
+
+    def crear_cuenta(self, **cambios):
+        datos = {"username": DATOS["rut"], "password": "x", "rol": "cliente", "tipo_cliente": "convenio",
+                 "email": "ROSA@correo.cl", **cambios}
+        return get_user_model().objects.create_user(**datos)
+
+    def test_el_pedido_pasa_a_su_cuenta(self):
+        cuenta = self.crear_cuenta()
+        pedido = self.pedir()
+        guardado_ = Pedido.objects.get()
+        self.assertEqual((guardado_.cliente, guardado_.invitado), (cuenta, None))
+        self.assertEqual(Receta.objects.get().titular, cuenta)
+        self.assertFalse(pedido["con_convenio"])                      # como invitado: particular, sin convenio
+        enviado = self.client.get(reverse("pedidos:invitado_enviado"))
+        self.assertContains(enviado, "quedó también en tu cuenta")
+        self.assertNotContains(enviado, "Crear mi cuenta")
+        # Lo sigue viendo y pagando desde el modo invitado
+        self.client.post(reverse("pedidos:invitado_pago", args=[pedido["numero"]]), {"accion": "presencial"})
+        self.assertEqual(guardado(pedido["numero"])["pago"]["metodo"], "presencial")
+
+    def test_con_otro_correo_queda_como_invitado(self):
+        self.crear_cuenta(email="otra@correo.cl")
+        self.pedir()
+        self.assertIsNone(Pedido.objects.get().cliente)
+
+    def test_no_pasa_a_una_cuenta_del_personal(self):
+        self.crear_cuenta(rol="trabajador", tipo_cliente="")
+        self.pedir()
+        self.assertIsNone(Pedido.objects.get().cliente)
 
 
 class EstadoInvitadoPruebas(InvitadoBase, ConDatosDelScript):
