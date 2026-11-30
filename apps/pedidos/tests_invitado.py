@@ -11,6 +11,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -59,7 +60,9 @@ class InvitadoBase(TestCase):
         self.verificar()
         self.client.post(reverse("pedidos:invitado_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
         self.client.post(reverse("pedidos:invitado_resumen"), {})
-        self.client.post(reverse("pedidos:invitado_firmar"), {"acepto": "1", "metodo": "dibujo"})
+        # El archivo temporal de la receta se borra al confirmar la transacción (on_commit)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("pedidos:invitado_firmar"), {"acepto": "1", "metodo": "dibujo"})
         return guardado(Pedido.objects.filter(invitado__rut=DATOS["rut"]).first().numero)
 
 
@@ -110,6 +113,33 @@ class PedidoInvitadoPruebas(InvitadoBase):
         self.client.get(reverse("pedidos:invitado_pedido") + f"?armazon={self.armazon.pk}")
         respuesta = self.client.post(reverse("pedidos:invitado_pedido"), {**DATOS, **self.receta(dias=400)}, follow=True)
         self.assertContains(respuesta, "más de un año")
+
+    def test_sin_receta_pide_solo_el_armazon(self):
+        """Como el cliente con cuenta: sin receta se piden lentes sin graduación (solo el armazón)."""
+        self.client.get(reverse("pedidos:invitado_pedido") + f"?armazon={self.armazon.pk}")
+        respuesta = self.client.post(reverse("pedidos:invitado_pedido"), {**DATOS, "receta": "sin_receta"})
+        self.assertRedirects(respuesta, reverse("pedidos:invitado_verificar"))
+        self.verificar()
+        self.assertContains(self.client.get(reverse("pedidos:invitado_lente")), "sin graduación")
+        # Aunque envíe un cristal, no se cobra
+        self.client.post(reverse("pedidos:invitado_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        self.client.post(reverse("pedidos:invitado_resumen"), {})
+        self.client.post(reverse("pedidos:invitado_firmar"), {"acepto": "1", "metodo": "dibujo"})
+        pedido = Pedido.objects.get(invitado__rut=DATOS["rut"])
+        self.assertEqual((pedido.total, pedido.cristal, pedido.receta), (25000, "", None))
+        self.assertFalse(Receta.objects.exists())
+
+    def test_si_falta_la_receta_temporal_vuelve_al_paso1(self):
+        """Antes daba FileNotFoundError (p. ej. "Firmar" enviado dos veces): ahora pide subirla de nuevo."""
+        self.paso1()
+        self.verificar()
+        self.client.post(reverse("pedidos:invitado_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        self.client.post(reverse("pedidos:invitado_resumen"), {})
+        default_storage.delete(self.client.session["invitado"]["receta_ruta"])
+        respuesta = self.client.post(reverse("pedidos:invitado_firmar"), {"acepto": "1", "metodo": "dibujo"}, follow=True)
+        self.assertRedirects(respuesta, reverse("pedidos:invitado_pedido"))
+        self.assertContains(respuesta, "Vuelve a subirla")
+        self.assertFalse(Pedido.objects.exists())
 
     def test_paso1_envia_el_codigo_y_pide_verificarlo(self):
         self.assertRedirects(self.paso1(), reverse("pedidos:invitado_verificar"))
