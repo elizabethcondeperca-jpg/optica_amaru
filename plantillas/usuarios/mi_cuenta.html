@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="{% static 'css/paginas/mi_cuenta.css' %}?v={{ version }}">
 {% endblock %}
 
-{% block clase_cuerpo %}pagina-pedido{% endblock %}
+{% block clase_cuerpo %}pagina-pedido pagina-ancha{% endblock %}
 
 {% block encabezado %}
   {% url 'usuarios:inicio_cliente' as url_inicio %}
@@ -29,7 +29,9 @@
 {# El nombre, el RUT y el correo no se cambian aquí (el correo se verifica #}
 {# con código): para corregirlos, contacta a la óptica.                    #}
 {# ======================================================================= #}
-<section class="mi-cuenta" aria-labelledby="titulo-cuenta">
+<section class="mi-cuenta columnas-pc" aria-labelledby="titulo-cuenta">
+  {# En el computador: datos y contacto a la izquierda; convenio, seguridad y salir a la derecha #}
+  <div class="columnas-pc__col">
 
   {# ===================================================================== #}
   {# Tarjeta con las iniciales y el tipo de cliente                         #}
@@ -85,6 +87,9 @@
     </form>
   {% endif %}
 
+  </div>
+
+  <div class="columnas-pc__col">
   {# ===================================================================== #}
   {# Convenio: dejarlo (cambió de trabajo) o ingresar un código            #}
   {# Si el convenio vence, la cuenta sigue ligada y pide como particular;  #}
@@ -137,6 +142,7 @@
     {% csrf_token %}
     <button type="submit" class="boton boton--secundario mi-cuenta__salir">{% include "iconos/salir.svg" %} Cerrar sesión</button>
   </form>
+  </div>
 </section>
 {% endblock %}
 

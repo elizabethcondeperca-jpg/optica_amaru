@@ -57,6 +57,20 @@ def horas_del_dia():
     return DatosContacto.obtener().horas_de_citas()
 
 
+def leer_dia(texto):
+    try:
+        return date.fromisoformat(texto)
+    except ValueError:
+        return None
+
+
+def leer_hora(texto):
+    try:
+        return time.fromisoformat(texto)
+    except ValueError:
+        return None
+
+
 def hhmm(hora):
     """La hora como texto ("10:30"), o None si no hay (día completo)."""
     return hora.strftime("%H:%M") if hora else None
@@ -213,6 +227,15 @@ def nueva_cita(request):
         carga = next((c for c in cargas if str(c.pk) == para), None)
         trabajador = next((x for x in trabajadores if f"trabajador:{x['rut']}" == para), None)
 
+        # Doble clic en "Agendar" (el primero ya la guardó mientras salía el correo):
+        # no es un error, la cita ya quedó agendada.
+        tomada = elegido is None or hora not in elegido["horas"]
+        repetida = tomada and Cita.objects.filter(titular=request.user, estado="agendada",
+                                                  dia=leer_dia(dia), hora=leer_hora(hora)).first()
+        if repetida:
+            messages.success(request, f"Listo, te esperamos el {repetida.dia_texto} a las {hhmm(repetida.hora)} en {repetida.lugar}.")
+            return redirect("pedidos:mis_citas")
+
         # Solo días y horas libres y activas (dias_disponibles ya quita las desactivadas)
         if elegido is None:
             errores.append("Elige un día.")
@@ -228,17 +251,24 @@ def nueva_cita(request):
             errores.append("Elige para quién es la cita.")
 
         if not errores:
-            # Para quién es: el mismo cliente, una carga o un trabajador de la empresa
+            # Para quién es: el mismo cliente, una carga, otra persona o un trabajador de la empresa
             para_nombre, para_rut = presentar.nombre_de(request.user), request.user.rut_persona()
-            if para == "otra" and es_empresa:
+            if para == "otra":
                 para_nombre, para_rut = formulario.cleaned_data["nombre_beneficiario"], formulario.cleaned_data["rut_beneficiario"]
-            elif para == "otra":
-                # La otra persona queda guardada como su carga (para la próxima vez y su receta)
-                carga = formulario.guardar(request.user)
-            if carga:
+            elif carga:
                 para_nombre, para_rut = carga.nombre, carga.rut
             elif trabajador:
                 para_nombre, para_rut = trabajador["nombre"], trabajador["rut"]
+            # Una persona tiene una sola cita próxima a la vez (cancela la que tiene para tomar otra)
+            pendiente = Cita.objects.filter(para_rut=para_rut, estado="agendada", dia__gte=timezone.localdate()).first()
+            if pendiente:
+                errores.append(f"{para_nombre} ya tiene una cita el {pendiente.dia_texto} a las {hhmm(pendiente.hora)}. "
+                               "Cancélala en Mis citas si quieres cambiarla.")
+
+        if not errores:
+            if para == "otra" and not es_empresa:
+                # La otra persona queda guardada como su carga (para la próxima vez y su receta)
+                carga = formulario.guardar(request.user)
             # ponytail: si dos clientes envían la misma hora en el mismo instante, ambos pasan la
             # revisión de arriba; si llega a pasar, bloquear la fila con select_for_update.
             cita = Cita.objects.create(titular=request.user, beneficiario=carga, para=para_nombre, para_rut=para_rut,
@@ -250,7 +280,7 @@ def nueva_cita(request):
 
     return render(request, "citas/nueva.html", {
         "dias": dias,
-        "calendario": calendario(dias),
+        "calendario": meses_con_dias(calendario(dias)),     # sin el mes que solo tiene hoy
         "cargas": cargas,
         "trabajadores": trabajadores,
         "es_empresa": es_empresa,

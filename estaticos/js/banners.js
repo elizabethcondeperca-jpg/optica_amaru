@@ -11,7 +11,7 @@
 
 document.querySelectorAll("[data-banners]").forEach(function (mosaico) {
   const lista = mosaico.querySelector("[data-banners-lista]");
-  if (!lista || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!lista) {
     return;
   }
   const banners = Array.from(lista.children).map(function (li) { return li.dataset; });
@@ -38,6 +38,8 @@ document.querySelectorAll("[data-banners]").forEach(function (mosaico) {
     imagen.className = "mosaico__imagen " + datos.clase;
     capa.classList.add("mosaico__capa--entrando");
     casilla.appendChild(capa);
+    // Que el navegador la dibuje transparente primero; si no, aparece de golpe sin fundido
+    capa.getBoundingClientRect();
 
     if (casilla.tagName === "A") {
       if (datos.href) {
@@ -53,18 +55,19 @@ document.querySelectorAll("[data-banners]").forEach(function (mosaico) {
       requestAnimationFrame(function () {
         capa.classList.remove("mosaico__capa--entrando");
       });
+      // Quita solo las capas de abajo (las anteriores): si se apretó la flecha
+      // varias veces seguidas, las más nuevas quedan
       window.setTimeout(function () {
-        casilla.querySelectorAll("[data-capa]").forEach(function (otra) {
-          if (otra !== capa) {
-            otra.remove();
-          }
-        });
+        while (capa.previousElementSibling && capa.previousElementSibling.matches("[data-capa]")) {
+          capa.previousElementSibling.remove();
+        }
       }, 1000);
     });
   }
 
-  function avanzar() {
-    primero = (primero + 1) % banners.length;
+  // paso: 1 = siguiente, -1 = anterior
+  function avanzar(paso) {
+    primero = (primero + paso + banners.length) % banners.length;
     casillas.forEach(function (casilla, n) {
       // Uno tras otro: el grande primero y luego los chicos
       window.setTimeout(function () {
@@ -77,9 +80,21 @@ document.querySelectorAll("[data-banners]").forEach(function (mosaico) {
   mosaico.addEventListener("mouseleave", function () { pausado = false; });
   mosaico.addEventListener("focusin", function () { pausado = true; });
   mosaico.addEventListener("focusout", function () { pausado = false; });
+  // Flechas a los lados (funcionan aunque la persona pida menos movimiento)
+  mosaico.querySelectorAll("[data-banners-paso]").forEach(function (flecha) {
+    flecha.hidden = false;
+    flecha.addEventListener("click", function () {
+      avanzar(Number(flecha.dataset.bannersPaso));
+    });
+  });
+
+  // Solo rota sola si la persona no pidió menos movimiento en su equipo
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
   window.setInterval(function () {
     if (!pausado && !document.hidden) {
-      avanzar();
+      avanzar(1);
     }
   }, 5000);
 });

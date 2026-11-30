@@ -1572,6 +1572,64 @@ a.mosaico__casilla[href]:hover .mosaico__imagen {
   object-position: center bottom;
 }
 
+/* Flechas a los lados para pasar de banner */
+.mosaico {
+  position: relative;
+}
+
+.mosaico__flecha {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  /* Igual que las flechas de "Sugeridos para ti" (.carrusel__flecha), con un
+     fondo oscuro suave para que se vean también sobre afiches claros */
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(26, 26, 26, 0.25);
+  color: #FFFFFF;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* Sin JavaScript no se ven (banners.js les quita el hidden) */
+.mosaico__flecha[hidden] {
+  display: none;
+}
+
+.mosaico__flecha:hover {
+  background: #FFFFFF;
+  color: var(--color-coral);
+}
+
+.mosaico__flecha:focus-visible {
+  outline: 3px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+.mosaico__flecha--anterior {
+  left: 0.5rem;
+}
+
+.mosaico__flecha--siguiente {
+  right: 0.5rem;
+}
+
+.mosaico__flecha .icono {
+  width: 16px;
+  height: 16px;
+}
+
+/* La flecha de la izquierda es el mismo ">" volteado */
+.mosaico__flecha--anterior .icono {
+  transform: scaleX(-1);
+}
+
 /* Celular: solo el recuadro grande, más bajo */
 @media (max-width: 599px) {
   .mosaico {

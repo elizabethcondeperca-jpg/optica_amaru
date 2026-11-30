@@ -75,6 +75,16 @@ def receta_vigente(usuario, persona):
     return receta if receta and not receta.esta_vencida() else None
 
 
+# Lo que se elige en "Receta" del paso 1. "sin_receta": lentes sin graduación,
+# se cobra solo el armazón (sin cristal ni tratamientos), como en el pedido de empresa.
+RECETAS_PASO_1 = ("guardada", "subir", "sin_receta")
+PLAZO_SIN_GRADUACION = "1 día hábil"
+
+
+def sin_graduacion(solicitud):
+    return solicitud.get("receta") == "sin_receta"
+
+
 def armazon_elegido(request):
     """El armazón de la solicitud. Se elige en el catálogo con ?armazon=<id>."""
     if request.GET.get("armazon"):
@@ -106,19 +116,19 @@ def armar_resumen(request):
     """Desglose del pedido con la cobertura del convenio (HU14 y HU15)."""
     solicitud = leer_solicitud(request)
     armazon = armazon_elegido(request)
-    cristal = opciones.buscar(opciones.cristales(), solicitud.get("cristal"))
-    if not armazon or not cristal:
+    # Sin graduación: solo el armazón (sin cristal ni tratamientos)
+    cristal = None if sin_graduacion(solicitud) else opciones.buscar(opciones.cristales(), solicitud.get("cristal"))
+    if not armazon or not (cristal or sin_graduacion(solicitud)):
         return None
 
-    lineas = [
-        (f"Armazón {armazon.modelo} · {solicitud.get('color')} · {solicitud.get('talla')}", armazon.precio),
-        (f"Cristales {cristal['nombre'].lower()}", cristal["precio"]),
-    ]
-    tratamientos = opciones.tratamientos()
-    for valor in solicitud.get("tratamientos", []):
-        tratamiento = opciones.buscar(tratamientos, valor)
-        if tratamiento:
-            lineas.append((tratamiento["nombre"], tratamiento["precio"]))
+    lineas = [(f"Armazón {armazon.modelo} · {solicitud.get('color')} · {solicitud.get('talla')}", armazon.precio)]
+    if cristal:
+        lineas.append((f"Cristales {cristal['nombre'].lower()}", cristal["precio"]))
+        tratamientos = opciones.tratamientos()
+        for valor in solicitud.get("tratamientos", []):
+            tratamiento = opciones.buscar(tratamientos, valor)
+            if tratamiento:
+                lineas.append((tratamiento["nombre"], tratamiento["precio"]))
 
     total = sum(monto for _, monto in lineas)
     # Sin sesión es un invitado (views_invitado.py): pedido particular, sin convenio
@@ -161,7 +171,7 @@ def armar_resumen(request):
         "cuotas_opciones": list(range(1, cuotas_maximo + 1)),
         "cuotas": min(int(solicitud.get("cuotas", 3)), cuotas_maximo),
         "meses_inicio": opciones.meses_inicio(),
-        "plazo": cristal["plazo"],
+        "plazo": cristal["plazo"] if cristal else PLAZO_SIN_GRADUACION,
         "beneficiario": solicitud.get("beneficiario_texto", usuario.get_full_name() if usuario else ""),
         "receta": solicitud.get("receta_texto", "Receta por revisar"),
     }
@@ -181,16 +191,15 @@ def solicitar_para_quien(request):
         return redirect(destino)
     armazon_elegido(request)            # si viene ?armazon=<id> desde el catálogo
     seleccion = leer_solicitud(request)
+    # Volvió del catálogo con el armazón y ya hizo el paso 1: sigue en el paso 2
+    if request.method == "GET" and request.GET.get("armazon") and seleccion.get("receta") in RECETAS_PASO_1:
+        return redirect("pedidos:solicitar_lente")
     formulario = None                   # datos de la otra persona (HU08)
 
     if request.method == "POST":
         beneficiario = request.POST.get("beneficiario", "titular")
         receta = request.POST.get("receta", "")
 
-        # Sin receta no se puede pedir: primero el examen visual
-        if receta == "sin_receta":
-            messages.info(request, "Primero necesitas una receta. Agenda tu examen visual y vuelve a solicitar tus lentes.")
-            return redirect("pedidos:solicitar")
         # HU08: datos de la otra persona (si es para el titular no se piden)
         if beneficiario == "otra":
             formulario = BeneficiarioForm(request.POST)
@@ -198,7 +207,7 @@ def solicitar_para_quien(request):
         if formulario and not formulario.is_valid():
             # Se vuelve a mostrar la página con lo escrito y el error bajo cada campo
             seleccion = dict(seleccion, beneficiario="otra")
-        elif receta not in ("guardada", "subir"):
+        elif receta not in RECETAS_PASO_1:
             messages.error(request, "Elige qué receta vas a usar.")
             return redirect("pedidos:solicitar")
         else:
@@ -229,13 +238,19 @@ def solicitar_para_quien(request):
                     otra_persona = formulario.guardar(usuario) if formulario else None
                     if receta_form:
                         usada = receta_form.guardar(usuario, otra_persona)
+                if receta == "sin_receta":
+                    receta_texto = "Sin graduación (sin receta)"
+                elif receta_form:
+                    receta_texto = "Receta subida hoy (por revisar)"
+                else:
+                    receta_texto = f"Receta emitida el {usada.fecha_emision:%d/%m/%Y}"
                 guardar_solicitud(request, {
                     "beneficiario": beneficiario,
                     "beneficiario_id": otra_persona.pk if otra_persona else None,
                     "beneficiario_texto": otra_persona.nombre if otra_persona else f"{usuario.get_full_name()} (titular)",
                     "receta": receta,
-                    "receta_id": usada.pk,
-                    "receta_texto": "Receta subida hoy (por revisar)" if receta_form else f"Receta emitida el {usada.fecha_emision:%d/%m/%Y}",
+                    "receta_id": usada.pk if usada else None,
+                    "receta_texto": receta_texto,
                 })
                 return redirect("pedidos:solicitar_lente")
 
@@ -284,9 +299,13 @@ def solicitar_lente(request):
                 stock__gt=0,
             ).first()
 
+        # Sin graduación no se elige cristal ni tratamientos
+        sin_cristal = sin_graduacion(leer_solicitud(request))
+        if sin_cristal:
+            datos.update(cristal="", tratamientos=[])
         if (
             not armazon
-            or not opciones.buscar(opciones.cristales(), datos["cristal"])
+            or not (sin_cristal or opciones.buscar(opciones.cristales(), datos["cristal"]))
             or variante is None
         ):
             messages.error(
@@ -303,6 +322,7 @@ def solicitar_lente(request):
         "cristales": opciones.cristales(),
         "tratamientos": opciones.tratamientos(),
         "seleccion": leer_solicitud(request),
+        "sin_graduacion": sin_graduacion(leer_solicitud(request)),
         "paso_anterior": reverse("pedidos:solicitar"),
     })
 

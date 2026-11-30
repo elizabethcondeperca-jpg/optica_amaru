@@ -654,3 +654,25 @@ html.modo-nocturno .carrusel {
     grid-column: 1 / -1;
   }
 }
+
+/* Banner de publicidad bajo Solicitar lentes: el recuadro toma el alto de la
+   imagen (sin recortes). Las capas van una encima de otra en la misma casilla
+   de la grilla, así durante el fundido el recuadro mide lo que la más alta. */
+.inicio-cliente__principal .mosaico {
+  grid-template-rows: auto;
+  height: auto;
+  aspect-ratio: auto;
+}
+
+.inicio-cliente__principal .mosaico__casilla {
+  display: grid;
+}
+
+.inicio-cliente__principal .mosaico__capa {
+  position: relative;
+  grid-area: 1 / 1;
+}
+
+.inicio-cliente__principal .mosaico__imagen {
+  height: auto;
+}

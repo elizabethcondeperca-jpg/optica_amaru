@@ -11,13 +11,22 @@ No se guardan aparte: se arman con lo que ya registra la óptica en
 HistorialPedido, Retiro, Cita, Garantia e HistorialGarantia. "Nuevos" son
 los que llegaron después de la última vez que abrió las notificaciones
 (Usuario.notificaciones_vistas_en, se mantiene al cerrar la sesión).
+"Limpiar todo" oculta los anteriores (Usuario.notificaciones_limpiadas_en).
+Los dos se muestran agrupados por mes, con el estilo del registro de
+actividad de la gerente: cada mes cerrado hasta tocarlo (el más nuevo abierto).
+Por mes y no por día: un cliente tiene pocos movimientos y por día quedaba
+casi un grupo por cada uno.
 """
 
 from datetime import datetime, timedelta
+from itertools import groupby
 
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+
+from apps.recetas.models import MESES
 
 from . import presentar
 from .models import Garantia, HistorialGarantia, HistorialPedido, Retiro
@@ -51,6 +60,12 @@ def momento(fecha):
 
 def del_dia(dia):
     return datetime.combine(dia, datetime.min.time())
+
+
+def por_mes(items):
+    """Los items (ya del más nuevo al más antiguo) agrupados por mes: [{texto, items}]."""
+    return [{"texto": f"{MESES[mes - 1]} {anio}", "items": list(grupo)}
+            for (anio, mes), grupo in groupby(items, key=lambda item: (item["momento"].year, item["momento"].month))]
 
 
 # =============================================================================
@@ -91,6 +106,7 @@ def historial_cliente(request):
         items = [i for i in items if i["tipo"] == filtro]
     return render(request, "actividad/historial.html", {
         "items": items,
+        "meses": por_mes(items),
         "filtro": filtro,
         "filtros": [("", "Todo"), ("pedido", "Pedidos"), ("retiro", "Retiros"), ("cita", "Citas"), ("garantia", "Garantías")],
     })
@@ -100,7 +116,7 @@ def historial_cliente(request):
 # NOTIFICACIONES (HU19)
 # =============================================================================
 def avisos_de(usuario):
-    """Los avisos de la óptica para el cliente, del más nuevo al más antiguo."""
+    """Los avisos de la óptica para el cliente, del más nuevo al más antiguo (sin los que limpió)."""
     avisos = []
     # Solo lo que hizo la óptica (no lo que hizo el mismo cliente)
     pasos = (HistorialPedido.objects.filter(pedido__cliente=usuario, estado__in=AVISOS_PEDIDO)
@@ -119,6 +135,9 @@ def avisos_de(usuario):
     for cita in usuario.citas.filter(estado="agendada", dia__in=[hoy, hoy + timedelta(days=1)]):
         avisos.append({"texto": f"Recuerda tu cita {'hoy' if cita.dia == hoy else 'mañana'} a las {cita.hora:%H:%M}",
                        "momento": del_dia(hoy), "url": reverse("pedidos:mis_citas"), "tipo": "cita"})
+    if usuario.notificaciones_limpiadas_en:
+        limpiadas = momento(usuario.notificaciones_limpiadas_en)
+        avisos = [aviso for aviso in avisos if aviso["momento"] > limpiadas]
     avisos.sort(key=lambda aviso: aviso["momento"], reverse=True)
     for aviso in avisos:
         aviso["fecha"] = aviso["momento"].strftime("%d/%m · %H:%M") if aviso["tipo"] != "cita" else hoy.strftime("%d/%m/%Y")
@@ -141,6 +160,12 @@ def contar_nuevas(request):
 
 @solo_clientes
 def notificaciones(request):
+    # "Limpiar todo": desde ahora solo se ven los avisos que lleguen después
+    if request.method == "POST" and request.POST.get("accion") == "limpiar":
+        request.user.notificaciones_limpiadas_en = timezone.now()
+        request.user.save(update_fields=["notificaciones_limpiadas_en"])
+        messages.success(request, "Limpiaste tus notificaciones.")
+        return redirect("pedidos:notificaciones")
     avisos = avisos_de(request.user)
     vista = ultima_vista(request.user)
     for aviso in avisos:
@@ -148,4 +173,4 @@ def notificaciones(request):
     # Al abrirlas quedan vistas (la campana vuelve a 0)
     request.user.notificaciones_vistas_en = timezone.now()
     request.user.save(update_fields=["notificaciones_vistas_en"])
-    return render(request, "actividad/notificaciones.html", {"avisos": avisos})
+    return render(request, "actividad/notificaciones.html", {"avisos": avisos, "meses": por_mes(avisos)})

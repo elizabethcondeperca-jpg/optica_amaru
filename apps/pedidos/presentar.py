@@ -187,6 +187,8 @@ def pedido_dict(pedido):
         "beneficiario": beneficiario,
         "descripcion": descripcion,
         "plazo": pedido.plazo,
+        # Pedido "sin graduación" (paso 1, sin receta): solo el armazón, sin cristal
+        "sin_graduacion": not pedido.cristal,
         "lineas": [(linea.descripcion, opciones.pesos(linea.monto)) for linea in lineas],
         "total_clp": opciones.pesos(pedido.total),
         "con_convenio": con_convenio,

@@ -33,9 +33,6 @@
     <h1 id="saludo-cliente" class="inicio-cliente__nombre">{{ user.first_name|default:"cliente" }}</h1>
   </div>
 
-  {# Banners de publicidad de la óptica (los sube la gerente; si no hay, nada) #}
-  {% include "parciales/_banners.html" %}
-
   {# ===================================================================== #}
   {# Receta vencida (HU06): la del cliente o la de una carga familiar.      #}
   {# El aviso lleva a agendar la cita (HU07); al marcarla vencida la óptica #}
@@ -127,6 +124,9 @@
     </span>
     <span class="tarjeta__flecha">{% include "iconos/flecha_derecha.svg" %}</span>
   </a>
+
+  {# Banners de publicidad (los sube la gerente; si no hay, nada): un recuadro que va rotando #}
+  {% include "parciales/_banners.html" with una=True %}
 
   {# ===================================================================== #}
   {# Pedido en curso (HU13): el más reciente que aún no se retira          #}
@@ -242,7 +242,8 @@
   {% endif %}
 
   {# ===================================================================== #}
-  {# Accesos principales (el resto de opciones está en el menú lateral)     #}
+  {# Accesos principales (Mi historial, Notificaciones y Mi cuenta están   #}
+  {# en el menú lateral; las notificaciones también en la campana)          #}
   {# ===================================================================== #}
   <nav class="menu-tarjetas" aria-label="Accesos principales">
     <a href="{% url 'catalogo:listado' %}" class="tarjeta">             {# HU34 · Ciclo 1 #}
@@ -260,12 +261,24 @@
       <span class="tarjeta__detalle">{% if senas %}Seña pendiente{% else %}Estado e historial{% endif %}</span>
     </a>
 
+    <a href="{% url 'recetas:mi_receta' %}" class="tarjeta">              {# HU05 · Ciclo 2 #}
+      <span class="tarjeta__icono">{% include "iconos/receta.svg" %}</span>
+      <span class="tarjeta__titulo">Mi receta</span>
+      <span class="tarjeta__detalle">Tu receta y la de tu familia</span>
+    </a>
+
     {# Siempre lleva a "Mis citas" (desde ahí se agenda). Si tiene una cita, muestra el día y la hora #}
     {% proxima_cita user as cita %}
     <a href="{% url 'pedidos:mis_citas' %}" class="tarjeta">              {# HU07 · Ciclo 3 #}
       <span class="tarjeta__icono">{% include "iconos/calendario.svg" %}</span>
       <span class="tarjeta__titulo">Mis citas</span>
       <span class="tarjeta__detalle">{% if cita %}{{ cita.dia_texto|capfirst }} · {{ cita.hora }}{% else %}Agenda tu examen visual{% endif %}</span>
+    </a>
+
+    <a href="{% url 'pedidos:mis_garantias' %}" class="tarjeta">          {# HU17 · Ciclo 3 #}
+      <span class="tarjeta__icono">{% include "iconos/escudo.svg" %}</span>
+      <span class="tarjeta__titulo">Garantía</span>
+      <span class="tarjeta__detalle">Reclamos de tus lentes</span>
     </a>
 
     <a href="{% url 'contacto:contacto' %}" class="tarjeta">            {# HU33 · Ciclo 1 #}
