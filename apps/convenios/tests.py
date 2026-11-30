@@ -201,7 +201,7 @@ class PanelPruebas(GerenteTestCase):
         # Se dan vuelta los 3 pendientes de Atención diaria, Agenda y Operativos
         # (Citas), Catálogo, Convenios, Datos bancarios, Cuentas del personal y
         # Datos de contacto
-        self.assertContains(respuesta, "data-giro", count=10)
+        self.assertContains(respuesta, "data-giro", count=11)
         for pagina in ("pedidos:agenda", "pedidos:horario_citas", "pedidos:operativos_citas"):
             self.assertContains(respuesta, f'href="{reverse(pagina)}"')
         self.assertContains(respuesta, "Datos bancarios")

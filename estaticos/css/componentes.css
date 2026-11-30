@@ -1469,3 +1469,124 @@ html.filtro-luz-azul body::after {
     display: none;
   }
 }
+
+
+/* =============================================================================
+   BANNERS DE PUBLICIDAD (parciales/_banners.html · js/banners.js)
+   Carrusel arriba del Inicio del cliente y del Catálogo. Se desliza con el
+   dedo (scroll-snap); en el computador tiene flechas. Las imágenes van
+   alargadas (3 a 1) y recortadas al centro si no tienen esa forma.
+   ============================================================================= */
+.banners {
+  position: relative;
+  min-width: 0;                 /* el espacio alrededor lo pone la página (gap) */
+}
+
+.banners__pista {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;                 /* sin barra: se usan los puntos */
+  border-radius: var(--radio-borde);
+  box-shadow: var(--sombra-suave);
+}
+
+.banners__pista::-webkit-scrollbar {
+  display: none;
+}
+
+.banners__pista:focus-visible {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 3px;
+}
+
+.banners__item {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+
+.banners__enlace {
+  display: block;
+}
+
+.banners__imagen {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  background: var(--color-naranja-suave);
+}
+
+/* Flechas: solo con mouse y pantalla ancha (en el celular se desliza con el dedo) */
+.banners__flecha {
+  position: absolute;
+  top: 50%;
+  display: none;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1A1A1A;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.banners__flecha .icono {
+  width: 18px;
+  height: 18px;
+}
+
+.banners__flecha--anterior {
+  left: 0.6rem;
+}
+
+.banners__flecha--siguiente {
+  right: 0.6rem;
+}
+
+@media (hover: hover) and (min-width: 600px) {
+  .banners__flecha {
+    display: grid;
+  }
+}
+
+.banners__flecha:focus-visible,
+.banners__punto:focus-visible {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+/* Puntos debajo: el del banner que se ve va alargado y naranja */
+.banners__puntos {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.banners__punto {
+  width: 0.55rem;
+  height: 0.55rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-borde);
+  cursor: pointer;
+  transition: width 0.2s, background 0.2s;
+}
+
+.banners__punto[aria-current="true"] {
+  width: 1.4rem;
+  background: var(--color-naranja-boton);
+}
+
+@media print {
+  .banners {
+    display: none;
+  }
+}

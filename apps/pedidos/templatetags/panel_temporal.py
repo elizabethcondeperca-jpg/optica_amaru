@@ -68,6 +68,7 @@ def resumen_gerencia():
     """Números del reverso de las tarjetas del panel de gerencia."""
     from django.utils import timezone
 
+    from apps.catalogo.models import Banner
     from apps.contacto.models import DatosContacto
     from apps.convenios.models import Convenio
     from apps.pagos.models import DatosTransferencia
@@ -83,6 +84,8 @@ def resumen_gerencia():
         "cuentas_bancarias": DatosTransferencia.activas().count(),
         # Operativos en terreno que aún no terminan
         "operativos_proximos": Operativo.proximos().count(),
+        # Banners de publicidad que ven hoy los clientes
+        "banners": Banner.visibles().count(),
         # Redes que tienen algo escrito: Instagram, Facebook y Linktree
         "redes": sum(1 for red in (contacto.instagram_usuario, contacto.facebook_enlace,
                                    contacto.linktree_enlace) if red),

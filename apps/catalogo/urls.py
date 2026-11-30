@@ -17,4 +17,9 @@ urlpatterns = [
     path("administrar/certificaciones/<int:pk>/editar/", views.editar_certificacion, name="certificacion_editar"),
     path("administrar/certificaciones/<int:pk>/estado/", views.estado_certificacion, name="certificacion_estado"),
     path("administrar/certificaciones/<int:pk>/eliminar/", views.eliminar_certificacion, name="certificacion_eliminar"),
+    # Banners de publicidad que ven los clientes (solo gerencia)
+    path("administrar/banners/", views.banners, name="banners"),
+    path("administrar/banners/<int:pk>/editar/", views.editar_banner, name="banner_editar"),
+    path("administrar/banners/<int:pk>/estado/", views.estado_banner, name="banner_estado"),
+    path("administrar/banners/<int:pk>/eliminar/", views.eliminar_banner, name="banner_eliminar"),
 ]

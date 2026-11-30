@@ -1754,3 +1754,88 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   background: var(--color-naranja-suave);
 }
 
+
+
+/* =============================================================================
+   BANNERS (catalogo/banners.html): cada banner con su imagen arriba
+   ============================================================================= */
+.banners-admin {
+  display: grid;
+  gap: var(--espacio-medio);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 900px) {
+  .banners-admin {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Al editar, la tarjeta usa todo el ancho para que quepa el formulario */
+  .banners-admin > .banner-admin:has(.certificacion__editar[open]) {
+    grid-column: 1 / -1;
+  }
+}
+
+.banner-admin {
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-borde);
+  background: var(--color-pantalla);
+  box-shadow: var(--sombra-suave);
+}
+
+.banner-admin__imagen {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  background: var(--color-naranja-suave);
+}
+
+/* Desactivado, programado o terminado: la imagen en gris */
+.banner-admin--oculto .banner-admin__imagen {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.banner-admin__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem 1rem;
+}
+
+.banner-admin__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* La posición en un círculo naranja */
+.banner-admin__posicion {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.banner-admin__texto {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.banner-admin__dato {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-size: 0.85rem;
+}

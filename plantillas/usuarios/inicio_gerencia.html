@@ -53,8 +53,9 @@
       <a href="{% url 'pedidos:personal_lista' %}" class="accion-rapida accion-rapida--borde">
         {% include "iconos/paquete.svg" %} Ver pedidos
       </a>
-      <a href="{% url 'catalogo:listado' %}" class="accion-rapida accion-rapida--borde">
-        {% include "iconos/ojo.svg" %} Ver catálogo
+      {# ?nuevo=1: la página de Banners se abre con el formulario a la vista #}
+      <a href="{% url 'catalogo:banners' %}?nuevo=1" class="accion-rapida accion-rapida--borde">
+        {% include "iconos/imagen.svg" %} Agregar banner
       </a>
     </div>
   </div>
@@ -326,6 +327,23 @@
           <span class="modulo-reverso__palabra">red{{ resumen.redes|pluralize:"es" }}</span>
         </a>
         <button type="button" class="modulo-giro__volver" aria-label="Volver a Datos de contacto" hidden>
+          {% include "iconos/girar.svg" %} Volver
+        </button>
+      </div>
+
+      <div class="modulo-giro" data-giro>
+        <a href="{% url 'catalogo:banners' %}" class="modulo" data-buscar="banners banner publicidad promociones ofertas imágenes anuncios carrusel">
+          <span class="modulo__icono">{% include "iconos/imagen.svg" %}</span>
+          <span class="modulo__titulo">Banners</span>
+          <span class="modulo__detalle">Imágenes de publicidad que ven los clientes en su inicio y en el catálogo.</span>
+          <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+        </a>
+        <a href="{% url 'catalogo:banners' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__marca" aria-hidden="true">{% include "iconos/imagen.svg" %}</span>
+          <span class="modulo-reverso__numero">{{ resumen.banners }}</span>
+          <span class="modulo-reverso__palabra">visible{{ resumen.banners|pluralize }}</span>
+        </a>
+        <button type="button" class="modulo-giro__volver" aria-label="Volver a Banners" hidden>
           {% include "iconos/girar.svg" %} Volver
         </button>
       </div>

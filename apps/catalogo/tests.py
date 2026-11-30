@@ -1,19 +1,22 @@
 """Pruebas del módulo catalogo."""
 
 import tempfile
+from datetime import timedelta
 from io import BytesIO
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.forms import inlineformset_factory, modelform_factory
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
 from apps.usuarios.models import Usuario
 
 from .forms import ArmazonVarianteForm
-from .models import Armazon, ArmazonVariante, Certificacion
+from .models import Armazon, ArmazonVariante, Banner, Certificacion
 from .validadores import TAMANO_MAXIMO_MB, validar_tamano_foto
 
 
@@ -459,3 +462,71 @@ class CertificacionesPruebas(TestCase):
             self.assertContains(respuesta, "no es un PDF, JPG o PNG válido")
             self.assertFalse(Certificacion.objects.filter(nombre="Otra").exists())
 
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class BannersPruebas(TestCase):
+    """La gerente sube banners de publicidad y los clientes los ven (inicio y catálogo)."""
+
+    def setUp(self):
+        self.gerente = Usuario.objects.create_user(username="11.111.111-1", email="g@ejemplo.cl", rol="gerente")
+        self.client.force_login(self.gerente)
+        self.url = reverse("catalogo:banners")
+
+    def subir(self, **extra):
+        datos = {"imagen": imagen_png("promo.png"), "texto": "20% en lentes de sol", "destino": "catalogo",
+                 "desde": "", "hasta": "", "orden": 1}
+        datos.update(extra)
+        return self.client.post(self.url, datos)
+
+    def test_subir_y_el_cliente_lo_ve(self):
+        self.assertRedirects(self.subir(), self.url)
+        banner = Banner.objects.get()
+        self.assertEqual(banner.enlace, reverse("catalogo:listado"))
+        cliente = Usuario.objects.create_user(username="33.333.333-3", email="c@ejemplo.cl", rol="cliente",
+                                              tipo_cliente="particular", correo_verificado_en=timezone.now(),
+                                              datos_personales_leidos_en=timezone.now(),
+                                              datos_personales_version=settings.VERSION_AVISO_DATOS)
+        self.client.force_login(cliente)
+        for pagina in (reverse("usuarios:inicio_cliente"), reverse("catalogo:listado")):
+            self.assertContains(self.client.get(pagina), 'alt="20% en lentes de sol"')
+
+    def test_agregar_banner_desde_el_panel_abre_el_formulario(self):
+        panel = self.client.get(reverse("usuarios:inicio_gerencia"))
+        self.assertContains(panel, f'href="{self.url}?nuevo=1"')
+        self.assertContains(self.client.get(self.url + "?nuevo=1"), '<details class="agregar-desplegable" open>')
+
+    def test_solo_imagen_de_verdad(self):
+        falsa = SimpleUploadedFile("promo.png", b"no soy una imagen", content_type="image/png")
+        self.assertContains(self.subir(imagen=falsa), "no es un JPG o PNG válido")
+        self.assertFalse(Banner.objects.exists())
+
+    def test_fechas_al_reves_no_se_guardan(self):
+        self.assertContains(self.subir(desde="2026-12-10", hasta="2026-12-01"), "no puede ser antes")
+
+    def test_solo_se_ven_los_activos_y_vigentes(self):
+        hoy = timezone.localdate()
+        self.subir(texto="Vigente")
+        self.subir(texto="Programado", desde=(hoy + timedelta(days=3)).isoformat())
+        self.subir(texto="Terminado", hasta=(hoy - timedelta(days=1)).isoformat())
+        self.subir(texto="Apagado")
+        apagado = Banner.objects.get(texto="Apagado")
+        self.client.post(reverse("catalogo:banner_estado", args=[apagado.pk]))
+        self.assertEqual([b.texto for b in Banner.visibles()], ["Vigente"])
+
+    def test_editar_sin_cambiar_la_imagen_y_eliminar(self):
+        self.subir()
+        banner = Banner.objects.get()
+        imagen = banner.imagen.name
+        self.client.post(reverse("catalogo:banner_editar", args=[banner.pk]),
+                         {f"b{banner.pk}-texto": "Nuevo texto", f"b{banner.pk}-destino": "cita",
+                          f"b{banner.pk}-desde": "", f"b{banner.pk}-hasta": "", f"b{banner.pk}-orden": 2})
+        banner.refresh_from_db()
+        self.assertEqual((banner.texto, banner.imagen.name, banner.orden), ("Nuevo texto", imagen, 2))
+        self.client.post(reverse("catalogo:banner_eliminar", args=[banner.pk]))
+        self.assertFalse(Banner.objects.exists())
+
+    def test_solo_la_gerente(self):
+        self.client.force_login(Usuario.objects.create_user(username="22.222.222-2", email="t@ejemplo.cl", rol="trabajador"))
+        self.subir()
+        self.assertFalse(Banner.objects.exists())

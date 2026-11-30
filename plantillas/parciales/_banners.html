@@ -1,0 +1,31 @@
+{% load banners %}
+{# ========================================================================= #}
+{# BANNERS DE PUBLICIDAD (los sube la gerente en Panel > Banners)            #}
+{# Uso: {% include "parciales/_banners.html" %} (Inicio del cliente y         #}
+{# Catálogo). Si no hay ninguno visible no se muestra nada.                 #}
+{# Carrusel: se desliza con el dedo (scroll-snap, banners.css); las flechas, #}
+{# los puntos y el paso automático los maneja js/banners.js.                #}
+{# ========================================================================= #}
+{% banners_visibles as banners %}
+{% if banners %}
+  <section class="banners" aria-roledescription="carrusel" aria-label="Novedades de la óptica" data-banners>
+    <div class="banners__pista" data-banners-pista tabindex="0">
+      {% for b in banners %}
+        <div class="banners__item" role="group" aria-roledescription="diapositiva" aria-label="{{ forloop.counter }} de {{ banners|length }}">
+          {% if b.enlace %}<a href="{{ b.enlace }}" class="banners__enlace">{% endif %}
+            <img src="{{ b.imagen.url }}" alt="{{ b.texto }}" class="banners__imagen"{% if not forloop.first %} loading="lazy"{% endif %}>
+          {% if b.enlace %}</a>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% if banners|length > 1 %}
+      <button type="button" class="banners__flecha banners__flecha--anterior" data-banners-anterior aria-label="Banner anterior">{% include "iconos/flecha_izquierda.svg" %}</button>
+      <button type="button" class="banners__flecha banners__flecha--siguiente" data-banners-siguiente aria-label="Banner siguiente">{% include "iconos/flecha_derecha.svg" %}</button>
+      <div class="banners__puntos">
+        {% for b in banners %}
+          <button type="button" class="banners__punto" data-banners-punto="{{ forloop.counter0 }}" aria-label="Ver banner {{ forloop.counter }}"{% if forloop.first %} aria-current="true"{% endif %}></button>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+{% endif %}

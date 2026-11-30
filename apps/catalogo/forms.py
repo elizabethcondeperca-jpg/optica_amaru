@@ -4,7 +4,7 @@ from django import forms
 
 from apps.nucleo.archivos import contenido_valido
 
-from .models import Armazon, ArmazonVariante, Certificacion
+from .models import Armazon, ArmazonVariante, Banner, Certificacion
 
 
 class FormularioCatalogo(forms.ModelForm):
@@ -94,3 +94,42 @@ class ArmazonVarianteForm(FormularioCatalogo):
 ArmazonVarianteFormSet = forms.inlineformset_factory(
     Armazon, ArmazonVariante, form=ArmazonVarianteForm, extra=2, min_num=1, validate_min=True, can_delete=False
 )
+
+
+class BannerForm(FormularioCatalogo):
+    """Imagen de publicidad (Panel > Banners). Al editar, la imagen es opcional (se mantiene la que había)."""
+
+    class Meta:
+        model = Banner
+        fields = ["imagen", "texto", "destino", "desde", "hasta", "orden"]
+        labels = {"imagen": "Imagen del banner"}
+        help_texts = {
+            "texto": "Lo que dice la imagen, para quien no la puede ver. Ej.: 20% de descuento en lentes de sol.",
+            "orden": "El 1 se muestra primero.",
+        }
+        widgets = {
+            "texto": forms.TextInput(attrs={"placeholder": "Ej.: 20% de descuento en lentes de sol"}),
+            "desde": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "hasta": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "orden": forms.NumberInput(attrs={"min": 1, "max": 99}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["imagen"].required = False
+
+    def clean_imagen(self):
+        """Que sea de verdad una imagen JPG o PNG (PS-09)."""
+        imagen = self.cleaned_data.get("imagen")
+        if imagen and hasattr(imagen, "content_type"):              # recién subida
+            if not contenido_valido(imagen, imagen.name.rsplit(".", 1)[-1]):
+                raise forms.ValidationError("La imagen no es un JPG o PNG válido.")
+        return imagen
+
+    def clean(self):
+        datos = super().clean()
+        desde, hasta = datos.get("desde"), datos.get("hasta")
+        if desde and hasta and hasta < desde:
+            self.add_error("hasta", "La fecha de término no puede ser antes de la de inicio.")
+        return datos
