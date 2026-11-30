@@ -69,3 +69,10 @@
   background: #FFFFFF;
   box-shadow: 0 12px 44px rgba(0, 0, 0, 0.5);
 }
+
+/* No sale al imprimir (hojas y PDF) */
+@media print {
+  .vista-prueba {
+    display: none;
+  }
+}

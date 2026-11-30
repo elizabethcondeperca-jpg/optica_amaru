@@ -1354,6 +1354,49 @@ html.filtro-luz-azul body::after {
 }
 
 
+/* ---------- Subir un archivo (receta, comprobante, autorización escaneada) ----------
+   El <input type="file"> del navegador queda oculto y en su lugar se ve un
+   recuadro naranja punteado (su <label>). js/archivo_elegido.js pone el
+   nombre del archivo elegido en el <strong>. */
+.subir-archivo__campo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.subir-archivo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px dashed var(--color-naranja-logo);
+  border-radius: var(--radio-campo);
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-oscuro);
+  cursor: pointer;
+}
+
+.subir-archivo:hover {
+  border-style: solid;
+  background: var(--color-naranja-suave-hover);
+}
+
+.subir-archivo__campo:focus-visible + .subir-archivo {
+  outline: 2px solid var(--color-naranja-logo);
+  outline-offset: 2px;
+}
+
+.subir-archivo__texto {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+}
+
+.subir-archivo__texto span {
+  color: var(--color-texto-suave);
+}
+
 /* ---------- Páginas con listas de tarjetas (computador) ----------
    Mis pedidos, Mis citas, Mis garantías y Avisos (body .pagina-lista).
    En el celular, una tarjeta debajo de otra; desde 900 px, de a dos. */

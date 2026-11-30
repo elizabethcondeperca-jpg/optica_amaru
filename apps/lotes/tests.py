@@ -36,8 +36,9 @@ class LotesPruebas(ConDatosDelScript):
 
     def test_lista_agrupa_por_empresa(self):
         respuesta = self.client.get(reverse("lotes:lista"))
-        self.assertContains(respuesta, "Armar lote de Empresa Vigente")
-        self.assertContains(respuesta, "Armar lote de Minera Ejemplo")
+        # Una tarjeta por empresa, cada una con su botón "Armar lote"
+        self.assertContains(respuesta, 'aria-label="Armar lote de Empresa Vigente"')
+        self.assertContains(respuesta, 'aria-label="Armar lote de Minera Ejemplo"')
         for numero in ("L-0001", "L-0002", "L-0003"):              # los respondidos del script
             self.assertContains(respuesta, numero)
 
@@ -96,6 +97,22 @@ class LotesPruebas(ConDatosDelScript):
         self.assertContains(autorizacion, "Empresa Vigente")
         # Un pedido particular no tiene autorización de descuento
         self.assertEqual(self.client.get(reverse("lotes:autorizacion", args=["OA-0013"])).status_code, 404)
+
+    def test_la_autorizacion_lleva_la_firma_de_la_app(self):
+        """La firma que dibujó el trabajador al aceptar va sobre la línea, con su respaldo."""
+        Pedido.objects.filter(pk=11).update(firma_archivo="sha256-" + "a" * 28 + ".png",
+                                            presupuesto_huella="b" * 64)
+        respuesta = self.client.get(reverse("lotes:autorizacion", args=["OA-0011"]))
+        self.assertContains(respuesta, 'class="hoja__firma-imagen"')
+        self.assertContains(respuesta, reverse("pedidos:personal_firma", args=["OA-0011"]))
+        self.assertContains(respuesta, "Firmado electrónicamente por")
+        self.assertContains(respuesta, "(firma dibujada)")
+        self.assertContains(respuesta, "b" * 16)                 # código de verificación del presupuesto
+        # Sin imagen guardada (datos del script) no hay imagen, pero sí el respaldo
+        Pedido.objects.filter(pk=11).update(firma_archivo="")
+        respuesta = self.client.get(reverse("lotes:autorizacion", args=["OA-0011"]))
+        self.assertNotContains(respuesta, 'class="hoja__firma-imagen"')
+        self.assertContains(respuesta, "Firmado electrónicamente por")
 
 
 class FormatoSindicatoPruebas(ConDatosDelScript):

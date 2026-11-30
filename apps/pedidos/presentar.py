@@ -204,7 +204,12 @@ def pedido_dict(pedido):
         "valor_cuota_clp": opciones.pesos(pedido.valor_cuota) if pedido.cuotas else "",
         "mes_inicio": pedido.mes_inicio,
         "metodo_firma": pedido.get_metodo_firma_display(),
+        "metodo_firma_clave": pedido.metodo_firma,         # "dibujo", "codigo" o "casilla"
         "firma_archivo": pedido.firma_archivo,
+        # Cuándo aceptó y firmó el presupuesto en la app, y la huella (SHA-256)
+        # del presupuesto firmado: van en la autorización para la empresa (HU37)
+        "firmado_el": dia_y_hora(pedido.aceptado_en),
+        "presupuesto_huella": pedido.presupuesto_huella[:16],
         "receta": pedido.receta.nombre_original if pedido.receta else "",
         "receta_id": pedido.receta_id,
         "estado": pedido.estado,
