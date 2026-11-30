@@ -36,8 +36,9 @@ class LotesPruebas(ConDatosDelScript):
 
     def test_lista_agrupa_por_empresa(self):
         respuesta = self.client.get(reverse("lotes:lista"))
-        self.assertContains(respuesta, "Armar lote de Empresa Vigente")
-        self.assertContains(respuesta, "Armar lote de Minera Ejemplo")
+        # Una tarjeta por empresa, cada una con su botón "Armar lote"
+        self.assertContains(respuesta, 'aria-label="Armar lote de Empresa Vigente"')
+        self.assertContains(respuesta, 'aria-label="Armar lote de Minera Ejemplo"')
         for numero in ("L-0001", "L-0002", "L-0003"):              # los respondidos del script
             self.assertContains(respuesta, numero)
 
@@ -75,12 +76,15 @@ class LotesPruebas(ConDatosDelScript):
         self.assertEqual(guardado("OA-0012")["estado"], "rechazado")
         vigente.refresh_from_db()
         self.assertEqual(vigente.estado, "respondido")
-        # HU19: solo el no autorizado recibe correo, con el enlace para decidir
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, [cuenta("77.777.777-7").email])
-        self.assertIn("OA-0012", mail.outbox[0].subject)
-        self.assertIn("Minera Ejemplo no autorizó", mail.outbox[0].body)
-        self.assertIn(reverse("pedidos:detalle", args=["OA-0012"]), mail.outbox[0].body)
+        # HU19: los dos reciben correo; el no autorizado, con el enlace para decidir
+        self.assertEqual(len(mail.outbox), 2)
+        autorizado, no_autorizado = mail.outbox
+        self.assertEqual(autorizado.to, [cuenta("55.555.555-5").email])
+        self.assertIn("autorizó el pedido OA-0011", autorizado.subject)
+        self.assertEqual(no_autorizado.to, [cuenta("77.777.777-7").email])
+        self.assertIn("OA-0012", no_autorizado.subject)
+        self.assertIn("Minera Ejemplo no autorizó", no_autorizado.body)
+        self.assertIn(reverse("pedidos:detalle", args=["OA-0012"]), no_autorizado.body)
 
     def test_quitar_el_ultimo_pedido_borra_el_lote(self):
         lote = self.armar_lote("Empresa Vigente", "OA-0011")
@@ -96,6 +100,22 @@ class LotesPruebas(ConDatosDelScript):
         self.assertContains(autorizacion, "Empresa Vigente")
         # Un pedido particular no tiene autorización de descuento
         self.assertEqual(self.client.get(reverse("lotes:autorizacion", args=["OA-0013"])).status_code, 404)
+
+    def test_la_autorizacion_lleva_la_firma_de_la_app(self):
+        """La firma que dibujó el trabajador al aceptar va sobre la línea, con su respaldo."""
+        Pedido.objects.filter(pk=11).update(firma_archivo="sha256-" + "a" * 28 + ".png",
+                                            presupuesto_huella="b" * 64)
+        respuesta = self.client.get(reverse("lotes:autorizacion", args=["OA-0011"]))
+        self.assertContains(respuesta, 'class="hoja__firma-imagen"')
+        self.assertContains(respuesta, reverse("pedidos:personal_firma", args=["OA-0011"]))
+        self.assertContains(respuesta, "Firmado electrónicamente por")
+        self.assertContains(respuesta, "(firma dibujada)")
+        self.assertContains(respuesta, "b" * 16)                 # código de verificación del presupuesto
+        # Sin imagen guardada (datos del script) no hay imagen, pero sí el respaldo
+        Pedido.objects.filter(pk=11).update(firma_archivo="")
+        respuesta = self.client.get(reverse("lotes:autorizacion", args=["OA-0011"]))
+        self.assertNotContains(respuesta, 'class="hoja__firma-imagen"')
+        self.assertContains(respuesta, "Firmado electrónicamente por")
 
 
 class FormatoSindicatoPruebas(ConDatosDelScript):

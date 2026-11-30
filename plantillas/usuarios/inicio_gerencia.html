@@ -53,8 +53,9 @@
       <a href="{% url 'pedidos:personal_lista' %}" class="accion-rapida accion-rapida--borde">
         {% include "iconos/paquete.svg" %} Ver pedidos
       </a>
-      <a href="{% url 'catalogo:listado' %}" class="accion-rapida accion-rapida--borde">
-        {% include "iconos/ojo.svg" %} Ver catálogo
+      {# ?nuevo=1: la página de Banners se abre con el formulario a la vista #}
+      <a href="{% url 'catalogo:banners' %}?nuevo=1" class="accion-rapida accion-rapida--borde">
+        {% include "iconos/imagen.svg" %} Agregar banner
       </a>
     </div>
   </div>
@@ -63,9 +64,10 @@
   {# Convenios, Datos bancarios, Cuentas del personal y Datos de          #}
   {# contacto). El detalle está dentro de cada sección.                   #}
   {% resumen_gerencia as resumen %}
+  {% citas_de_hoy as citas_hoy %}
 
   {# ===================================================================== #}
-  {# Módulos de la gerencia, ordenados en 4 categorías                      #}
+  {# Módulos de la gerencia, ordenados en 5 categorías                      #}
   {# Arriba, "Buscar en el panel" filtra las tarjetas mientras se escribe   #}
   {# (js/buscar_panel.js): busca en el título, el detalle y data-buscar    #}
   {# (palabras parecidas, para encontrarla aunque se escriba distinto).    #}
@@ -154,6 +156,59 @@
           {% endif %}
         </a>
         <button type="button" class="modulo-giro__volver" aria-label="Volver a Garantías" hidden>
+          {% include "iconos/girar.svg" %} Volver
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <div class="categoria-panel" data-categoria>
+    <h2 class="panel-inicio__subtitulo" id="categoria-citas">Citas</h2>
+    <nav class="modulos" aria-labelledby="categoria-citas">
+      {# Agenda: se da vuelta con las citas de hoy (como los pendientes) #}
+      <div class="modulo-giro modulo-giro--pendiente" data-giro>
+        <a href="{% url 'pedidos:agenda' %}" class="modulo" data-buscar="agenda citas hoy examen visual horas reservas pacientes">                 {# HU07 #}
+          <span class="modulo__icono">{% include "iconos/calendario.svg" %}</span>
+          {% if citas_hoy %}<span class="modulo__contador modulo__contador--pendiente">{{ citas_hoy }}</span>{% endif %}
+          <span class="modulo__titulo">Agenda de citas</span>
+          <span class="modulo__detalle">Los exámenes visuales que agendaron los clientes, día por día.</span>
+          <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+        </a>
+        <a href="{% url 'pedidos:agenda' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__marca" aria-hidden="true">{% include "iconos/calendario.svg" %}</span>
+          {% if citas_hoy %}
+            <span class="modulo-reverso__numero">{{ citas_hoy }}</span>
+            <span class="modulo-reverso__palabra">cita{{ citas_hoy|pluralize }} hoy</span>
+          {% else %}
+            <span class="modulo-reverso__numero">{% include "iconos/check.svg" %}</span>
+            <span class="modulo-reverso__palabra">Sin citas hoy</span>
+          {% endif %}
+        </a>
+        <button type="button" class="modulo-giro__volver" aria-label="Volver a Agenda de citas" hidden>
+          {% include "iconos/girar.svg" %} Volver
+        </button>
+      </div>
+
+      <a href="{% url 'pedidos:horario_citas' %}" class="modulo" data-buscar="horario citas días horas cerrar bloquear feriado vacaciones atención">  {# HU07 #}
+        <span class="modulo__icono">{% include "iconos/reloj.svg" %}</span>
+        <span class="modulo__titulo">Horario de citas</span>
+        <span class="modulo__detalle">Abre o cierra días y horas para que los clientes agenden.</span>
+        <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+      </a>
+
+      <div class="modulo-giro" data-giro>
+        <a href="{% url 'pedidos:operativos_citas' %}" class="modulo" data-buscar="operativos terreno empresa faena convenio visita salida">        {# HU07 #}
+          <span class="modulo__icono">{% include "iconos/ubicacion.svg" %}</span>
+          <span class="modulo__titulo">Operativos en terreno</span>
+          <span class="modulo__detalle">Visitas de la óptica a las empresas con convenio.</span>
+          <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+        </a>
+        <a href="{% url 'pedidos:operativos_citas' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__marca" aria-hidden="true">{% include "iconos/ubicacion.svg" %}</span>
+          <span class="modulo-reverso__numero">{{ resumen.operativos_proximos }}</span>
+          <span class="modulo-reverso__palabra">próximo{{ resumen.operativos_proximos|pluralize }}</span>
+        </a>
+        <button type="button" class="modulo-giro__volver" aria-label="Volver a Operativos en terreno" hidden>
           {% include "iconos/girar.svg" %} Volver
         </button>
       </div>
@@ -272,6 +327,23 @@
           <span class="modulo-reverso__palabra">red{{ resumen.redes|pluralize:"es" }}</span>
         </a>
         <button type="button" class="modulo-giro__volver" aria-label="Volver a Datos de contacto" hidden>
+          {% include "iconos/girar.svg" %} Volver
+        </button>
+      </div>
+
+      <div class="modulo-giro" data-giro>
+        <a href="{% url 'catalogo:banners' %}" class="modulo" data-buscar="banners banner publicidad promociones ofertas imágenes anuncios carrusel">
+          <span class="modulo__icono">{% include "iconos/imagen.svg" %}</span>
+          <span class="modulo__titulo">Banners</span>
+          <span class="modulo__detalle">Imágenes de publicidad que ven los clientes en su inicio y en el catálogo.</span>
+          <span class="modulo__entrar">Entrar {% include "iconos/flecha_derecha.svg" %}</span>
+        </a>
+        <a href="{% url 'catalogo:banners' %}" class="modulo-reverso" inert tabindex="-1">
+          <span class="modulo-reverso__marca" aria-hidden="true">{% include "iconos/imagen.svg" %}</span>
+          <span class="modulo-reverso__numero">{{ resumen.banners }}</span>
+          <span class="modulo-reverso__palabra">visible{{ resumen.banners|pluralize }}</span>
+        </a>
+        <button type="button" class="modulo-giro__volver" aria-label="Volver a Banners" hidden>
           {% include "iconos/girar.svg" %} Volver
         </button>
       </div>

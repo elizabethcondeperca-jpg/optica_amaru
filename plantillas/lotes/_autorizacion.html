@@ -62,11 +62,29 @@
   {% endif %}
 
   {# ----- Firma y huella ----- #}
+  {# La firma que el trabajador dibujó en la app al aceptar el presupuesto  #}
+  {# va sobre la línea (pedidos:personal_firma, solo la ve el personal).    #}
+  {# Si firmó con código por correo, lo dice la nota de abajo.             #}
   <div class="hoja__firmas">
-    <div class="hoja__firma">Firma del trabajador</div>
+    <div class="hoja__firma-bloque">
+      {% if pedido.metodo_firma_clave == "dibujo" and pedido.firma_archivo %}
+        <img src="{% url 'pedidos:personal_firma' pedido.numero %}" alt="Firma de {{ pedido.cliente.nombre }}"
+             class="hoja__firma-imagen">
+      {% endif %}
+      <div class="hoja__firma">Firma del trabajador</div>
+    </div>
     {% if pedido.pide_huella %}<div class="hoja__huella">Huella<small>(la pide el sindicato)</small></div>{% endif %}
     <div class="hoja__firma">Timbre y firma · Óptica Amaru</div>
   </div>
+
+  {# ----- Respaldo de la firma electrónica ----- #}
+  {% if pedido.metodo_firma_clave == "dibujo" or pedido.metodo_firma_clave == "codigo" %}
+    <p class="hoja__firmado">
+      Firmado electrónicamente por {{ pedido.cliente.nombre }} en la app de Óptica Amaru el {{ pedido.firmado_el }}
+      {% if pedido.metodo_firma_clave == "dibujo" %}(firma dibujada){% else %}(con un código enviado a su correo){% endif %}.
+      {% if pedido.presupuesto_huella %}Código de verificación del presupuesto: <strong>{{ pedido.presupuesto_huella }}</strong>.{% endif %}
+    </p>
+  {% endif %}
 
   <p class="hoja__nota">Pedido {{ pedido.numero }}.{% if pedido.pide_huella %} El sindicato pide la huella: imprime esta hoja, complétala y adjúntala escaneada al pedido.{% endif %}</p>
 </article>

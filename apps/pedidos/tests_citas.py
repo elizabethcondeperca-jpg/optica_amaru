@@ -199,6 +199,32 @@ class HorarioDeCitasPruebas(ClienteBase):
         self.assertEqual(presentar.sumar_dias_habiles(date(2026, 12, 7), 1), date(2026, 12, 9))
         self.assertTrue(all(presentar.es_dia_habil(d) for d in dias_habiles()))
 
+    def cambiar_horario(self, abre, cierra):
+        self.client.force_login(self.gerente)
+        respuesta = self.client.post(reverse("pedidos:horario_citas"),
+                                     {"accion": "horario", "abre_semana": abre, "cierra_semana": cierra}, follow=True)
+        self.client.force_login(self.cliente)
+        return respuesta
+
+    def test_horario_de_atencion_cambia_las_horas_y_contactanos(self):
+        self.assertContains(self.cambiar_horario("09:00", "14:00"), "citas de 09:00 a 13:30")
+        libres = self.libres()
+        self.assertEqual((libres[0], libres[-1]), ("09:00", "13:30"))
+        self.assertContains(self.client.get(reverse("contacto:contacto")), "09:00 a 14:00")
+
+    def test_horario_de_atencion_no_deja_citas_fuera(self):
+        self.agendar(dia=self.dia["valor"], hora="17:00")
+        self.assertContains(self.cambiar_horario("10:00", "15:00"), "fuera de ese horario")
+        self.assertEqual(self.libres()[-1], "18:30")                    # no cambió
+
+    def test_calendario_y_dia_elegido(self):
+        self.horario("desactivar")
+        self.client.force_login(self.gerente)
+        respuesta = self.client.get(reverse("pedidos:horario_citas") + f"?dia={self.dia['valor']}")
+        self.assertEqual(respuesta.context["elegido"]["valor"], self.dia["valor"])
+        self.assertContains(respuesta, "dia-gerente--cerrado dia-gerente--elegido")
+        self.assertContains(respuesta, "Volver a abrir el día")
+
     def test_solo_la_gerente(self):
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")
         self.client.force_login(trabajador)
@@ -240,13 +266,18 @@ class OperativoPruebas(ClienteBase):
     def test_la_gerente_programa_y_elimina(self):
         self.client.force_login(self.gerente)
         url = reverse("pedidos:operativos_citas")
-        datos = {"convenio": self.convenio.pk, "dia": self.dia.isoformat(), "desde": "10:00", "hasta": "09:00",
-                 "lugar": "Planta", "cupo": 3}
+        datos = {"nombre": "Jardín infantil Los Copihues", "dia": self.dia.isoformat(), "desde": "10:00",
+                 "hasta": "09:00", "lugar": "Planta", "cupo": 3}
         self.assertContains(self.client.post(url, datos), "Debe terminar después")
         sabado = self.dia + timedelta(days=5 - self.dia.weekday())
         self.assertContains(self.client.post(url, {**datos, "hasta": "12:00", "dia": sabado.isoformat()}), "de lunes a viernes")
         self.assertRedirects(self.client.post(url, {**datos, "hasta": "12:00"}), url)
-        self.assertTrue(Operativo.objects.filter(lugar="Planta", creado_por=self.gerente).exists())
+        self.assertTrue(Operativo.objects.filter(lugar="Planta", creado_por=self.gerente,
+                                                 nombre="Jardín infantil Los Copihues", convenio=None).exists())
+        # "A dónde va" es obligatorio
+        sin_nombre = self.client.post(url, {**datos, "nombre": "", "hasta": "12:00"})
+        self.assertEqual(sin_nombre.status_code, 200)
+        self.assertContains(self.client.get(url), "Jardín infantil Los Copihues")
         # Con una cita agendada no se elimina; cancelada, sí (y se borra con él)
         Cita.objects.create(titular=self.cliente, para="Cliente", para_rut=self.cliente.username,
                             operativo=self.operativo, dia=self.dia, hora=time(8, 0))
@@ -256,6 +287,59 @@ class OperativoPruebas(ClienteBase):
         self.client.post(url, eliminar)
         self.assertFalse(Operativo.objects.filter(pk=self.operativo.pk).exists())
         self.assertFalse(Cita.objects.exists())
+
+    def test_editar_historial_pdf_y_aviso_al_equipo(self):
+        from django.core import mail
+        trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador",
+                                                          email="t@o.cl", first_name="Luis")
+        self.client.force_login(self.gerente)
+        url = reverse("pedidos:operativos_citas")
+        # Al programar uno, al equipo le llega un correo
+        mail.outbox.clear()
+        datos = {"nombre": "Feria de salud", "dia": self.dia.isoformat(), "desde": "10:00", "hasta": "12:00",
+                 "lugar": "Plaza 23 de Marzo", "cupo": 1}
+        self.client.post(url, datos)
+        self.assertEqual([m.to for m in mail.outbox], [["t@o.cl"]])
+        self.assertIn("Feria de salud", mail.outbox[0].subject)
+        # Editar corrige el operativo
+        feria = Operativo.objects.get(nombre="Feria de salud")
+        prefijo = f"e{feria.pk}-"
+        self.client.post(url, {"accion": "editar", "operativo": feria.pk, prefijo + "nombre": "Feria de la salud",
+                               prefijo + "dia": self.dia.isoformat(), prefijo + "desde": "10:00",
+                               prefijo + "hasta": "13:00", prefijo + "lugar": "Plaza", prefijo + "cupo": 2})
+        feria.refresh_from_db()
+        self.assertEqual((feria.nombre, feria.cupo), ("Feria de la salud", 2))
+        # Uno que ya pasó va al historial como realizado y no se elimina
+        pasado = Operativo.objects.create(nombre="Jardín Los Copihues", dia=timezone.localdate() - timedelta(days=3),
+                                          desde=time(9, 0), hasta=time(11, 0), lugar="Jardín", cupo=1)
+        pagina = self.client.get(url)
+        self.assertContains(pagina, "Operativo realizado")
+        self.assertContains(pagina, "Jardín Los Copihues")
+        self.client.post(url, {"accion": "eliminar", "operativo": pasado.pk})
+        self.assertTrue(Operativo.objects.filter(pk=pasado.pk).exists())
+        # El informe para imprimir trae los próximos y los realizados
+        informe = self.client.get(reverse("pedidos:informe_operativos"))
+        self.assertContains(informe, "Feria de la salud")
+        self.assertContains(informe, "Jardín Los Copihues")
+        # El trabajador ve el aviso en su panel
+        self.client.force_login(trabajador)
+        self.assertContains(self.client.get(reverse("usuarios:inicio_trabajador")), "Operativo en terreno")
+
+    def test_el_de_hoy_pasa_al_historial_al_terminar(self):
+        """Hoy de 09:00 a 11:00: a las 10:30 sigue en próximos; a las 11:30 ya está realizado."""
+        from datetime import datetime
+        from unittest import mock
+        hoy = timezone.localdate()
+        operativo = Operativo.objects.create(nombre="Feria", dia=hoy, desde=time(9, 0), hasta=time(11, 0),
+                                             lugar="Plaza", cupo=1)
+        a_las = lambda hora, minuto: timezone.make_aware(datetime.combine(hoy, time(hora, minuto)))
+        with mock.patch("apps.recetas.models.timezone.localtime", return_value=a_las(10, 30)):
+            self.assertFalse(operativo.realizado)
+            self.assertIn(operativo, Operativo.proximos())
+        with mock.patch("apps.recetas.models.timezone.localtime", return_value=a_las(11, 30)):
+            self.assertTrue(operativo.realizado)
+            self.assertIn(operativo, Operativo.realizados())
+            self.assertNotIn(operativo, Operativo.proximos())
 
     def test_solo_la_gerente_programa(self):
         self.assertEqual(self.client.get(reverse("pedidos:operativos_citas")).status_code, 302)

@@ -71,6 +71,9 @@
     <p class="catalogo__texto">Lentes de seguridad certificados y lentes ópticos. Todos los colores y tallas de un modelo tienen el mismo precio.</p>
   </div>
 
+  {# Banners de publicidad de la óptica (los sube la gerente; si no hay, nada) #}
+  {% include "parciales/_banners.html" %}
+
   {# ===================================================================== #}
   {# Filtros: tipo (pestañas), color y talla                                #}
   {# ===================================================================== #}
@@ -211,3 +214,7 @@
 {% endblock %}
 
 {% block pie %}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/banners.js' %}?v={{ version }}"></script>
+{% endblock %}

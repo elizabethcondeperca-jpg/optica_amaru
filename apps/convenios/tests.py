@@ -194,16 +194,19 @@ class PanelPruebas(GerenteTestCase):
 
     def test_panel_ordenado_en_categorias_con_buscador(self):
         respuesta = self.client.get(reverse("usuarios:inicio_gerencia"))
-        for categoria in ("Atención diaria", "Ventas", "Cuentas", "Óptica e informes"):
+        for categoria in ("Atención diaria", "Citas", "Ventas", "Cuentas", "Óptica e informes"):
             self.assertContains(respuesta, categoria)
         self.assertContains(respuesta, 'id="buscar-panel"')
         self.assertContains(respuesta, "js/buscar_panel.js")
-        # Se dan vuelta los 3 pendientes de Atención diaria, Catálogo, Convenios,
-        # Datos bancarios, Cuentas del personal y Datos de contacto
-        self.assertContains(respuesta, "data-giro", count=8)
+        # Se dan vuelta los 3 pendientes de Atención diaria, Agenda y Operativos
+        # (Citas), Catálogo, Convenios, Datos bancarios, Cuentas del personal y
+        # Datos de contacto
+        self.assertContains(respuesta, "data-giro", count=11)
+        for pagina in ("pedidos:agenda", "pedidos:horario_citas", "pedidos:operativos_citas"):
+            self.assertContains(respuesta, f'href="{reverse(pagina)}"')
         self.assertContains(respuesta, "Datos bancarios")
         self.assertContains(respuesta, "redes")           # Instagram, Facebook y Linktree
-        self.assertContains(respuesta, "modulo-giro--pendiente", count=3)
+        self.assertContains(respuesta, "modulo-giro--pendiente", count=4)
         self.assertContains(respuesta, "Al día")          # sin lotes por revisar
         # El detalle está dentro de cada sección
         self.assertContains(self.client.get(reverse("catalogo:administrar")), "Sin stock")

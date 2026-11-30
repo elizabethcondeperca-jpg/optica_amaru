@@ -156,7 +156,10 @@ def accion(request, numero):
             pedido.estado = "recibido"
             pedido.save(update_fields=["estado"])
             pedido.registrar(f"{empresa} autorizó el descuento", responsable, "autorizado")
-            messages.success(request, f"{pedido.numero}: autorizado. Ya puedes enviarlo a laboratorio.")
+            # El cliente se entera por correo (HU19)
+            avisado = correos.enviar_aviso_pedido(request, pedido, "autorizado")
+            messages.success(request, f"{pedido.numero}: autorizado. Ya puedes enviarlo a laboratorio. "
+                             + ("Le avisamos por correo." if avisado else "No pudimos avisarle por correo."))
         else:
             pedido.cambiar_estado("rechazado", f"{empresa} no autorizó el descuento", responsable)
             # El cliente se entera por correo (HU19)

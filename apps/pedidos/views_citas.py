@@ -14,8 +14,10 @@ De la gerente:
                                 cambiar a qué hora empiezan y terminan las citas de un día
     personal/citas/operativos/  programar operativos en terreno (Operativo)
 
-Horario: de lunes a viernes sin feriados, de 10:00 a 18:30, cada 30
-minutos, con una cita por hora. Se puede agendar desde mañana y hasta 30 días después, menos
+Horario: de lunes a viernes sin feriados, cada 30 minutos, con una cita por
+hora. Las horas salen de cuándo abre y cierra la óptica (DatosContacto, lo
+cambia la gerente en Contacto o en Horario de citas): si abre 10:00 y cierra
+19:00, las citas van de 10:00 a 18:30. Se puede agendar desde mañana y hasta 30 días después, menos
 los días y horas que desactivó la gerente (HoraBloqueada).
 Operativo en terreno: lo programa la gerente y es solo para el personal. El
 cliente NO agenda ahí: la empresa le manda a la óptica la lista de quienes se
@@ -25,7 +27,7 @@ Al agendar le llega un correo con el día y la hora.
 Modelos: Cita, HoraBloqueada y Operativo (apps/recetas/models.py).
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, time, timedelta
 
 from django import forms
 from django.contrib import messages
@@ -35,6 +37,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.contacto.forms import HorarioSemanaForm
+from apps.contacto.models import DatosContacto
 from apps.recetas.forms import BeneficiarioForm
 from apps.recetas.models import MESES, Cita, HoraBloqueada, Operativo, texto_dia
 from apps.usuarios.decoradores import solo_gerente
@@ -49,9 +53,8 @@ DIAS_ADELANTE = 30
 
 
 def horas_del_dia():
-    """10:00, 10:30, ..., 18:30."""
-    inicio = datetime.combine(date.today(), time(10, 0))
-    return [(inicio + timedelta(minutes=30 * i)).strftime("%H:%M") for i in range(18)]
+    """Las horas de cita de lunes a viernes: ["10:00", "10:30", ..., "18:30"] si abre 10:00 y cierra 19:00."""
+    return DatosContacto.obtener().horas_de_citas()
 
 
 def hhmm(hora):
@@ -86,11 +89,12 @@ def bloqueadas():
 def dias_disponibles():
     """Los días hábiles desde mañana, con sus horas libres y activas."""
     tomadas = ocupadas() | bloqueadas()
+    horas = horas_del_dia()
     dias = []
     for dia in dias_habiles():
         if (dia, None) in tomadas:
             continue
-        libres = [h for h in horas_del_dia() if (dia, h) not in tomadas]
+        libres = [h for h in horas if (dia, h) not in tomadas]
         if libres:
             dias.append(dia_para_elegir(dia, libres))
     return dias
@@ -103,8 +107,9 @@ def dia_para_elegir(dia, horas):
 def calendario(dias):
     """
     Los días para elegir como un calendario de lunes a viernes, mes por mes.
-    Cada semana tiene 5 casillas: {numero, valor, texto, libre, hoy} o None
-    (día de otro mes). "libre" = tiene horas disponibles (se puede elegir).
+    Cada semana tiene 5 casillas: {numero, valor, texto, libre, hoy, dia} o None
+    (día de otro mes). "libre" = está en "dias" (se puede elegir) y "dia" es
+    ese mismo diccionario de "dias" (o None).
     """
     libres = {d["valor"]: d for d in dias}
     hoy = timezone.localdate()
@@ -131,6 +136,7 @@ def calendario(dias):
                 "texto": texto_dia(fecha),
                 "libre": fecha.isoformat() in libres,
                 "hoy": fecha == hoy,
+                "dia": libres.get(fecha.isoformat()),
             }
         dia += timedelta(days=7)
     return meses
@@ -315,11 +321,34 @@ def ajustar_horario(request):
     return redirect(f"{reverse('pedidos:horario_citas')}?dia={dia.isoformat()}#dia-{dia.isoformat()}")
 
 
+def meses_con_dias(meses):
+    """Quita los meses sin ningún día para agendar (p. ej. noviembre si solo queda hoy)."""
+    return [mes for mes in meses
+            if any(celda and celda["dia"] for semana in mes["semanas"] for celda in semana["dias"])]
+
+
+def cambiar_horario_semana(request):
+    """La gerente cambia a qué hora abre y cierra de lunes a viernes (lo mismo que en Contacto)."""
+    form = HorarioSemanaForm(request.POST, instance=DatosContacto.obtener())
+    if form.is_valid():
+        datos = form.save()
+        horas = datos.horas_de_citas()
+        messages.success(request, f"De lunes a viernes la óptica atiende de {datos.horario_semana}: "
+                                  f"citas de {horas[0]} a {horas[-1]}.")
+        return None
+    return form
+
+
 @solo_gerente
 def horario_citas(request):
+    form_horario = HorarioSemanaForm(instance=DatosContacto.obtener())
     if request.method == "POST" and request.POST.get("accion") == "ajustar":
         return ajustar_horario(request)
-    if request.method == "POST":
+    if request.method == "POST" and request.POST.get("accion") == "horario":
+        form_horario = cambiar_horario_semana(request)
+        if form_horario is None:
+            return redirect("pedidos:horario_citas")
+    elif request.method == "POST":
         accion = request.POST.get("accion")
         dia = next((d for d in dias_habiles() if d.isoformat() == request.POST.get("dia")), None)
         texto_hora = request.POST.get("hora", "")
@@ -352,15 +381,22 @@ def horario_citas(request):
     for dia, hora in citas_en_la_optica().filter(dia__gt=timezone.localdate()).values_list("dia", "hora"):
         citas_por_hora[(dia, hhmm(hora))] = citas_por_hora.get((dia, hhmm(hora)), 0) + 1
     apagadas = bloqueadas()
+    del_dia = horas_del_dia()
     dias = []
     for dia in dias_habiles():
         horas = [{"hora": h, "activa": (dia, h) not in apagadas, "citas": citas_por_hora.get((dia, h), 0)}
-                 for h in horas_del_dia()]
+                 for h in del_dia]
+        activas = [h["hora"] for h in horas if h["activa"]] or del_dia
         dias.append({"valor": dia.isoformat(), "texto": texto_dia(dia), "activo": (dia, None) not in apagadas,
                      "citas": sum(h["citas"] for h in horas), "apagadas": sum(not h["activa"] for h in horas),
-                     "horas": horas})
-    return render(request, "citas/horario.html", {"dias": dias, "abierto": request.GET.get("dia"),
-                                                  "horas": horas_del_dia(), "panel": panel_de(request.user)})
+                     "horas": horas, "primera": activas[0], "ultima": activas[-1]})
+    # El día elegido en el calendario (?dia=...); si no, el primero
+    elegido = next((d for d in dias if d["valor"] == request.GET.get("dia")), dias[0] if dias else None)
+    return render(request, "citas/horario.html", {
+        "dias": dias, "calendario": meses_con_dias(calendario(dias)), "elegido": elegido, "abierto": elegido and elegido["valor"],
+        "horas": del_dia, "contacto": DatosContacto.obtener(), "form_horario": form_horario,
+        "panel": panel_de(request.user),
+    })
 
 
 # =============================================================================
@@ -369,7 +405,8 @@ def horario_citas(request):
 class OperativoForm(forms.ModelForm):
     class Meta:
         model = Operativo
-        fields = ["convenio", "dia", "desde", "hasta", "lugar", "cupo"]
+        fields = ["nombre", "lugar", "dia", "cupo", "desde", "hasta"]
+        labels = {"nombre": "¿A dónde va?"}
         widgets = {"dia": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
                    "desde": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
                    "hasta": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
@@ -378,13 +415,17 @@ class OperativoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for campo in self.fields.values():
             campo.widget.attrs["class"] = "formulario__control"
-        # Solo convenios vigentes
-        self.fields["convenio"].queryset = self.fields["convenio"].queryset.filter(vigente_hasta__gte=timezone.localdate())
-        self.fields["convenio"].empty_label = "Elige el convenio"
+        # A dónde va: texto libre (empresa, jardín infantil, feria, evento...)
+        self.fields["nombre"].required = True
+        self.fields["nombre"].widget.attrs["placeholder"] = "Ej.: Jardín infantil Los Copihues"
+        self.fields["nombre"].help_text = "Una empresa, un jardín infantil, una feria o un evento."
 
     def clean_dia(self):
-        # Mismos días que ve el cliente en el calendario: de lunes a viernes, de mañana a 30 días
+        # Mismos días que ve el cliente en el calendario: de lunes a viernes, de mañana a 30 días.
+        # Al editar, el día que ya tenía se acepta aunque sea hoy.
         dia = self.cleaned_data["dia"]
+        if self.instance.pk and dia == self.instance.dia:
+            return dia
         if dia not in dias_habiles():
             raise forms.ValidationError(f"Elige un día de lunes a viernes, desde mañana y hasta {DIAS_ADELANTE} días más.")
         return dia
@@ -393,8 +434,24 @@ class OperativoForm(forms.ModelForm):
 @solo_gerente
 def operativos_citas(request):
     formulario = OperativoForm()
+    hoy = timezone.localdate()
+    if request.method == "POST" and request.POST.get("accion") == "editar":
+        # Corregir un operativo de hoy o futuro (los realizados ya no se cambian)
+        operativo = Operativo.proximos().filter(pk=request.POST.get("operativo")).first()
+        if operativo is None:
+            raise Http404("No encontramos ese operativo.")
+        edicion = OperativoForm(request.POST, instance=operativo, prefix=f"e{operativo.pk}")
+        if edicion.is_valid():
+            edicion.save()
+            messages.success(request, f"Guardaste los cambios del operativo en {operativo.nombre}.")
+        else:
+            for errores in edicion.errors.values():
+                for error in errores:
+                    messages.error(request, error)
+        return redirect("pedidos:operativos_citas")
     if request.method == "POST" and request.POST.get("accion") == "eliminar":
-        operativo = Operativo.objects.filter(pk=request.POST.get("operativo")).first()
+        # Solo los que aún no ocurren: el de hoy y los realizados quedan en el historial
+        operativo = Operativo.objects.filter(pk=request.POST.get("operativo"), dia__gt=hoy).first()
         if operativo is None:
             raise Http404("No encontramos ese operativo.")
         # Las canceladas se borran con él; las demás obligan a cancelarlas antes
@@ -411,10 +468,39 @@ def operativos_citas(request):
             operativo = formulario.save(commit=False)
             operativo.creado_por = request.user
             operativo.save()
-            messages.success(request, f"Programaste el operativo del {operativo.dia_texto} en {operativo.lugar}.")
+            # Se avisa por correo a quienes trabajan en la óptica
+            avisados = correos.enviar_aviso_operativo(request, operativo)
+            messages.success(request, f"Programaste el operativo del {operativo.dia_texto} en {operativo.nombre}. "
+                             + (f"Avisamos por correo a {avisados} persona{'s' if avisados != 1 else ''} del equipo."
+                                if avisados else "No pudimos avisar por correo al equipo."))
             return redirect("pedidos:operativos_citas")
 
-    proximos = (Operativo.objects.filter(dia__gt=timezone.localdate()).select_related("convenio")
-                .annotate(agendadas=Count("citas", filter=Q(citas__estado="agendada"))))
-    return render(request, "citas/operativos.html", {"operativos": proximos, "form": formulario,
-                                                     "panel": panel_de(request.user)})
+    contar = {"agendadas": Count("citas", filter=Q(citas__estado="agendada")),
+              "atendidas": Count("citas", filter=Q(citas__estado="atendida"))}
+    # Próximos: los que aún no terminan (hoy cuenta hasta su hora de término)
+    operativos = list(Operativo.proximos().select_related("convenio").annotate(**contar))
+    for operativo in operativos:                                       # formulario para "Editar"
+        operativo.edicion = OperativoForm(instance=operativo, prefix=f"e{operativo.pk}")
+    return render(request, "citas/operativos.html", {
+        "operativos": operativos,
+        # Historial: los que ya terminaron, del más nuevo al más antiguo
+        "realizados": Operativo.realizados().select_related("convenio").annotate(**contar).order_by("-dia", "-desde"),
+        "hoy": hoy,
+        "form": formulario,
+        "panel": panel_de(request.user),
+    })
+
+
+@solo_gerente
+def informe_operativos(request):
+    """Todos los operativos (próximos y realizados) para imprimir o guardar en PDF."""
+    todos = Operativo.objects.select_related("convenio").annotate(
+        agendadas=Count("citas", filter=Q(citas__estado="agendada")),
+        atendidas=Count("citas", filter=Q(citas__estado="atendida")),
+    ).order_by("-dia", "-desde")
+    return render(request, "citas/informe_operativos.html", {
+        "proximos": [o for o in todos if not o.realizado][::-1],      # el más cercano primero
+        "realizados": [o for o in todos if o.realizado],
+        "generado": timezone.localtime().strftime("%d/%m/%Y · %H:%M"),
+        "responsable": presentar.nombre_de(request.user),
+    })

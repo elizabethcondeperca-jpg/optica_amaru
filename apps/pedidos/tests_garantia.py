@@ -113,6 +113,27 @@ class GarantiaPruebas(TestCase):
         self.client.force_login(self.trabajador)
         return self.client.post(reverse("pedidos:personal_garantia", args=[numero]), datos)
 
+    # ----- Lo primero: pedir al cliente que traiga los lentes (correo y WhatsApp) -----
+
+    def test_al_reclamar_le_llega_el_correo_para_traer_los_lentes(self):
+        from django.core import mail
+        mail.outbox.clear()
+        self.reclamar()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("trae tus lentes", mail.outbox[0].subject)
+        self.assertEqual(mail.outbox[0].to, ["c@correo.cl"])
+
+    def test_el_personal_ve_el_boton_para_pedir_los_lentes(self):
+        self.cliente.telefono = "+56 9 9876 1823"
+        self.cliente.save(update_fields=["telefono"])
+        self.reclamar()
+        numero = Garantia.objects.get(pedido=self.pedido).numero
+        self.client.force_login(self.trabajador)
+        respuesta = self.client.get(reverse("pedidos:personal_garantia", args=[numero]))
+        self.assertContains(respuesta, "Pedir que traiga los lentes")
+        self.assertContains(respuesta, "https://wa.me/56998761823?text=")
+        self.assertContains(respuesta, "Ya trajo los lentes: empezar la revisión")
+
     def test_el_cliente_hace_un_reclamo_con_foto(self):
         foto = SimpleUploadedFile("foto.jpg", foto_jpg(), content_type="image/jpeg")
         self.assertRedirects(self.reclamar(foto=foto), reverse("pedidos:mis_garantias"))
@@ -320,7 +341,7 @@ class GarantiaPruebas(TestCase):
 
         self.assertContains(
             respuesta_detalle,
-            "Empezar la revisión",
+            "Ya trajo los lentes: empezar la revisión",
         )
 
     def test_detalle_en_cada_estado(self):
@@ -345,3 +366,4 @@ class GarantiaPruebas(TestCase):
         # El enlace del QR abre el formulario con el pedido ya elegido
         self.client.force_login(self.cliente)
         self.assertContains(self.client.get(reverse("pedidos:nueva_garantia") + f"?pedido={self.numero}"), self.numero)
+

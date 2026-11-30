@@ -89,7 +89,7 @@
         {% for texto, monto in pedido.lineas %}
           <li class="montos__linea"><span>{{ texto }}</span><span>{{ monto }}</span></li>
         {% endfor %}
-        <li class="montos__linea montos__linea--total"><span>Total</span><span>{{ pedido.total_clp }}</span></li>
+        <li class="montos__linea montos__linea--total"><span>Total <small class="nota-iva">IVA incluido</small></span><span>{{ pedido.total_clp }}</span></li>
         {% if pedido.falta_area %}
           <li class="montos__linea montos__linea--pendiente"><span>Cubre {{ pedido.empresa }}</span><span>Elige tu área</span></li>
         {% elif pedido.con_convenio and pedido.cubre %}

@@ -330,7 +330,7 @@
           {% for texto, monto in pedido.lineas %}
             <li><span>{{ texto }}</span><span>{{ monto }}</span></li>
           {% endfor %}
-          <li class="montos-atencion__total"><span>Total</span><span>{{ pedido.total_clp }}</span></li>
+          <li class="montos-atencion__total"><span>Total <small class="nota-iva">IVA incluido</small></span><span>{{ pedido.total_clp }}</span></li>
           {% if pedido.con_convenio %}
             <li class="montos-atencion__cubre"><span>Cubre {{ pedido.empresa }} ({{ pedido.descuento_texto }})</span><span>− {{ pedido.cubre_clp }}</span></li>
             <li class="montos-atencion__total"><span>Paga el cliente</span><span>{{ pedido.paga_clp }}</span></li>
@@ -355,24 +355,39 @@
 
       {# ----------------------------------------------------------------- #}
       {# Datos que completa la óptica: boleta y nota interna (HU10)         #}
+      {# Ya guardados: se muestran como texto y "Editar datos" abre el      #}
+      {# formulario (<details>, sin JavaScript). Sin datos: el formulario   #}
+      {# se ve abierto de una vez.                                          #}
       {# ----------------------------------------------------------------- #}
+      {% if pedido.grupal %}{% firstof "N° de factura" as nombre_boleta %}{% else %}{% firstof "N° de boleta" as nombre_boleta %}{% endif %}
       <article class="tarjeta-atencion" aria-labelledby="titulo-datos">
         <h2 id="titulo-datos" class="tarjeta-atencion__titulo">Datos de la óptica</h2>
-        <form method="post" action="{% url 'pedidos:personal_accion' pedido.numero %}" class="formulario-atencion">
-          {% csrf_token %}
-          <input type="hidden" name="accion" value="datos">
-          <div class="formulario__campo">
-            {# A la empresa sin convenio se le factura; al resto, boleta #}
-            <label for="campo-boleta" class="formulario__etiqueta">{% if pedido.grupal %}N° de factura{% else %}N° de boleta{% endif %}</label>
-            <input type="text" id="campo-boleta" name="boleta" value="{{ pedido.boleta }}" class="formulario__control" placeholder="{% if pedido.grupal %}Ej.: F-1203{% else %}Ej.: B-20431{% endif %}">
-            {% if not pedido.grupal %}<p class="formulario__ayuda">Va en la autorización de descuento del sindicato.</p>{% endif %}
-          </div>
-          <div class="formulario__campo">
-            <label for="campo-notas" class="formulario__etiqueta">Nota interna <span class="opcional">(no la ve el cliente)</span></label>
-            <textarea id="campo-notas" name="notas" rows="2" class="formulario__control">{{ pedido.notas }}</textarea>
-          </div>
-          <button type="submit" class="boton boton--secundario">Guardar datos</button>
-        </form>
+
+        {% if pedido.boleta or pedido.notas %}
+          <dl class="ficha-atencion">
+            <div><dt>{{ nombre_boleta }}</dt><dd>{{ pedido.boleta|default:"Sin ingresar" }}</dd></div>
+            {% if pedido.notas %}<div class="ficha-atencion__ancho"><dt>Nota interna</dt><dd class="datos-optica__nota">{{ pedido.notas|linebreaksbr }}</dd></div>{% endif %}
+          </dl>
+        {% endif %}
+
+        <details class="datos-optica{% if not pedido.boleta and not pedido.notas %} datos-optica--vacio{% endif %}"{% if not pedido.boleta and not pedido.notas %} open{% endif %}>
+          <summary class="datos-optica__editar">Editar datos</summary>
+          <form method="post" action="{% url 'pedidos:personal_accion' pedido.numero %}" class="formulario-atencion">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="datos">
+            <div class="formulario__campo">
+              {# A la empresa sin convenio se le factura; al resto, boleta #}
+              <label for="campo-boleta" class="formulario__etiqueta">{{ nombre_boleta }}</label>
+              <input type="text" id="campo-boleta" name="boleta" value="{{ pedido.boleta }}" class="formulario__control" placeholder="{% if pedido.grupal %}Ej.: F-1203{% else %}Ej.: B-20431{% endif %}">
+              {% if pedido.con_convenio %}<p class="formulario__ayuda">Va en la autorización de descuento del sindicato.</p>{% endif %}
+            </div>
+            <div class="formulario__campo">
+              <label for="campo-notas" class="formulario__etiqueta">Nota interna <span class="opcional">(no la ve el cliente)</span></label>
+              <textarea id="campo-notas" name="notas" rows="2" class="formulario__control">{{ pedido.notas }}</textarea>
+            </div>
+            <button type="submit" class="boton boton--secundario">Guardar datos</button>
+          </form>
+        </details>
       </article>
     </div>
 
@@ -389,6 +404,11 @@
           {% if pedido.cliente.telefono %}<li>{% include "iconos/telefono.svg" %} {{ pedido.cliente.telefono }}</li>{% endif %}
           {% if pedido.cliente.domicilio %}<li>{% include "iconos/ubicacion.svg" %} {{ pedido.cliente.domicilio }}</li>{% endif %}
         </ul>
+
+        {# ----- Avisar al cliente por WhatsApp (pedidos/whatsapp.py, HU19) ----- #}
+        {# Abre WhatsApp con su número y un mensaje según el estado del pedido. #}
+        {# Los correos de cada cambio de estado ya salen solos.                 #}
+        {% include "pedidos/personal/_aviso_whatsapp.html" with whatsapp=whatsapp %}
       </article>
 
       {% if pedido.grupal %}

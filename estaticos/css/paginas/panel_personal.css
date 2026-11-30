@@ -641,3 +641,46 @@ a.modulo:hover .modulo__entrar .icono {
   font-weight: 600;
   opacity: 0.85;
 }
+
+
+/* ---------- Aviso de operativo en terreno (panel del trabajador) ----------
+   Sale si hay uno de hoy a 14 días. Fondo ámbar suave, como los avisos. */
+.aviso-operativo {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-borde);
+  border-left: 5px solid #B45309;
+  border-radius: var(--radio-borde);
+  background: var(--color-aviso-fondo);
+}
+
+.aviso-operativo__icono {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 12px;
+  background: #B45309;
+  color: #FFFFFF;
+}
+
+.aviso-operativo__icono .icono {
+  width: 20px;
+  height: 20px;
+}
+
+.aviso-operativo__titulo {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-aviso);
+}
+
+.aviso-operativo__detalle {
+  margin: 0.1rem 0 0;
+  font-size: 0.88rem;
+  color: var(--color-texto);
+}
+

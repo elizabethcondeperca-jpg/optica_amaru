@@ -63,11 +63,22 @@
         <h2 id="titulo-paso" class="tarjeta-atencion__titulo">Próximo paso</h2>
 
         {% if garantia.estado == "recibida" %}
-          <p class="tarjeta-atencion__texto">Contacta al cliente para que traiga los lentes y revísalos.</p>
-          <form method="post">
-            {% csrf_token %}
-            <button type="submit" name="accion" value="revisar" class="boton boton--principal">{% include "iconos/ojo.svg" %} Empezar la revisión</button>
-          </form>
+          {# Lo primero: que el cliente traiga los lentes para revisarlos en la óptica. #}
+          {# Ya le llegó un correo automático; aquí se le puede escribir por WhatsApp.   #}
+          <ol class="pasos-garantia">
+            <li>
+              <strong>Pide que traiga los lentes.</strong>
+              Ya le enviamos un correo con la dirección y el horario. También puedes escribirle:
+              {% include "pedidos/personal/_aviso_whatsapp.html" with whatsapp=whatsapp texto="Pedir que traiga los lentes" %}
+            </li>
+            <li>
+              <strong>Cuando los traiga,</strong> empieza la revisión. Después eliges si van al laboratorio o se resuelve aquí.
+              <form method="post" class="pasos-garantia__accion">
+                {% csrf_token %}
+                <button type="submit" name="accion" value="revisar" class="boton boton--principal">{% include "iconos/ojo.svg" %} Ya trajo los lentes: empezar la revisión</button>
+              </form>
+            </li>
+          </ol>
 
         {% elif garantia.estado == "en_laboratorio" %}
           <p class="tarjeta-atencion__texto">Enviada el {{ garantia.enviada_laboratorio }} al laboratorio <strong>{{ garantia.laboratorio }}</strong> (folio {{ garantia.folio_laboratorio }}).</p>
@@ -168,6 +179,10 @@
           {% if garantia.cliente.telefono %}<li>{% include "iconos/telefono.svg" %} {{ garantia.cliente.telefono }}</li>{% endif %}
         </ul>
         {% if pedido.retiro %}<p class="tarjeta-atencion__nota">Retirado el {{ pedido.retiro.fecha }}.</p>{% endif %}
+        {# En "recibida" el botón ya está en Próximo paso #}
+        {% if garantia.estado != "recibida" %}
+          {% include "pedidos/personal/_aviso_whatsapp.html" with whatsapp=whatsapp %}
+        {% endif %}
       </article>
 
       {# Historial: qué, cuándo y quién #}
@@ -193,5 +208,7 @@
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/codigo_verificacion.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/firma_presupuesto.js' %}?v={{ version }}"></script>
+  {# Lector de QR para la cámara si el navegador no trae uno (Chrome en Windows) #}
+  <script src="{% static 'js/librerias/jsQR.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/retiro.js' %}?v={{ version }}"></script>
 {% endblock %}

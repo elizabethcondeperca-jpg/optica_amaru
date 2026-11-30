@@ -33,6 +33,9 @@
     <h1 id="saludo-cliente" class="inicio-cliente__nombre">{{ user.first_name|default:"cliente" }}</h1>
   </div>
 
+  {# Banners de publicidad de la óptica (los sube la gerente; si no hay, nada) #}
+  {% include "parciales/_banners.html" %}
+
   {# ===================================================================== #}
   {# Receta vencida (HU06): la del cliente o la de una carga familiar.      #}
   {# El aviso lleva a agendar la cita (HU07); al marcarla vencida la óptica #}
@@ -281,6 +284,7 @@
 {% block scripts %}
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/aviso_receta.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/banners.js' %}?v={{ version }}"></script>
   {# JavaScript de Bootstrap: hace funcionar el carrusel #}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
           integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>

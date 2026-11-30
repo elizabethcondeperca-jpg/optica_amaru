@@ -79,7 +79,8 @@
           {% endfor %}
         </ul>
 
-        <button type="submit" class="boton boton--principal">{% include "iconos/mas.svg" %} Armar lote de {{ grupo.empresa }}</button>
+        {# El nombre de la empresa ya está arriba de la tarjeta: el botón solo dice "Armar lote" #}
+        <button type="submit" class="boton boton--principal" aria-label="Armar lote de {{ grupo.empresa }}">{% include "iconos/mas.svg" %} Armar lote</button>
       </form>
     {% endfor %}
   {% else %}

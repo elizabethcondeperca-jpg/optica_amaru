@@ -1369,3 +1369,137 @@
   border-radius: 10px;
   background: #FFFFFF;
 }
+
+
+/* ---------- Datos de la óptica: boleta y nota interna ----------
+   Guardados: se ven como texto y "Editar datos" abre el formulario.
+   Sin datos: el formulario se ve abierto y sin el botón. */
+.datos-optica {
+  margin-top: 0.85rem;
+}
+
+.datos-optica--vacio {
+  margin-top: 0;
+}
+
+.datos-optica__editar {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.9rem;
+  border: 1.5px solid var(--color-naranja-logo);
+  border-radius: 999px;
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  font-size: 0.85rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.datos-optica__editar::-webkit-details-marker {
+  display: none;
+}
+
+.datos-optica__editar:hover {
+  background: var(--color-naranja-suave);
+}
+
+/* Abierto: el botón dice "Cancelar" y el formulario queda debajo */
+.datos-optica[open] .datos-optica__editar {
+  margin-bottom: 0.85rem;
+  font-size: 0;
+}
+
+.datos-optica[open] .datos-optica__editar::after {
+  content: "Cancelar";
+  font-size: 0.85rem;
+}
+
+.datos-optica--vacio .datos-optica__editar {
+  display: none;
+}
+
+.datos-optica__nota {
+  font-weight: 400;
+  white-space: normal;
+}
+
+
+/* ---------- Avisar al cliente por WhatsApp (tarjeta Cliente) ----------
+   Verde de WhatsApp (el mismo de Contáctanos), con buen contraste. */
+.aviso-whatsapp {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--color-borde);
+}
+
+.aviso-whatsapp__boton {
+  gap: 0.45rem;
+  background: #1C8C4E;
+  color: #FFFFFF;
+}
+
+.aviso-whatsapp__boton:hover {
+  background: #17763F;
+  color: #FFFFFF;
+}
+
+.aviso-whatsapp__boton .icono {
+  width: 18px;
+  height: 18px;
+}
+
+.aviso-whatsapp__vista summary {
+  color: var(--color-naranja-oscuro);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aviso-whatsapp__vista p {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: #E3F3EA;
+  color: #1A1A1A;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.aviso-whatsapp__nota {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--color-texto-suave);
+}
+
+
+/* ---------- Garantía recibida: los dos primeros pasos ----------
+   1. Pedir que traiga los lentes (correo automático + WhatsApp).
+   2. Cuando los trae, empezar la revisión. */
+.pasos-garantia {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.pasos-garantia li::marker {
+  color: var(--color-naranja-oscuro);
+  font-weight: 700;
+}
+
+.pasos-garantia .aviso-whatsapp {
+  margin-top: 0.6rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pasos-garantia__accion {
+  margin-top: 0.6rem;
+}
+

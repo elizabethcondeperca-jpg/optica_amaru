@@ -621,3 +621,74 @@ class SenaClientePruebas(ConDatosDelScript):
     def test_plazo_de_cinco_dias_habiles(self):
         from datetime import date
         self.assertEqual(presentar.sumar_dias_habiles(date(2026, 11, 13), 5), date(2026, 11, 20))   # viernes -> viernes
+
+
+class IvaPruebas(ConDatosDelScript):
+    """Los precios ya traen el IVA: se aclara junto al Total y a la empresa se le desglosa."""
+
+    def test_el_total_dice_iva_incluido(self):
+        self.client.force_login(cuenta("11.111.111-1"))
+        respuesta = self.client.get(reverse("pedidos:personal_detalle", args=["OA-0013"]))
+        self.assertContains(respuesta, "IVA incluido")
+        self.client.force_login(cuenta("33.333.333-3"))        # el detalle para imprimir es del cliente
+        impreso = self.client.get(reverse("pedidos:imprimir", args=["OA-0013"]))
+        self.assertContains(impreso, "Total (IVA incluido)")
+
+    def test_la_empresa_ve_neto_e_iva(self):
+        self.client.force_login(cuenta("76.123.456-0"))
+        impreso = self.client.get(reverse("pedidos:imprimir", args=["OA-0010"]))
+        self.assertContains(impreso, "IVA (19 %)")
+        self.assertContains(impreso, "Neto")
+
+
+class DatosOpticaPruebas(ConDatosDelScript):
+    """La boleta y la nota guardadas se ven como texto, con "Editar datos"."""
+
+    def test_guardados_se_ven_como_texto(self):
+        self.client.force_login(cuenta("11.111.111-1"))
+        url = reverse("pedidos:personal_detalle", args=["OA-0013"])
+        self.assertContains(self.client.get(url), "datos-optica--vacio")           # sin datos: formulario abierto
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0013"]),
+                         {"accion": "datos", "boleta": "B-234", "notas": ""})
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, "<dd>B-234</dd>", html=True)
+        self.assertNotContains(respuesta, "datos-optica--vacio")                   # con datos: "Editar datos"
+        # Un pedido particular no habla de la autorización del sindicato
+        self.assertNotContains(respuesta, "Va en la autorización de descuento del sindicato")
+
+
+class AvisosClientePruebas(ConDatosDelScript):
+    """Cada cambio de estado avisa por correo, y el personal puede avisar por WhatsApp."""
+
+    def test_numero_para_whatsapp(self):
+        from apps.pedidos.whatsapp import numero_whatsapp
+        self.assertEqual(numero_whatsapp("+56 9 9876 1823"), "56998761823")
+        self.assertEqual(numero_whatsapp("998761823"), "56998761823")
+        self.assertEqual(numero_whatsapp("552123456"), "")          # fijo: no tiene WhatsApp
+        self.assertEqual(numero_whatsapp(""), "")
+
+    def test_boton_avisar_por_whatsapp(self):
+        self.client.force_login(cuenta("11.111.111-1"))
+        respuesta = self.client.get(reverse("pedidos:personal_detalle", args=["OA-0013"]))
+        self.assertContains(respuesta, "Avisar por WhatsApp")
+        self.assertContains(respuesta, "https://wa.me/56900000003?text=")
+        self.assertContains(respuesta, "OA-0013")
+
+    def test_enviar_a_laboratorio_avisa_por_correo(self):
+        from django.core import mail
+        self.client.force_login(cuenta("11.111.111-1"))
+        # OA-0011 (convenio, sin seña): ya autorizado en el script
+        pedido = Pedido.objects.get(pk=11)
+        pedido.estado = "recibido"
+        pedido.save(update_fields=["estado"])
+        mail.outbox.clear()
+        self.client.post(reverse("pedidos:personal_accion", args=["OA-0011"]),
+                         {"accion": "enviar_laboratorio", "laboratorio": opciones_laboratorio()})
+        self.assertEqual(Pedido.objects.get(pk=11).estado, "en_laboratorio")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("se están fabricando", mail.outbox[0].subject)
+
+
+def opciones_laboratorio():
+    from apps.pedidos import opciones
+    return opciones.laboratorios()[0]
