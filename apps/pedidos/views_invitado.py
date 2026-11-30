@@ -12,7 +12,7 @@ Desde "Entrar como invitado" (pantalla de ingreso) hay dos caminos:
 
     Hacer un pedido
         catálogo (catalogo:listado) -> "Pedir este modelo"
-        invitado/pedido/            1. Tus datos, receta y Ley N° 21.719
+        invitado/pedido/            1. Tus datos, receta (o sin graduación) y Ley N° 21.719
         invitado/pedido/verificar/  código de 6 dígitos al correo (correos.py)
         invitado/pedido/lente/      2. Tu lente (misma plantilla del cliente)
         invitado/pedido/resumen/    3. Resumen (misma plantilla del cliente)
@@ -59,7 +59,8 @@ from apps.usuarios.views import enmascarar_correo
 
 from . import correos, opciones, presentar
 from .views import (armar_resumen, armazon_elegido, campos_del_resumen, datos_armazon, datos_codigo_firma,
-                    datos_pedido_nuevo, guardar_pedido, guardar_solicitud, leer_solicitud, linea_de_tiempo, registrar_pago, revisar_firma)
+                    datos_pedido_nuevo, guardar_pedido, guardar_solicitud, leer_solicitud, linea_de_tiempo, registrar_pago,
+                    revisar_firma, sin_graduacion)
 
 
 # =============================================================================
@@ -245,9 +246,16 @@ def datos_pedido(request):
     guardados = datos_invitado(request) or {}
     form = DatosInvitadoForm(request.POST or None, initial=guardados)
     receta_form = RecetaForm(request.POST, request.FILES) if request.method == "POST" else None
+    # "sin_receta": lentes sin graduación, solo el armazón (igual que el cliente con cuenta)
+    if request.method == "POST":
+        receta_elegida = "sin_receta" if request.POST.get("receta") == "sin_receta" else "subir"
+    else:
+        receta_elegida = leer_solicitud(request).get("receta", "subir")
+    sin_receta = receta_elegida == "sin_receta"
     # Si vuelve desde el paso 2 ya tiene una receta subida: no se le pide de nuevo
     ya_tiene_receta = bool(guardados.get("receta_ruta"))
-    sube_receta = request.method == "POST" and (not ya_tiene_receta or request.FILES.get("archivo_receta"))
+    sube_receta = (request.method == "POST" and not sin_receta
+                   and (not ya_tiene_receta or request.FILES.get("archivo_receta")))
 
     if request.method == "POST":
         datos_ok = form.is_valid()
@@ -273,6 +281,10 @@ def datos_pedido(request):
                     receta_nombre=archivo.name,
                     receta_fecha=receta_form.cleaned_data["fecha_emision"].strftime("%d/%m/%Y"),
                 )
+            elif sin_receta:
+                # Si antes había subido una, ya no se usa
+                if ya_tiene_receta:
+                    default_storage.delete(guardados["receta_ruta"])
             else:
                 invitado.update({clave: guardados[clave] for clave in ("receta_ruta", "receta_nombre", "receta_fecha")})
             # El correo verificado se mantiene si no lo cambió al volver
@@ -282,8 +294,8 @@ def datos_pedido(request):
             guardar_solicitud(request, {
                 "beneficiario": "titular",
                 "beneficiario_texto": f"{invitado['nombres']} {invitado['apellidos']}",
-                "receta": "subir",
-                "receta_texto": "Receta subida hoy (por revisar)",
+                "receta": receta_elegida,
+                "receta_texto": "Sin graduación (sin receta)" if sin_receta else "Receta subida hoy (por revisar)",
             })
             if invitado["correo_verificado"]:
                 return redirect("pedidos:invitado_lente")
@@ -300,6 +312,7 @@ def datos_pedido(request):
         "armazon": datos_armazon(armazon),
         "receta_guardada": guardados if ya_tiene_receta else None,
         "fecha_receta": request.POST.get("fecha_emision", ""),
+        "receta_elegida": receta_elegida,
     })
 
 
@@ -354,7 +367,12 @@ def lente_invitado(request):
             "cristal": request.POST.get("cristal", ""),
             "tratamientos": request.POST.getlist("tratamientos"),
         }
-        if not armazon or not datos["color"] or not datos["talla"] or not opciones.buscar(opciones.cristales(), datos["cristal"]):
+        # Sin graduación no se elige cristal ni tratamientos
+        sin_cristal = sin_graduacion(leer_solicitud(request))
+        if sin_cristal:
+            datos.update(cristal="", tratamientos=[])
+        if (not armazon or not datos["color"] or not datos["talla"]
+                or not (sin_cristal or opciones.buscar(opciones.cristales(), datos["cristal"]))):
             messages.error(request, "Elige el armazón, el color, la talla y el tipo de cristal.")
             return redirect("pedidos:invitado_lente")
         guardar_solicitud(request, datos)
@@ -365,6 +383,7 @@ def lente_invitado(request):
         "cristales": opciones.cristales(),
         "tratamientos": opciones.tratamientos(),
         "seleccion": leer_solicitud(request),
+        "sin_graduacion": sin_graduacion(leer_solicitud(request)),
         "paso_anterior": reverse("pedidos:invitado_pedido"),
         "invitado": True,
     })
@@ -395,8 +414,10 @@ def resumen_invitado(request):
 def guardar_invitado(invitado):
     """
     Pasa a la base de datos lo que el invitado llenó en la sesión: crea su
-    ClienteInvitado y su Receta (con el archivo que subió en el paso 1) y
-    borra el archivo temporal. Devuelve (persona, receta).
+    ClienteInvitado y su Receta (con el archivo que subió en el paso 1).
+    El archivo temporal se borra solo si la transacción termina bien (si
+    algo falla después, sigue ahí para reintentar). Devuelve (persona,
+    receta); receta es None si pidió sin graduación.
     """
     ahora = timezone.now().isoformat()
     with transaction.atomic():
@@ -407,13 +428,16 @@ def guardar_invitado(invitado):
             datos_personales_version=invitado["aviso_version"],
             datos_personales_leidos_en=datetime.fromisoformat(invitado.get("aviso_leido_en") or ahora),
         )
+        if not invitado.get("receta_ruta"):          # sin graduación: no hay receta
+            return persona, None
         with default_storage.open(invitado["receta_ruta"], "rb") as archivo:
             receta = Receta.objects.create(
                 invitado=persona,
                 archivo=File(archivo, name=invitado["receta_nombre"]),
                 fecha_emision=datetime.strptime(invitado["receta_fecha"], "%d/%m/%Y").date(),
             )
-    default_storage.delete(invitado["receta_ruta"])
+        ruta = invitado["receta_ruta"]
+        transaction.on_commit(lambda: default_storage.delete(ruta))
     return persona, receta
 
 
@@ -428,19 +452,31 @@ def firmar_invitado(request):
         return redirect("pedidos:invitado_lente")
 
     if request.method == "POST":
+        # El archivo temporal de la receta ya no está (por ejemplo, "Firmar" se
+        # envió dos veces y el primero ya guardó el pedido): se vuelve a subir.
+        # Va antes del código para no gastarle un intento.
+        if invitado.get("receta_ruta") and not default_storage.exists(invitado["receta_ruta"]):
+            for clave in ("receta_ruta", "receta_nombre", "receta_fecha"):
+                invitado.pop(clave, None)
+            request.session["invitado"] = invitado
+            messages.error(request, "No encontramos el archivo de tu receta. Vuelve a subirla para terminar tu pedido.")
+            return redirect("pedidos:invitado_pedido")
+
         # Código por correo (HU31): enviarlo o comprobarlo antes de guardar
         problema = revisar_firma(request, invitado["correo"], reverse("pedidos:invitado_firmar"))
         if problema:
             return problema
 
-        persona, receta = guardar_invitado(invitado)
         solicitud = leer_solicitud(request)
-        nuevo = guardar_pedido(**datos_pedido_nuevo(request, pedido, solicitud, persona.get_full_name()),
-                               **campos_del_resumen(request, pedido, solicitud),
-                               invitado=persona, tipo_cliente="invitado", receta=receta)
+        # Todo o nada: si el pedido no se guarda, tampoco el invitado ni su receta
+        with transaction.atomic():
+            persona, receta = guardar_invitado(invitado)
+            nuevo = guardar_pedido(**datos_pedido_nuevo(request, pedido, solicitud, persona.get_full_name()),
+                                   **campos_del_resumen(request, pedido, solicitud),
+                                   invitado=persona, tipo_cliente="invitado", receta=receta)
         # La receta ya está en la base de datos: si pide otra vez, sube una nueva
         for clave in ("receta_ruta", "receta_nombre", "receta_fecha"):
-            invitado.pop(clave)
+            invitado.pop(clave, None)
         request.session["invitado"] = invitado
         recordar_pedido(request, nuevo.numero)
         # El N° del pedido y su detalle llegan a su correo; sin cuenta, el
