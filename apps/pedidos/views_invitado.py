@@ -40,6 +40,7 @@ from uuid import uuid4
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files import File
@@ -230,7 +231,8 @@ def pago_invitado(request, numero):
     pedido = presentar.buscar(numero)
     if pedido is None:
         raise Http404("No encontramos ese pedido.")
-    return registrar_pago(request, pedido, pedido.invitado.get_full_name() if pedido.invitado else "", volver)
+    # Si ya pasó a una cuenta, el pedido no tiene invitado
+    return registrar_pago(request, pedido, (pedido.invitado or pedido.cliente).get_full_name(), volver)
 
 
 # =============================================================================
@@ -474,6 +476,13 @@ def firmar_invitado(request):
             nuevo = guardar_pedido(**datos_pedido_nuevo(request, pedido, solicitud, persona.get_full_name()),
                                    **campos_del_resumen(request, pedido, solicitud),
                                    invitado=persona, tipo_cliente="invitado", receta=receta)
+            # Ya tiene cuenta (p. ej. lo atienden en la óptica sin su clave): el pedido
+            # y la receta pasan a ella. Pide RUT y correo, y el correo se acaba de verificar.
+            cuenta = (get_user_model().objects.filter(username=persona.rut, email__iexact=persona.correo, rol="cliente")
+                      .exclude(tipo_cliente="empresa").first())
+            if cuenta:
+                ClienteInvitado.pasar_a_cuenta(cuenta)
+                messages.success(request, "Este pedido quedó también en tu cuenta de Óptica Amaru.")
         # La receta ya está en la base de datos: si pide otra vez, sube una nueva
         for clave in ("receta_ruta", "receta_nombre", "receta_fecha"):
             invitado.pop(clave, None)
@@ -505,6 +514,7 @@ def enviado_invitado(request):
         "pedido": pedido,
         "cuentas_transferencia": DatosTransferencia.activas(),
         "invitado": True,
+        "ya_tiene_cuenta": not pedido["invitado"],      # pasó a su cuenta: no se le ofrece crear otra
         "url_estado": reverse("pedidos:invitado_estado_pedido", args=[pedido["numero"]]),
         "url_inicio": reverse("pedidos:invitado"),
         "url_pago": reverse("pedidos:invitado_pago", args=[pedido["numero"]]),
