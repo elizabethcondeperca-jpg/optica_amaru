@@ -37,17 +37,22 @@
   }
 }
 
-/* ---------- Totales en celular angosto ----------
-   El monto total (ej. $1.234.567) no cabe en un tercio de pantalla:
-   va arriba a lo ancho y debajo Pedidos y Entregados. */
-@media (max-width: 479px) {
-  .historial-pedidos .resumen {
-    grid-template-columns: 1fr 1fr;
+/* ---------- Totales: cifras (administracion.css) ----------
+   En el celular el monto total (ej. $1.234.567) va arriba a lo ancho y
+   debajo Pedidos y Entregados; desde 640px, las tres en una fila. */
+.cifras--tres .cifra--monto {
+  grid-column: 1 / -1;
+  order: -1;
+}
+
+@media (min-width: 640px) {
+  .cifras--tres {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .historial-pedidos .resumen__dato:nth-child(2) {
-    grid-column: 1 / -1;
-    order: -1;
+  .cifras--tres .cifra--monto {
+    grid-column: auto;
+    order: 0;
   }
 }
 
