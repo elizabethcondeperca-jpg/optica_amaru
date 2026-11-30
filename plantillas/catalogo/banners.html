@@ -18,7 +18,7 @@
 {# ======================================================================= #}
 {# BANNERS · solo gerencia · catalogo.views.banners                         #}
 {# Publicidad de la óptica que ven los clientes arriba de su Inicio y del #}
-{# Catálogo (parciales/_banners.html).                                     #}
+{# panel del trabajador (parciales/_banners.html).                         #}
 {#   form: BannerForm para subir uno nuevo (imagen, texto, destino,        #}
 {#     desde, hasta y posición: vacía = automática; los demás se corren).  #}
 {#   lleno / maximo: ya hay el máximo de banners (5): no se pueden subir   #}
@@ -34,7 +34,7 @@
       {% include "iconos/flecha_izquierda.svg" %} Panel de gerencia
     </a>
     <h1 id="titulo-banners" class="admin__titulo">Banners</h1>
-    <p class="admin__intro">Imágenes de publicidad de la óptica (promociones, operativos, productos nuevos). Los clientes las ven arriba de su inicio y del catálogo, y van pasando solas.</p>
+    <p class="admin__intro">Imágenes de publicidad de la óptica (promociones, operativos, productos nuevos). Los clientes las ven en su inicio (y el personal en su panel): un recuadro grande y dos chicos que van cambiando cada 5 segundos.</p>
     {% if banners %}
       <p class="resultado-filtro">{% include "iconos/ojo.svg" %} Hoy los clientes ven {{ visibles }} banner{{ visibles|pluralize:"s" }} · Máximo {{ maximo }}</p>
     {% endif %}
@@ -53,6 +53,7 @@
     {% include "catalogo/_campo_imagen_banner.html" with campo=form.imagen texto="Elegir la imagen" %}
     {% include "parciales/_campo_formulario.html" with campo=form.texto %}
     {% include "parciales/_campo_formulario.html" with campo=form.destino %}
+    {% include "catalogo/_ajuste_banner.html" with form=form imagen="" %}
     <div class="formulario__dos-columnas">
       {% include "parciales/_campo_formulario.html" with campo=form.desde %}
       {% include "parciales/_campo_formulario.html" with campo=form.hasta %}
@@ -73,7 +74,7 @@
       {% for fila in banners %}
         {% with b=fila.banner f=fila.form %}
         <li class="banner-admin{% if b.estado.0 != 'activa' %} banner-admin--oculto{% endif %}">
-          <img src="{{ b.imagen.url }}" alt="{{ b.texto }}" class="banner-admin__imagen" loading="lazy">
+          <img src="{{ b.imagen.url }}" alt="{{ b.texto }}" class="banner-admin__imagen banners__imagen--{{ b.ajuste }} banners__imagen--{{ b.enfoque }}" loading="lazy">
           <div class="banner-admin__cuerpo">
             <div class="banner-admin__cabecera">
               <span class="banner-admin__posicion" title="Posición">{{ b.orden }}</span>
@@ -93,6 +94,7 @@
                   {% include "catalogo/_campo_imagen_banner.html" with campo=f.imagen texto="Cambiar la imagen (opcional)" %}
                   {% include "parciales/_campo_formulario.html" with campo=f.texto %}
                   {% include "parciales/_campo_formulario.html" with campo=f.destino %}
+                  {% include "catalogo/_ajuste_banner.html" with form=f imagen=b.imagen.url %}
                   <div class="formulario__dos-columnas">
                     {% include "parciales/_campo_formulario.html" with campo=f.desde %}
                     {% include "parciales/_campo_formulario.html" with campo=f.hasta %}
@@ -128,4 +130,5 @@
 {% block scripts %}
   <script src="{% static 'js/menu_lateral.js' %}?v={{ version }}"></script>
   <script src="{% static 'js/archivo_elegido.js' %}?v={{ version }}"></script>
+  <script src="{% static 'js/banners_admin.js' %}?v={{ version }}"></script>
 {% endblock %}

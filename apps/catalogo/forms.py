@@ -110,10 +110,11 @@ class BannerForm(FormularioCatalogo):
 
     class Meta:
         model = Banner
-        fields = ["imagen", "texto", "destino", "desde", "hasta"]
+        fields = ["imagen", "texto", "destino", "ajuste", "enfoque", "desde", "hasta"]
         labels = {"imagen": "Imagen del banner"}
         help_texts = {
             "texto": "Lo que dice la imagen, para quien no la puede ver. Ej.: 20% de descuento en lentes de sol.",
+            "ajuste": "Completa sirve para cualquier forma de imagen (no se corta el texto del afiche).",
         }
         widgets = {
             "texto": forms.TextInput(attrs={"placeholder": "Ej.: 20% de descuento en lentes de sol"}),

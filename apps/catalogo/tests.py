@@ -475,7 +475,7 @@ class BannersPruebas(TestCase):
 
     def subir(self, **extra):
         datos = {"imagen": imagen_png("promo.png"), "texto": "20% en lentes de sol", "destino": "catalogo",
-                 "desde": "", "hasta": "", "posicion": ""}
+                 "ajuste": "llenar", "enfoque": "centro", "desde": "", "hasta": "", "posicion": ""}
         datos.update(extra)
         return self.client.post(self.url, datos)
 
@@ -488,8 +488,16 @@ class BannersPruebas(TestCase):
                                               datos_personales_leidos_en=timezone.now(),
                                               datos_personales_version=settings.VERSION_AVISO_DATOS)
         self.client.force_login(cliente)
-        for pagina in (reverse("usuarios:inicio_cliente"), reverse("catalogo:listado")):
-            self.assertContains(self.client.get(pagina), 'alt="20% en lentes de sol"')
+        respuesta = self.client.get(reverse("usuarios:inicio_cliente"))
+        self.assertContains(respuesta, 'alt="20% en lentes de sol"')
+        self.assertContains(respuesta, "banners__imagen--llenar banners__imagen--centro")
+        self.assertContains(respuesta, f'href="{reverse("catalogo:listado")}" class="mosaico__casilla')
+        self.assertNotContains(self.client.get(reverse("catalogo:listado")), "mosaico__casilla")   # ya no va en el catálogo
+        # El trabajador también lo ve en su panel, sin enlace
+        self.client.force_login(Usuario.objects.create_user(username="22.222.222-2", email="t@ejemplo.cl", rol="trabajador"))
+        panel = self.client.get(reverse("usuarios:inicio_trabajador"))
+        self.assertContains(panel, 'alt="20% en lentes de sol"')
+        self.assertContains(panel, '<div class="mosaico__casilla mosaico__casilla--grande"')
 
     def test_agregar_banner_desde_el_panel_abre_el_formulario(self):
         panel = self.client.get(reverse("usuarios:inicio_gerencia"))
@@ -520,9 +528,11 @@ class BannersPruebas(TestCase):
         imagen = banner.imagen.name
         self.client.post(reverse("catalogo:banner_editar", args=[banner.pk]),
                          {f"b{banner.pk}-texto": "Nuevo texto", f"b{banner.pk}-destino": "cita",
+                          f"b{banner.pk}-ajuste": "completa", f"b{banner.pk}-enfoque": "arriba",
                           f"b{banner.pk}-desde": "", f"b{banner.pk}-hasta": "", f"b{banner.pk}-posicion": 1})
         banner.refresh_from_db()
         self.assertEqual((banner.texto, banner.imagen.name, banner.orden), ("Nuevo texto", imagen, 1))
+        self.assertEqual((banner.ajuste, banner.enfoque), ("completa", "arriba"))
         self.client.post(reverse("catalogo:banner_eliminar", args=[banner.pk]))
         self.assertFalse(Banner.objects.exists())
 
@@ -536,7 +546,8 @@ class BannersPruebas(TestCase):
         self.assertEqual(self.posiciones(), [("C", 1), ("A", 2), ("B", 3)])
         b = Banner.objects.get(texto="B")
         self.client.post(reverse("catalogo:banner_editar", args=[b.pk]),
-                         {f"b{b.pk}-texto": "B", f"b{b.pk}-destino": "", f"b{b.pk}-desde": "",
+                         {f"b{b.pk}-texto": "B", f"b{b.pk}-destino": "", f"b{b.pk}-ajuste": "llenar",
+                          f"b{b.pk}-enfoque": "centro", f"b{b.pk}-desde": "",
                           f"b{b.pk}-hasta": "", f"b{b.pk}-posicion": 2})
         self.assertEqual(self.posiciones(), [("C", 1), ("B", 2), ("A", 3)])
         self.client.post(reverse("catalogo:banner_eliminar", args=[Banner.objects.get(texto="C").pk]))

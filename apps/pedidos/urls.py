@@ -3,7 +3,7 @@
 from django.urls import path
 
 from . import (views, views_actividad, views_citas, views_empresa, views_garantia, views_historial, views_invitado, views_opciones,
-               views_personal, views_retiro)
+               views_personal, views_registro, views_retiro)
 
 app_name = "pedidos"
 
@@ -66,6 +66,9 @@ urlpatterns = [
     # Historial de todos los pedidos e informe anual (HU29 · gerencia)
     path("personal/historial/", views_historial.historial, name="historial"),
     path("personal/historial/informe/", views_historial.informe_anual, name="informe_anual"),
+    # Registro de actividad del personal (gerencia)
+    path("personal/registro/", views_registro.registro_actividad, name="registro_actividad"),
+    path("personal/registro/informe/", views_registro.informe_registro, name="informe_registro"),
 
     # Panel del personal: lista, detalle, acciones y orden de trabajo (HU10-HU12)
     # (van antes de "<str:numero>/" para que "personal" no se lea como un número)

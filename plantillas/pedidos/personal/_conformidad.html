@@ -55,13 +55,24 @@
   {# ----- QR de la cédula (HU30): cámara o lector (js/retiro.js) ----- #}
   <div class="firma__panel firma__panel--qr" data-qr>
     <p class="firma__instruccion">Escanea el QR de la parte de atrás de la cédula de quien retira. Su RUN debe coincidir con el de quien retira.</p>
-    <button type="button" class="boton boton--secundario" data-qr-camara hidden>{% include "iconos/camara.svg" %} <span data-qr-camara-texto>Escanear con la cámara</span></button>
+    {# Cámara en vivo, o una foto del QR: en el celular deja elegir entre la     #}
+    {# cámara de fotos (más resolución que el video) o una foto de la galería. #}
+    {# La foto no se envía: solo se lee aquí (js/retiro.js) y se copia el texto #}
+    {# del QR al campo.                                                        #}
+    {# Solo en el computador (mouse): su cámara no enfoca de cerca el QR del carnet #}
+    {# nuevo, que es muy denso. Los botones siguen, para lectores USB y pruebas.    #}
+    <p class="retiro__aviso-qr">{% include "iconos/info.svg" %} <span>Para leer el QR del carnet usa un <strong>iPad o celular</strong>: la cámara del computador no enfoca de cerca. En el computador puedes usar un lector de QR USB o pegar el texto del QR.</span></p>
+    <div class="retiro__botones-qr">
+      <button type="button" class="boton boton--secundario" data-qr-camara hidden>{% include "iconos/camara.svg" %} <span data-qr-camara-texto>Escanear con la cámara</span></button>
+      <input type="file" id="foto-qr" class="subir-archivo__campo" accept="image/*" data-qr-foto>
+      <label for="foto-qr" class="boton boton--secundario retiro__foto-qr">{% include "iconos/subir.svg" %} Subir o tomar una foto del QR</label>
+    </div>
     <video class="retiro__video" data-qr-video playsinline muted hidden></video>
     <div class="formulario__campo">
       <label for="campo-qr" class="formulario__etiqueta">Contenido del QR</label>
       <input id="campo-qr" type="text" name="qr_cedula" class="formulario__control" autocomplete="off"
-             placeholder="Usa la cámara o un lector de QR" value="{{ datos.qr_cedula|default:'' }}" data-qr-texto>
-      <p class="formulario__ayuda" data-qr-resultado>Con un lector de QR conectado, haz clic aquí y escanea.</p>
+             placeholder="Usa la cámara, un lector de QR o pega el texto del QR" value="{{ datos.qr_cedula|default:'' }}" data-qr-texto>
+      <p class="formulario__ayuda" data-qr-resultado>Con un lector de QR conectado, haz clic aquí y escanea. También puedes pegar el texto del QR (por ejemplo, copiado desde Google Lens en el celular).</p>
     </div>
     <label class="casilla">
       <input type="checkbox" name="acepto_qr" class="casilla__control" {% if datos.acepto_qr %}checked{% endif %}>

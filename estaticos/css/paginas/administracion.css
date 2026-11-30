@@ -1779,6 +1779,9 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 }
 
 .banner-admin {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: start;
   min-width: 0;                 /* sin overflow: hidden, para que el calendario de las fechas no se corte */
   border: 1px solid var(--color-borde);
   border-radius: var(--radio-borde);
@@ -1786,12 +1789,13 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   box-shadow: var(--sombra-suave);
 }
 
+/* La imagen en un cuadrado a la izquierda, como la ve el cliente */
 .banner-admin__imagen {
   display: block;
   width: 100%;
-  border-radius: var(--radio-borde) var(--radio-borde) 0 0;
-  aspect-ratio: 3 / 1;
+  aspect-ratio: 1 / 1;
   object-fit: cover;
+  border-radius: var(--radio-borde) 0 0 var(--radio-borde);
   background: var(--color-naranja-suave);
 }
 
@@ -1799,6 +1803,11 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 .banner-admin--oculto .banner-admin__imagen {
   filter: grayscale(1);
   opacity: 0.6;
+}
+
+/* Al editar, el formulario usa todo el ancho de la tarjeta */
+.banner-admin .certificacion__editar[open] {
+  flex-basis: 100%;
 }
 
 .banner-admin__cuerpo {
@@ -1858,4 +1867,51 @@ html.modo-nocturno .fila-admin__avatar--gerente {
   flex: 0 0 auto;
   width: 20px;
   height: 20px;
+}
+
+/* Ajuste de la imagen del banner: los campos y la vista previa del recuadro */
+.ajuste-banner {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+@media (min-width: 600px) {
+  .ajuste-banner {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+  }
+}
+
+.ajuste-banner__vista {
+  margin: 0;
+}
+
+.ajuste-banner__recuadro {
+  width: 100%;
+  aspect-ratio: 20 / 9;
+  border: 1px dashed var(--color-borde-campo);
+}
+
+.ajuste-banner__vacio {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+  color: var(--color-texto-suave);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.ajuste-banner__vista .formulario__ayuda {
+  margin-top: 0.35rem;
+}
+
+/* La miniatura de la lista respeta el ajuste elegido (imagen completa) */
+.banner-admin__imagen.banners__imagen--completa {
+  object-fit: contain;
+}
+
+.ajuste-banner__vacio[hidden] {
+  display: none;
 }

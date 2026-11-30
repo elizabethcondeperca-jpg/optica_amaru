@@ -333,6 +333,17 @@
   color: var(--color-naranja-oscuro);
 }
 
+/* Citas de días anteriores que nadie marcó */
+.agenda__dia--pendiente {
+  color: var(--color-error);
+}
+
+/* Cita de otro día: aún no se marca (solo se puede cancelar) */
+.agenda__despues {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
 .agenda__hora {
   font-size: 0.8rem;
 }

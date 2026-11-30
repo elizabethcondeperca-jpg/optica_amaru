@@ -117,6 +117,13 @@ class RetiroPruebas(RetiroBase):
         self.assertEqual(run_del_qr("texto cualquiera"), "")
         self.assertEqual(serie_del_qr(QR.format("15234678-6")), "A1")
 
+    def test_leer_el_run_de_otros_formatos_de_qr(self):
+        # Clave en minúscula, RUN con puntos, o el RUN suelto en el texto
+        self.assertEqual(run_del_qr("https://x.cl/doc?run=15.234.678-6&serie=B2"), "15.234.678-6")
+        self.assertEqual(serie_del_qr("https://x.cl/doc?run=15.234.678-6&serie=B2"), "B2")
+        self.assertEqual(run_del_qr("CEDULA 15234678-6 CHILE"), "15.234.678-6")
+        self.assertEqual(run_del_qr("CEDULA 15234678-5 CHILE"), "")          # dígito verificador malo
+
 
 class FirmaConCodigoPruebas(TestCase):
     """Firmar el presupuesto con el código que llega al correo (HU31)."""

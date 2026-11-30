@@ -99,9 +99,23 @@ class CitasPruebas(ClienteBase):
         trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")
         self.client.force_login(trabajador)
         self.assertContains(self.client.get(reverse("pedidos:agenda")), "Ana Soto")
+        # Antes del día no se puede marcar: solo cancelar
+        self.client.post(reverse("pedidos:agenda"), {"cita": numero, "estado": "atendida"})
+        self.assertEqual(Cita.objects.get().estado, "agendada")
+        # El día de la cita, sí
+        Cita.objects.update(dia=timezone.localdate())
         self.client.post(reverse("pedidos:agenda"), {"cita": numero, "estado": "atendida"})
         cita = Cita.objects.get()
         self.assertEqual((cita.estado, cita.registrada_por), ("atendida", trabajador))
+
+    def test_citas_pasadas_sin_marcar_siguen_en_la_agenda(self):
+        self.agendar()
+        Cita.objects.update(dia=timezone.localdate() - timedelta(days=2))
+        trabajador = get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador", email="t@o.cl")
+        self.client.force_login(trabajador)
+        agenda = self.client.get(reverse("pedidos:agenda"))
+        self.assertContains(agenda, "Sin marcar")
+        self.assertEqual(len(agenda.context["sin_marcar"]), 1)
 
     def test_el_personal_cancela_y_avisa_al_cliente(self):
         self.agendar()

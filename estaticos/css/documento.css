@@ -46,7 +46,8 @@
 }
 
 .barra-documento__volver .icono,
-.barra-documento__imprimir .icono {
+.barra-documento__imprimir .icono,
+.barra-documento__boton .icono {
   width: 18px;
   height: 18px;
 }
@@ -60,6 +61,47 @@
 
 .barra-documento .barra-documento__imprimir:hover {
   background: var(--color-naranja-boton-hover);
+}
+
+/* Imprimir (borde blanco) y Descargar PDF (naranja), juntos a la derecha */
+.barra-documento__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.barra-documento .barra-documento__boton {
+  width: auto;
+  padding: 0.6rem 1rem;
+  border-color: rgba(255, 255, 255, 0.7);
+  background: transparent;
+  color: #FFFFFF;
+}
+
+.barra-documento .barra-documento__boton:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.barra-documento .barra-documento__imprimir:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* Celular: Volver e Imprimir solo con el ícono, todo en una fila */
+@media (max-width: 479px) {
+  .barra-documento__texto {
+    display: none;
+  }
+
+  .barra-documento__volver .icono {
+    width: 22px;
+    height: 22px;
+  }
+
+  .barra-documento__acciones {
+    flex-wrap: nowrap;
+  }
 }
 
 /* ---------- La hoja (tamaño carta) ---------- */
@@ -462,4 +504,9 @@
 .hoja__tabla--detalle .hoja__fila-destacada th,
 .hoja__tabla--detalle .hoja__fila-destacada td {
   font-weight: 700;
+}
+
+/* Celdas que no se cortan en dos líneas (N° y fecha del registro de actividad) */
+.hoja__sin-cortar {
+  white-space: nowrap;
 }

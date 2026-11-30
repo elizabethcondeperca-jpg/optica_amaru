@@ -3,9 +3,15 @@
    Leer el QR de la cédula de quien retira:
    1. Con un lector de QR (funciona como teclado): escribe el texto en el campo.
    2. Con la cámara del computador, teléfono o tablet: el botón "Escanear con
-      la cámara" la abre y revisa la imagen hasta encontrar el QR. Usa
-      BarcodeDetector si el navegador lo trae (Chrome en Android) y, si no,
-      la librería jsQR (js/librerias/jsQR.js), que funciona en cualquiera.
+      la cámara" la abre (en alta resolución) y revisa la imagen hasta
+      encontrar el QR. Usa BarcodeDetector si el navegador lo trae (Chrome en
+      Android) y, si no, la librería jsQR (js/librerias/jsQR.js). Como el QR
+      del carnet es chico y el plástico brilla, jsQR prueba una vez la imagen
+      entera y otra vez solo el centro, y también con los colores invertidos.
+   3. Con una foto del QR ("Subir o tomar una foto del QR"): en el celular
+      deja elegir la cámara de fotos (más resolución que el video) o la galería.
+      La foto no se sube a ningún lado: se busca el QR aquí mismo, en varios
+      tamaños y en el centro, y se copia su texto al campo.
    Después muestra el RUN leído y activa "Registrar retiro" (firma_presupuesto.js).
    El backend vuelve a revisar que el RUN sea el de quien retira.
    ============================================================================= */
@@ -18,15 +24,20 @@ if (bloqueQr) {
   const botonCamara = bloqueQr.querySelector("[data-qr-camara]");
   const textoBoton = bloqueQr.querySelector("[data-qr-camara-texto]");
   const video = bloqueQr.querySelector("[data-qr-video]");
-  const AYUDA = "Con un lector de QR conectado, haz clic aquí y escanea.";
+  const campoFoto = bloqueQr.querySelector("[data-qr-foto]");
+  const AYUDA = "Con un lector de QR conectado, haz clic aquí y escanea. También puedes pegar el texto del QR (por ejemplo, copiado desde Google Lens en el celular).";
 
   let camara = null;          // la cámara abierta (para poder apagarla)
   let revisar = null;         // el temporizador que busca el QR
 
-  // Saca el RUN del enlace del QR (…docstatus?RUN=15234678-9&type=CEDULA…)
+  // Saca el RUN del enlace del QR (…docstatus?RUN=15234678-9&type=CEDULA…).
+  // También acepta run= o rut= y, si no, un RUN suelto en el texto (con o sin
+  // puntos). El backend comprueba el dígito verificador.
   function leerRun(texto) {
-    const busqueda = texto.match(/RUN=([0-9]+-[0-9kK])/);
-    return busqueda ? busqueda[1].toUpperCase() : "";
+    const enlace = texto.match(/[?&](?:RUN|RUT)=([0-9.]+-[0-9kK])/i);
+    const suelto = texto.match(/(?:^|[^\d.])(\d{1,2}\.?\d{3}\.?\d{3}-[\dkK])(?![\dkK])/);
+    const run = enlace ? enlace[1] : (suelto ? suelto[1] : "");
+    return run.replace(/\./g, "").toUpperCase();
   }
 
   function mostrarRun() {
@@ -34,7 +45,8 @@ if (bloqueQr) {
     if (run) {
       resultado.textContent = "RUN leído: " + run;
     } else if (campoQr.value.trim()) {
-      resultado.textContent = "Ese QR no es el de una cédula chilena. Prueba otra vez.";
+      // Muestra lo que se leyó, para saber qué trae ese QR
+      resultado.textContent = "Ese código no trae un RUN. Se leyó: «" + campoQr.value.trim().slice(0, 80) + "». Prueba otra vez.";
     } else {
       resultado.textContent = AYUDA;
     }
@@ -51,7 +63,10 @@ if (bloqueQr) {
       try {
         const formatos = await BarcodeDetector.getSupportedFormats();
         if (formatos.includes("qr_code")) {
-          const detector = new BarcodeDetector({ formats: ["qr_code"] });
+          // También el código de barras PDF417 de los carnet antiguos, si el navegador lo lee
+          const detector = new BarcodeDetector({
+            formats: formatos.includes("pdf417") ? ["qr_code", "pdf417"] : ["qr_code"],
+          });
           return async function () {
             const codigos = await detector.detect(video);
             return codigos.length ? codigos[0].rawValue : "";
@@ -64,15 +79,28 @@ if (bloqueQr) {
     if (window.jsQR) {
       const lienzo = document.createElement("canvas");
       const contexto = lienzo.getContext("2d", { willReadFrequently: true });
+      let vuelta = 0;
       return async function () {
-        if (!video.videoWidth) {
+        const ancho = video.videoWidth;
+        const alto = video.videoHeight;
+        if (!ancho) {
           return "";
         }
-        lienzo.width = video.videoWidth;
-        lienzo.height = video.videoHeight;
-        contexto.drawImage(video, 0, 0, lienzo.width, lienzo.height);
+        // Una vuelta la imagen entera; la otra, solo el centro (60 %), sin
+        // achicar: con menos fondo alrededor, un QR chico se distingue mejor
+        vuelta += 1;
+        let x = 0, y = 0, w = ancho, h = alto;
+        if (vuelta % 2 === 0) {
+          w = Math.round(ancho * 0.6);
+          h = Math.round(alto * 0.6);
+          x = Math.round((ancho - w) / 2);
+          y = Math.round((alto - h) / 2);
+        }
+        lienzo.width = w;
+        lienzo.height = h;
+        contexto.drawImage(video, x, y, w, h, 0, 0, lienzo.width, lienzo.height);
         const imagen = contexto.getImageData(0, 0, lienzo.width, lienzo.height);
-        const codigo = window.jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: "dontInvert" });
+        const codigo = window.jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: "attemptBoth" });
         return codigo ? codigo.data : "";
       };
     }
@@ -114,7 +142,15 @@ if (bloqueQr) {
     }
     resultado.textContent = "Abriendo la cámara… Si el navegador pregunta, permite usarla.";
     try {
-      camara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+      // Alta resolución y enfoque automático: el QR del carnet es chico
+      camara = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          advanced: [{ focusMode: "continuous" }],
+        },
+      });
     } catch (error) {
       resultado.textContent = mensajeError(error);
       return;
@@ -123,7 +159,7 @@ if (bloqueQr) {
     video.hidden = false;
     await video.play();
     textoBoton.textContent = "Detener cámara";
-    resultado.textContent = "Apunta la cámara al QR de la parte de atrás de la cédula.";
+    resultado.textContent = "Apunta la cámara al QR de atrás de la cédula: acércala hasta que el QR se vea grande y nítido, sin reflejos de luz.";
 
     // Revisa la imagen cada 0,4 s hasta encontrar el QR
     revisar = setInterval(async function () {
@@ -138,7 +174,73 @@ if (bloqueQr) {
         campoQr.value = texto;
         mostrarRun();
       }
-    }, 400);
+    }, 250);
+  }
+
+  /* ---------- Leer el QR de una foto ---------- */
+  // Busca el QR en la foto: primero con BarcodeDetector (si está) y luego con
+  // jsQR en varios tamaños, la foto entera y su centro. Devuelve el texto o "".
+  async function leerFoto(archivo) {
+    const foto = await createImageBitmap(archivo);
+    if ("BarcodeDetector" in window) {
+      try {
+        const codigos = await new BarcodeDetector({ formats: ["qr_code"] }).detect(foto);
+        if (codigos.length) {
+          return codigos[0].rawValue;
+        }
+      } catch (error) {
+        // Sigue con jsQR
+      }
+    }
+    if (!window.jsQR) {
+      return "";
+    }
+    const lienzo = document.createElement("canvas");
+    const contexto = lienzo.getContext("2d", { willReadFrequently: true });
+    const intentos = [];
+    [1600, 1100, 2400, 800].forEach(function (lado) {
+      intentos.push({ recorte: 1, lado: lado });        // la foto entera
+      intentos.push({ recorte: 0.5, lado: lado });      // solo el centro
+    });
+    for (const intento of intentos) {
+      const w = foto.width * intento.recorte;
+      const h = foto.height * intento.recorte;
+      const escala = Math.min(1, intento.lado / Math.max(w, h));
+      lienzo.width = Math.round(w * escala);
+      lienzo.height = Math.round(h * escala);
+      contexto.drawImage(foto, (foto.width - w) / 2, (foto.height - h) / 2, w, h, 0, 0, lienzo.width, lienzo.height);
+      const imagen = contexto.getImageData(0, 0, lienzo.width, lienzo.height);
+      const codigo = window.jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: "attemptBoth" });
+      if (codigo) {
+        return codigo.data;
+      }
+      // Deja respirar a la página entre un intento y otro
+      await new Promise(function (listo) { setTimeout(listo, 0); });
+    }
+    return "";
+  }
+
+  if (campoFoto) {
+    campoFoto.addEventListener("change", async function () {
+      if (!campoFoto.files.length) {
+        return;
+      }
+      apagarCamara();
+      resultado.textContent = "Buscando el QR en la foto…";
+      let texto = "";
+      try {
+        texto = await leerFoto(campoFoto.files[0]);
+      } catch (error) {
+        texto = "";
+      }
+      campoFoto.value = "";                 // así se puede elegir la misma foto otra vez
+      if (texto) {
+        campoQr.value = texto;
+        mostrarRun();
+      } else {
+        resultado.textContent = "No encontramos el QR en la foto. Toma otra más de cerca, con el QR derecho, nítido y sin reflejos.";
+      }
+    });
   }
 
   // La cámara solo funciona en una página segura (https o el mismo computador)

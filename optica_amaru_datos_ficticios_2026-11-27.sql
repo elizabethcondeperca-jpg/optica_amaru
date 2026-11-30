@@ -41,12 +41,14 @@
 -- Actualizado el 30-11-2026 (migración recetas 0008): el operativo en terreno
 -- tiene "a dónde va" (texto libre: empresa, jardín, feria...) y el convenio es
 -- opcional.
--- Actualizado el 30-11-2026 (tarde; migraciones catalogo 0003 y 0004, contacto
+-- Actualizado el 30-11-2026 (tarde; migraciones catalogo 0003 a 0006, contacto
 -- 0002): cubre TODOS los modelos y campos. Agrega los 3 banners de publicidad
 -- (catalogo_banner), el documento de muestra de cada certificación, la hora en
 -- que abre y cierra la óptica de lunes a viernes (define las horas de las citas)
 -- y las firmas dibujadas ficticias de los pedidos y retiros (con su huella), así
 -- la autorización en PDF y la conformidad muestran la firma.
+-- Actualizado el 30-11-2026 (noche): segunda trabajadora, Camila Rojas (88.888.888-8),
+-- que atendió el pedido OA-0009: así el Registro de actividad muestra quién hizo qué.
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -84,7 +86,7 @@
 --   33.333.333-3  cliente particular    76.123.456-0  empresa sin convenio (factura; entra con el RUT
 --                                                     de la empresa, encargado 44.444.444-4)
 --   55.555.555-5  cliente con convenio  77.777.777-7  cliente con convenio y áreas (NUEVO)
---   66.666.666-6  superusuario
+--   66.666.666-6  superusuario       88.888.888-8  trabajadora Camila Rojas (atiende OA-0009)
 -- Los correos son alias de la cuenta de pruebas del equipo (prueba.amaru+...@gmail.com):
 -- todo lo que envíe el sistema llega a esa bandeja y no a direcciones de terceros.
 -- =============================================================================
@@ -168,6 +170,8 @@ INSERT INTO `convenios_areaconvenio` (`id`, `convenio_id`, `nombre`, `tipo_descu
 -- Usuarios ficticios (gerente, trabajador y clientes de prueba)
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (1,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 22:18:57.623794',0,'Gerente','Prueba',0,1,'2026-10-30 23:12:24.553367','11.111.111-1','prueba.amaru+gerente@gmail.com','900000001','Calle Ficticia 101','gerente','',NULL,NULL,'',NULL);
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (2,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 21:50:46.018065',0,'Trabajador','Prueba',0,1,'2026-10-30 23:12:24.553367','22.222.222-2','prueba.amaru+trabajador@gmail.com','900000002','Calle Ficticia 102','trabajador','',NULL,NULL,'',NULL);
+-- Segunda trabajadora: para ver en el Registro de actividad quién hizo cada cosa
+INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (8,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 21:50:46.018065',0,'Camila','Rojas',0,1,'2026-10-30 23:12:24.553367','88.888.888-8','prueba.amaru+trabajadora2@gmail.com','900000008','Calle Ficticia 108','trabajador','',NULL,NULL,'',NULL);
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (3,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 22:01:29.438187',0,'Cliente','Particular',0,1,'2026-10-30 23:12:24.553367','33.333.333-3','prueba.amaru+particular@gmail.com','900000003','Calle Ficticia 103','cliente','particular',NULL,'2026-11-14 20:03:37.034281','1','2026-11-14 20:00:48.335274');
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (4,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 21:47:03.484650',0,'Cliente','Empresa',0,1,'2026-10-30 23:12:24.553367','76.123.456-0','prueba.amaru+empresa@gmail.com','900000004','Calle Ficticia 104','cliente','empresa',NULL,NULL,'','2026-11-14 20:00:48.335274');
 INSERT INTO `usuarios_usuario` (`id`, `password`, `last_login`, `is_superuser`, `first_name`, `last_name`, `is_staff`, `is_active`, `date_joined`, `username`, `email`, `telefono`, `domicilio`, `rol`, `tipo_cliente`, `convenio_id`, `datos_personales_leidos_en`, `datos_personales_version`, `correo_verificado_en`) VALUES (5,'pbkdf2_sha256$1000000$2Zx4ShCf5ThjUVCskDdZP3$KThWeEuMiMAMlgyYBBLfoiM7K54R9Nii2LDLxCAsHq4=','2026-11-14 20:23:19.571238',0,'Cliente','Convenio',0,1,'2026-10-30 23:12:24.553367','55.555.555-5','prueba.amaru+convenio@gmail.com','900000005','Calle Ficticia 105','cliente','convenio',1,'2026-11-14 20:22:01.905872','1','2026-11-14 20:00:48.335274');
@@ -181,12 +185,14 @@ INSERT INTO `usuarios_datosempresa` (`id`, `usuario_id`, `rut`, `razon_social`, 
 INSERT INTO `catalogo_certificacion` (`id`, `nombre`, `detalle`, `archivo`, `activa`) VALUES (1,'ANSI Z87.1','Lentes de seguridad: resistencia a impactos (norma de Estados Unidos)','certificaciones/ficha_ansi_z87_1_muestra.pdf',1);
 INSERT INTO `catalogo_certificacion` (`id`, `nombre`, `detalle`, `archivo`, `activa`) VALUES (2,'ISO 12312-1','Lentes de sol: filtro UV y transmisión de luz','certificaciones/ficha_iso_12312_1_muestra.pdf',1);
 
--- Banners de publicidad que ven los clientes en su Inicio y en el Catálogo (máximo 5).
--- Imágenes en multimedia\banners\. El 3 empieza en 3 días (sale "Programado").
-INSERT INTO `catalogo_banner` (`id`, `imagen`, `texto`, `destino`, `desde`, `hasta`, `orden`, `activo`, `creado`) VALUES
-  (1, 'banners/lentes_de_sol.png', '20% de descuento en lentes de sol, solo en diciembre', 'catalogo', NULL, NULL, 1, 1, TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:00:00') + INTERVAL 3 HOUR),
-  (2, 'banners/examen_visual.png', 'Agenda tu examen visual de lunes a viernes desde la app', 'cita', NULL, NULL, 2, 1, TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:05:00') + INTERVAL 3 HOUR),
-  (3, 'banners/operativos_empresa.png', 'Operativos en tu empresa: examen y lentes de seguridad', 'contacto', CURDATE() + INTERVAL 3 DAY, NULL, 3, 1, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:00:00') + INTERVAL 3 HOUR);
+-- Banners de publicidad (máximo 5) que ven los clientes en su Inicio y el personal en su
+-- panel: un mosaico de uno grande y dos chicos que cambian cada 5 segundos. Imágenes
+-- horizontales (1200 × 540) en multimedia\banners\.
+-- ajuste: "completa" (con fondo difuminado) o "llenar" (recorta); enfoque: arriba, centro o abajo.
+INSERT INTO `catalogo_banner` (`id`, `imagen`, `texto`, `destino`, `ajuste`, `enfoque`, `desde`, `hasta`, `orden`, `activo`, `creado`) VALUES
+  (1, 'banners/lentes_de_sol.jpg', '20% de descuento en lentes de sol, solo en diciembre', 'catalogo', 'completa', 'centro', NULL, NULL, 1, 1, TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:00:00') + INTERVAL 3 HOUR),
+  (2, 'banners/examen_visual.jpg', 'Agenda tu examen visual de lunes a viernes desde la app', 'cita', 'completa', 'centro', NULL, NULL, 2, 1, TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:05:00') + INTERVAL 3 HOUR),
+  (3, 'banners/operativos_empresa.jpg', 'Operativos en tu empresa: examen y lentes de seguridad', 'contacto', 'completa', 'centro', NULL, CURDATE() + INTERVAL 30 DAY, 3, 1, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:00:00') + INTERVAL 3 HOUR);
 
 -- Catálogo
 INSERT INTO `catalogo_armazon` (`id`, `modelo`, `tipo_uso`, `certificacion`, `precio`, `foto`, `activo`) VALUES (1,'Andes','seguridad','ANSI Z87.1',32990,'',1);
@@ -341,8 +347,8 @@ INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, 
   (8,'listo','Lentes listos para retiro',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
   (9,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Particular'),
   (9,'firmado','Presupuesto aceptado con firma dibujada',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '10:15:00') + INTERVAL 3 HOUR,'Cliente Particular'),
-  (9,'pago_adelanto','Seña de $41.490 recibida (tarjeta)',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '11:05:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
-  (9,'en_laboratorio','Enviado a Laboratorio Óptico Antofagasta',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
+  (9,'pago_adelanto','Seña de $41.490 recibida (tarjeta)',TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '11:05:00') + INTERVAL 3 HOUR,'Camila Rojas'),
+  (9,'en_laboratorio','Enviado a Laboratorio Óptico Antofagasta',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR,'Camila Rojas'),
   (10,'recibido','Pedido grupal recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:30:00') + INTERVAL 3 HOUR,'Cliente Empresa'),
   (10,'firmado','Presupuesto aceptado por Cliente Empresa (Constructora Ejemplo SpA)',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '09:35:00') + INTERVAL 3 HOUR,'Cliente Empresa'),
   (11,'recibido','Pedido recibido desde la app',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '10:12:00') + INTERVAL 3 HOUR,'Cliente Convenio'),
@@ -372,7 +378,7 @@ INSERT INTO `pedidos_ordentrabajo` (`id`, `pedido_id`, `laboratorio`, `responsab
   (5, 5, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 39 DAY, '11:30:00') + INTERVAL 3 HOUR),
   (6, 7, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:30:00') + INTERVAL 3 HOUR),
   (7, 8, 'Taller de la óptica (Calama)', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 7 DAY, '11:30:00') + INTERVAL 3 HOUR),
-  (8, 9, 'Laboratorio Óptico Antofagasta', 'Trabajador Prueba', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR);
+  (8, 9, 'Laboratorio Óptico Antofagasta', 'Camila Rojas', '', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR);
 INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, `responsable`) VALUES
   (1,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 269 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
   (1,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 267 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
@@ -387,7 +393,7 @@ INSERT INTO `pedidos_historialpedido` (`pedido_id`, `estado`, `texto`, `fecha`, 
   (7,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
   (8,'orden','Orden creada · Taller de la óptica (Calama)',TIMESTAMP(CURDATE() - INTERVAL 7 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
   (8,'orden','Recibida del laboratorio: lentes listos',TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '17:45:00') + INTERVAL 3 HOUR,'Trabajador Prueba'),
-  (9,'orden','Orden creada · Laboratorio Óptico Antofagasta',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR,'Trabajador Prueba');
+  (9,'orden','Orden creada · Laboratorio Óptico Antofagasta',TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '11:30:00') + INTERVAL 3 HOUR,'Camila Rojas');
 
 -- Seña y saldo del 50 % (particulares e invitada). OA-0010 y OA-0013 tienen la seña pendiente.
 INSERT INTO `pedidos_pago` (`pedido_id`, `tipo`, `monto`, `medio`, `comprobante`, `recibido`, `fecha`, `registrado_por`) VALUES
@@ -399,7 +405,7 @@ INSERT INTO `pedidos_pago` (`pedido_id`, `tipo`, `monto`, `medio`, `comprobante`
   (5, 'saldo', 75485, 'Efectivo', '', 1, TIMESTAMP(CURDATE() - INTERVAL 35 DAY, '11:15:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
   (7, 'sena', 34990, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
   (8, 'sena', 41485, 'Transferencia', '', 1, TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba'),
-  (9, 'sena', 41490, 'Tarjeta', '', 1, TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Trabajador Prueba');
+  (9, 'sena', 41490, 'Tarjeta', '', 1, TIMESTAMP(CURDATE() - INTERVAL 4 DAY, '11:05:00') + INTERVAL 3 HOUR, 'Camila Rojas');
 
 -- Retiros con conformidad (HU16, HU26, HU30). OA-0004 lo retiró un familiar; OA-0003
 -- se confirmó con el QR de la cédula (se guarda su N° de serie, no la imagen).
