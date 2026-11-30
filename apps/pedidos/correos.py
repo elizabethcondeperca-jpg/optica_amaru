@@ -129,6 +129,25 @@ def enviar_aviso_pedido(request, pedido, aviso, motivo=""):
 
 
 # =============================================================================
+# OPERATIVO EN TERRENO PROGRAMADO: aviso al equipo de la óptica (HU07)
+# =============================================================================
+def enviar_aviso_operativo(request, operativo):
+    """
+    Avisa por correo a quienes trabajan en la óptica (trabajadores y gerencia
+    activos con correo, menos quien lo programó) que hay un operativo en
+    terreno. Devuelve a cuántas personas les llegó.
+    """
+    from django.contrib.auth import get_user_model
+
+    equipo = (get_user_model().objects.filter(rol__in=["trabajador", "gerente"], is_active=True)
+              .exclude(email="").exclude(pk=request.user.pk))
+    contexto = {"operativo": operativo, "url": request.build_absolute_uri(reverse("pedidos:agenda"))}
+    asunto = f"Operativo en terreno el {operativo.dia_texto}: {operativo.nombre} · Óptica Amaru"
+    return sum(1 for persona in equipo
+               if enviar(asunto, "correos/operativo_programado.txt", dict(contexto, persona=persona), persona.email))
+
+
+# =============================================================================
 # AVISOS DE LA GARANTÍA (HU38)
 # =============================================================================
 AVISOS_GARANTIA = {

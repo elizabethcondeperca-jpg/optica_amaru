@@ -1545,39 +1545,41 @@ html.modo-nocturno .fila-admin__avatar--gerente {
    Tarjeta para agregar arriba y la lista con Editar (se abre en la misma
    tarjeta con <details>), Desactivar y Eliminar.
    ============================================================================= */
-/* "Agregar certificación": un botón que abre el formulario debajo */
-.certificacion-agregar {
+/* "Agregar certificación" y "Programar operativo": un botón que abre el
+   formulario debajo (<details>). Se usa en Certificaciones y Operativos. */
+.agregar-desplegable {
   margin-bottom: var(--espacio-medio);
 }
 
-.certificacion-agregar__boton {
+.agregar-desplegable__boton {
   width: auto;
   list-style: none;
   cursor: pointer;
 }
 
-.certificacion-agregar__boton::-webkit-details-marker {
+.agregar-desplegable__boton::-webkit-details-marker {
   display: none;
 }
 
 /* Abierto: el botón se esconde y queda solo el formulario (con su Cancelar) */
-.certificacion-agregar[open] .certificacion-agregar__boton {
+.agregar-desplegable[open] .agregar-desplegable__boton {
   display: none;
 }
 
-/* Guardar y Cancelar: uno debajo del otro en el celular, en fila en el computador */
-.certificacion-nueva__botones {
+/* Guardar y Cancelar de esos formularios: uno debajo del otro en el
+   celular, en fila en el computador */
+.formulario-botones {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
 
 @media (min-width: 640px) {
-  .certificacion-nueva__botones {
+  .formulario-botones {
     flex-direction: row;
   }
 
-  .certificacion-nueva__botones .boton--secundario {
+  .formulario-botones .boton--secundario {
     width: auto;
     padding-inline: 1.75rem;
   }
@@ -1649,5 +1651,106 @@ html.modo-nocturno .fila-admin__avatar--gerente {
 
 .cuenta-banco__acciones:has(.certificacion__editar) {
   flex-wrap: wrap;
+}
+
+
+/* =============================================================================
+   OPERATIVOS EN TERRENO (citas/operativos.html)
+   Próximos con Editar (se abre en la tarjeta) y Eliminar (solo si aún no
+   ocurre); el historial de los realizados se abre con <details>.
+   ============================================================================= */
+.admin__subtitulo {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+}
+
+.insignia--aviso {
+  background: var(--color-aviso-fondo);
+  color: var(--color-aviso);
+}
+
+.insignia--realizado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--color-exito-fondo);
+  color: var(--color-exito);
+}
+
+.insignia--realizado .icono {
+  width: 13px;
+  height: 13px;
+}
+
+/* Acciones: Editar y Eliminar; al abrir Editar, el formulario usa todo el ancho */
+.operativo__acciones {
+  flex-wrap: wrap;
+}
+
+.operativo__editar {
+  min-width: 0;
+}
+
+.operativo__editar[open] {
+  flex-basis: 100%;
+}
+
+/* Al editar, la tarjeta usa todo el ancho de la lista para que quepa el formulario */
+.lista-admin > .fila-admin:has(.operativo__editar[open]) {
+  grid-column: 1 / -1;
+}
+
+.operativo__formulario .formulario__control {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.operativo__editar summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.operativo__editar summary::-webkit-details-marker {
+  display: none;
+}
+
+.operativo__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+/* Historial: un botón que abre la lista de los realizados */
+.historial-operativos {
+  margin-top: var(--espacio-medio);
+}
+
+.historial-operativos__titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  border: 1.5px solid var(--color-naranja-logo);
+  border-radius: 999px;
+  background: var(--color-pantalla);
+  color: var(--color-naranja-oscuro);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.historial-operativos__titulo::-webkit-details-marker {
+  display: none;
+}
+
+.historial-operativos__titulo .icono {
+  width: 18px;
+  height: 18px;
+}
+
+.historial-operativos[open] .historial-operativos__titulo {
+  margin-bottom: 0.75rem;
+  background: var(--color-naranja-suave);
 }
 

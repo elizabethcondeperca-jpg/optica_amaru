@@ -46,6 +46,7 @@ urlpatterns = [
     path("personal/citas/", views_citas.agenda, name="agenda"),
     path("personal/citas/horario/", views_citas.horario_citas, name="horario_citas"),
     path("personal/citas/operativos/", views_citas.operativos_citas, name="operativos_citas"),
+    path("personal/citas/operativos/informe/", views_citas.informe_operativos, name="informe_operativos"),
 
     # Historial del cliente y notificaciones (HU18, HU19)
     path("historial/", views_actividad.historial_cliente, name="historial_cliente"),

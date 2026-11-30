@@ -62,6 +62,22 @@
   </div>
 
   {# ===================================================================== #}
+  {# Aviso: operativo en terreno en los próximos 14 días (lo programa la    #}
+  {# gerente; también le llega un correo al equipo).                        #}
+  {# ===================================================================== #}
+  {% proximo_operativo as operativo %}
+  {% now "Y-m-d" as hoy_texto %}
+  {% if operativo %}
+    <div class="aviso-operativo" role="status">
+      <span class="aviso-operativo__icono">{% include "iconos/ubicacion.svg" %}</span>
+      <div class="aviso-operativo__texto">
+        <p class="aviso-operativo__titulo">Operativo en terreno {% if operativo.dia|date:"Y-m-d" == hoy_texto %}hoy{% else %}el {{ operativo.dia_texto }}{% endif %}</p>
+        <p class="aviso-operativo__detalle"><strong>{{ operativo.nombre_visible }}</strong> · {{ operativo.desde|time:"H:i" }} a {{ operativo.hasta|time:"H:i" }} · {{ operativo.lugar }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {# ===================================================================== #}
   {# Módulos del trabajador                                                 #}
   {# ===================================================================== #}
   <h2 class="panel-inicio__subtitulo">Atención</h2>

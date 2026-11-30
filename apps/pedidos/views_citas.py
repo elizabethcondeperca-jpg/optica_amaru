@@ -369,7 +369,8 @@ def horario_citas(request):
 class OperativoForm(forms.ModelForm):
     class Meta:
         model = Operativo
-        fields = ["convenio", "dia", "desde", "hasta", "lugar", "cupo"]
+        fields = ["nombre", "lugar", "dia", "cupo", "desde", "hasta"]
+        labels = {"nombre": "¿A dónde va?"}
         widgets = {"dia": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
                    "desde": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
                    "hasta": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
@@ -378,13 +379,17 @@ class OperativoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for campo in self.fields.values():
             campo.widget.attrs["class"] = "formulario__control"
-        # Solo convenios vigentes
-        self.fields["convenio"].queryset = self.fields["convenio"].queryset.filter(vigente_hasta__gte=timezone.localdate())
-        self.fields["convenio"].empty_label = "Elige el convenio"
+        # A dónde va: texto libre (empresa, jardín infantil, feria, evento...)
+        self.fields["nombre"].required = True
+        self.fields["nombre"].widget.attrs["placeholder"] = "Ej.: Jardín infantil Los Copihues"
+        self.fields["nombre"].help_text = "Una empresa, un jardín infantil, una feria o un evento."
 
     def clean_dia(self):
-        # Mismos días que ve el cliente en el calendario: de lunes a viernes, de mañana a 30 días
+        # Mismos días que ve el cliente en el calendario: de lunes a viernes, de mañana a 30 días.
+        # Al editar, el día que ya tenía se acepta aunque sea hoy.
         dia = self.cleaned_data["dia"]
+        if self.instance.pk and dia == self.instance.dia:
+            return dia
         if dia not in dias_habiles():
             raise forms.ValidationError(f"Elige un día de lunes a viernes, desde mañana y hasta {DIAS_ADELANTE} días más.")
         return dia
@@ -393,8 +398,24 @@ class OperativoForm(forms.ModelForm):
 @solo_gerente
 def operativos_citas(request):
     formulario = OperativoForm()
+    hoy = timezone.localdate()
+    if request.method == "POST" and request.POST.get("accion") == "editar":
+        # Corregir un operativo de hoy o futuro (los realizados ya no se cambian)
+        operativo = Operativo.proximos().filter(pk=request.POST.get("operativo")).first()
+        if operativo is None:
+            raise Http404("No encontramos ese operativo.")
+        edicion = OperativoForm(request.POST, instance=operativo, prefix=f"e{operativo.pk}")
+        if edicion.is_valid():
+            edicion.save()
+            messages.success(request, f"Guardaste los cambios del operativo en {operativo.nombre}.")
+        else:
+            for errores in edicion.errors.values():
+                for error in errores:
+                    messages.error(request, error)
+        return redirect("pedidos:operativos_citas")
     if request.method == "POST" and request.POST.get("accion") == "eliminar":
-        operativo = Operativo.objects.filter(pk=request.POST.get("operativo")).first()
+        # Solo los que aún no ocurren: el de hoy y los realizados quedan en el historial
+        operativo = Operativo.objects.filter(pk=request.POST.get("operativo"), dia__gt=hoy).first()
         if operativo is None:
             raise Http404("No encontramos ese operativo.")
         # Las canceladas se borran con él; las demás obligan a cancelarlas antes
@@ -411,10 +432,39 @@ def operativos_citas(request):
             operativo = formulario.save(commit=False)
             operativo.creado_por = request.user
             operativo.save()
-            messages.success(request, f"Programaste el operativo del {operativo.dia_texto} en {operativo.lugar}.")
+            # Se avisa por correo a quienes trabajan en la óptica
+            avisados = correos.enviar_aviso_operativo(request, operativo)
+            messages.success(request, f"Programaste el operativo del {operativo.dia_texto} en {operativo.nombre}. "
+                             + (f"Avisamos por correo a {avisados} persona{'s' if avisados != 1 else ''} del equipo."
+                                if avisados else "No pudimos avisar por correo al equipo."))
             return redirect("pedidos:operativos_citas")
 
-    proximos = (Operativo.objects.filter(dia__gt=timezone.localdate()).select_related("convenio")
-                .annotate(agendadas=Count("citas", filter=Q(citas__estado="agendada"))))
-    return render(request, "citas/operativos.html", {"operativos": proximos, "form": formulario,
-                                                     "panel": panel_de(request.user)})
+    contar = {"agendadas": Count("citas", filter=Q(citas__estado="agendada")),
+              "atendidas": Count("citas", filter=Q(citas__estado="atendida"))}
+    # Próximos: los que aún no terminan (hoy cuenta hasta su hora de término)
+    operativos = list(Operativo.proximos().select_related("convenio").annotate(**contar))
+    for operativo in operativos:                                       # formulario para "Editar"
+        operativo.edicion = OperativoForm(instance=operativo, prefix=f"e{operativo.pk}")
+    return render(request, "citas/operativos.html", {
+        "operativos": operativos,
+        # Historial: los que ya terminaron, del más nuevo al más antiguo
+        "realizados": Operativo.realizados().select_related("convenio").annotate(**contar).order_by("-dia", "-desde"),
+        "hoy": hoy,
+        "form": formulario,
+        "panel": panel_de(request.user),
+    })
+
+
+@solo_gerente
+def informe_operativos(request):
+    """Todos los operativos (próximos y realizados) para imprimir o guardar en PDF."""
+    todos = Operativo.objects.select_related("convenio").annotate(
+        agendadas=Count("citas", filter=Q(citas__estado="agendada")),
+        atendidas=Count("citas", filter=Q(citas__estado="atendida")),
+    ).order_by("-dia", "-desde")
+    return render(request, "citas/informe_operativos.html", {
+        "proximos": [o for o in todos if not o.realizado][::-1],      # el más cercano primero
+        "realizados": [o for o in todos if o.realizado],
+        "generado": timezone.localtime().strftime("%d/%m/%Y · %H:%M"),
+        "responsable": presentar.nombre_de(request.user),
+    })

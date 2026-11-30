@@ -81,8 +81,8 @@ def resumen_gerencia():
         "armazones_sin_stock": sum(1 for a in armazones if not a.tiene_stock()),
         "convenios": Convenio.objects.count(),
         "cuentas_bancarias": DatosTransferencia.activas().count(),
-        # Operativos en terreno de hoy en adelante
-        "operativos_proximos": Operativo.objects.filter(dia__gte=timezone.localdate()).count(),
+        # Operativos en terreno que aún no terminan
+        "operativos_proximos": Operativo.proximos().count(),
         # Redes que tienen algo escrito: Instagram, Facebook y Linktree
         "redes": sum(1 for red in (contacto.instagram_usuario, contacto.facebook_enlace,
                                    contacto.linktree_enlace) if red),
@@ -102,6 +102,16 @@ def citas_de_hoy():
     from django.utils import timezone
     from apps.recetas.models import Cita
     return Cita.objects.filter(dia=timezone.localdate(), estado="agendada").count()
+
+
+@register.simple_tag
+def proximo_operativo():
+    """El operativo en terreno más cercano de hoy a 14 días (aviso del panel del trabajador)."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.recetas.models import Operativo
+    hoy = timezone.localdate()
+    return Operativo.proximos().filter(dia__lte=hoy + timedelta(days=14)).select_related("convenio").first()
 
 
 @register.simple_tag

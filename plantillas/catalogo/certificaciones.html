@@ -37,8 +37,8 @@
   {# Primero se ve solo el botón; al tocarlo se abre el formulario (<details>) #}
   {# y el botón se esconde. "Cancelar" vuelve a cargar la página (cerrado).  #}
   {# Si al guardar hubo un error, vuelve abierto para corregirlo.              #}
-  <details class="certificacion-agregar"{% if form.errors %} open{% endif %}>
-  <summary class="boton boton--principal certificacion-agregar__boton">{% include "iconos/mas.svg" %} Agregar certificación</summary>
+  <details class="agregar-desplegable"{% if form.errors %} open{% endif %}>
+  <summary class="boton boton--principal agregar-desplegable__boton">{% include "iconos/mas.svg" %} Agregar certificación</summary>
   <form method="post" enctype="multipart/form-data" class="formulario tarjeta-formulario certificacion-nueva">
     {% csrf_token %}
     <h2 class="certificacion-nueva__titulo">Nueva certificación</h2>
@@ -57,7 +57,7 @@
       </label>
       {% include "parciales/_error_campo.html" with campo=form.archivo %}
     </div>
-    <div class="certificacion-nueva__botones">
+    <div class="formulario-botones">
       <button type="submit" class="boton boton--principal">{% include "iconos/check.svg" %} Guardar certificación</button>
       <a href="{% url 'catalogo:certificaciones' %}" class="boton boton--secundario">Cancelar</a>
     </div>

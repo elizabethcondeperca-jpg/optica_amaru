@@ -349,14 +349,23 @@ class HoraBloqueada(models.Model):
 
 
 class Operativo(models.Model):
-    """Operativo en terreno: la óptica va a la empresa de un convenio (HU07).
+    """Operativo en terreno: la óptica atiende fuera de la tienda (HU07).
 
-    Lo programa la gerente. Solo lo ven los clientes de ese convenio, que
-    agendan cada 30 minutos entre "desde" y "hasta", hasta "cupo" citas por
-    hora (pueden ir varios ópticos). No usa los bloqueos de la óptica.
+    Puede ser una empresa con convenio, un jardín infantil, una feria o un
+    evento social: la gerente escribe a dónde va en "nombre". Es un
+    calendario interno: los clientes no agendan en él (la empresa o quien
+    organiza le manda a la óptica la lista de quienes se atienden). Las
+    horas van cada 30 minutos entre "desde" y "hasta", hasta "cupo" citas
+    por hora (pueden ir varios ópticos). No usa los bloqueos de la óptica.
     """
 
-    convenio = models.ForeignKey("convenios.Convenio", on_delete=models.CASCADE, related_name="operativos")
+    # A dónde va: texto libre (antes era solo un convenio). db_default: el
+    # script .sql de datos de muestra puede insertar operativos sin nombre.
+    nombre = models.CharField("a dónde va", max_length=100, default="", db_default="",
+                              help_text="Ej.: Minera Ejemplo, Jardín infantil Los Copihues, feria de salud")
+    # Opcional: los operativos antiguos guardan el convenio con el que se crearon
+    convenio = models.ForeignKey("convenios.Convenio", on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="operativos")
     dia = models.DateField("día")
     desde = models.TimeField()
     hasta = models.TimeField(help_text="Hora en que termina: la última cita empieza 30 minutos antes.")
@@ -369,6 +378,27 @@ class Operativo(models.Model):
     class Meta:
         ordering = ["dia", "desde"]
         verbose_name_plural = "operativos"
+
+    # ----- Próximos y realizados -----
+    # Un operativo queda "realizado" cuando ya pasó su día o, si es hoy,
+    # cuando ya pasó su hora de término ("hasta").
+    @staticmethod
+    def _ya_termino():
+        ahora = timezone.localtime()
+        return models.Q(dia__lt=ahora.date()) | models.Q(dia=ahora.date(), hasta__lte=ahora.time())
+
+    @classmethod
+    def proximos(cls):
+        return cls.objects.exclude(cls._ya_termino())
+
+    @classmethod
+    def realizados(cls):
+        return cls.objects.filter(cls._ya_termino())
+
+    @property
+    def realizado(self):
+        ahora = timezone.localtime()
+        return self.dia < ahora.date() or (self.dia == ahora.date() and self.hasta <= ahora.time())
 
     def clean(self):
         if self.desde and self.hasta and self.desde >= self.hasta:
@@ -388,5 +418,10 @@ class Operativo(models.Model):
     def dia_texto(self):
         return texto_dia(self.dia)
 
+    @property
+    def nombre_visible(self):
+        """El nombre escrito o, en los antiguos, la empresa del convenio."""
+        return self.nombre or (self.convenio.empresa if self.convenio_id else "Operativo en terreno")
+
     def __str__(self):
-        return f"{self.convenio.empresa} · {self.dia:%d/%m/%Y} {self.desde:%H:%M}-{self.hasta:%H:%M} · {self.lugar}"
+        return f"{self.nombre_visible} · {self.dia:%d/%m/%Y} {self.desde:%H:%M}-{self.hasta:%H:%M} · {self.lugar}"

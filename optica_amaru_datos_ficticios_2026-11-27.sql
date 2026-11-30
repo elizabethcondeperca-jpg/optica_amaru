@@ -38,6 +38,9 @@
 -- Actualizado el 30-11-2026 (migración catalogo 0002): las certificaciones de los
 -- armazones (ANSI Z87.1 e ISO 12312-1), que la gerente edita en Catálogo >
 -- Certificaciones y se eligen de una lista al crear un armazón.
+-- Actualizado el 30-11-2026 (migración recetas 0008): el operativo en terreno
+-- tiene "a dónde va" (texto libre: empresa, jardín, feria...) y el convenio es
+-- opcional.
 --
 -- ANTES DE IMPORTAR (cada integrante, en su computador):
 --   1. git switch main
@@ -422,8 +425,8 @@ INSERT INTO `pedidos_historialgarantia` (`garantia_id`, `estado`, `texto`, `fech
 -- Operativo 1: en 7 días en Minera Ejemplo (convenio 3), con la cita C-0002 de 77.777.777-7.
 -- C-0003: mañana a las 10:00, 33.333.333-3 (sale el recordatorio en sus Notificaciones).
 -- Hora bloqueada: en 2 días a las 12:00 (se ve en Horario de citas de la gerente).
-INSERT INTO `recetas_operativo` (`id`, `convenio_id`, `dia`, `desde`, `hasta`, `lugar`, `cupo`, `creado_por_id`, `creado`) VALUES
-  (1, 3, (CURDATE() + INTERVAL 7 DAY) + INTERVAL (CASE WEEKDAY(CURDATE() + INTERVAL 7 DAY) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '09:00:00', '13:00:00', 'Faena Minera Ejemplo, policlínico', 2, 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '09:00:00') + INTERVAL 3 HOUR);
+INSERT INTO `recetas_operativo` (`id`, `nombre`, `convenio_id`, `dia`, `desde`, `hasta`, `lugar`, `cupo`, `creado_por_id`, `creado`) VALUES
+  (1, 'Minera Ejemplo', 3, (CURDATE() + INTERVAL 7 DAY) + INTERVAL (CASE WEEKDAY(CURDATE() + INTERVAL 7 DAY) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '09:00:00', '13:00:00', 'Faena Minera Ejemplo, policlínico', 2, 1, TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '09:00:00') + INTERVAL 3 HOUR);
 INSERT INTO `recetas_cita` (`id`, `titular_id`, `beneficiario_id`, `para`, `para_rut`, `operativo_id`, `dia`, `hora`, `motivo`, `estado`, `creada`, `registrada_por_id`) VALUES
   (1, 5, NULL, 'Cliente Convenio', '55.555.555-5', NULL, (CURDATE()) + INTERVAL (CASE WEEKDAY(CURDATE()) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '16:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '11:00:00') + INTERVAL 3 HOUR, NULL),
   (2, 7, NULL, 'Cliente Áreas', '77.777.777-7', 1, (CURDATE() + INTERVAL 7 DAY) + INTERVAL (CASE WEEKDAY(CURDATE() + INTERVAL 7 DAY) WHEN 5 THEN 2 WHEN 6 THEN 1 ELSE 0 END) DAY, '10:00:00', 'Examen visual (receta nueva)', 'agendada', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '12:00:00') + INTERVAL 3 HOUR, NULL),
