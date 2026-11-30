@@ -41,13 +41,30 @@
     </a>
   </div>
 
-  {# Números de todo el personal (views.listado_cuentas, cifras) #}
+  {# Números de todo el personal (views.listado_cuentas, cifras)            #}
+  {# Estilo del reverso de las tarjetas que giran, con otro color por cifra #}
+  {% with total=cifras.activas|add:cifras.inactivas %}
   <div class="cifras" aria-label="Personal en números">
-    <div class="cifra cifra--exito"><strong>{{ cifras.activas }}</strong><span>Activas</span></div>
-    <div class="cifra"><strong>{{ cifras.inactivas }}</strong><span>Inactivas</span></div>
-    <div class="cifra"><strong>{{ cifras.trabajadores }}</strong><span>Trabajadores</span></div>
-    <div class="cifra"><strong>{{ cifras.gerentes }}</strong><span>Gerencia</span></div>
+    <div class="cifra cifra--verde">
+      <span class="cifra__marca" aria-hidden="true">{% include "iconos/usuario_check.svg" %}</span>
+      <span class="cifra__texto"><strong class="cifra__numero">{{ cifras.activas }}</strong><span class="cifra__nombre">Activas</span></span>
+      <meter class="cifra__barra" min="0" max="{{ total }}" value="{{ cifras.activas }}"></meter>
+    </div>
+    <div class="cifra cifra--gris">
+      <span class="cifra__marca" aria-hidden="true">{% include "iconos/candado.svg" %}</span>
+      <span class="cifra__texto"><strong class="cifra__numero">{{ cifras.inactivas }}</strong><span class="cifra__nombre">Inactivas</span></span>
+      <meter class="cifra__barra" min="0" max="{{ total }}" value="{{ cifras.inactivas }}"></meter>
+    </div>
+    <div class="cifra cifra--naranja">
+      <span class="cifra__marca" aria-hidden="true">{% include "iconos/usuario.svg" %}</span>
+      <span class="cifra__texto"><strong class="cifra__numero">{{ cifras.trabajadores }}</strong><span class="cifra__nombre">Trabajadores</span></span>
+    </div>
+    <div class="cifra cifra--azul">
+      <span class="cifra__marca" aria-hidden="true">{% include "iconos/escudo.svg" %}</span>
+      <span class="cifra__texto"><strong class="cifra__numero">{{ cifras.gerentes }}</strong><span class="cifra__nombre">Gerencia</span></span>
+    </div>
   </div>
+  {% endwith %}
 
   {# ===================================================================== #}
   {# Filtros por rol y estado (HU23) · method="get"                        #}

@@ -1398,44 +1398,126 @@ html.modo-nocturno .fila-admin__avatar--gerente {
    ============================================================================= */
 .cifras {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
 }
 
+/* Cada cifra con el estilo del reverso de las tarjetas que giran del panel
+   (panel_personal.css): textura, número grande y la palabra en mayúsculas,
+   con el ícono grande y transparente abajo a la izquierda. Cada una con su
+   color (--tono-1 y --tono-2), distinto al naranja de las tarjetas. */
 .cifra {
+  --tono-1: #7A2E1F;
+  --tono-2: #A8481A;
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 0.15rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--color-borde);
-  border-top: 4px solid var(--color-coral);
+  min-height: 7rem;
+  padding: 0.9rem 0.9rem 1rem;
   border-radius: var(--radio-borde);
-  background: var(--color-pantalla);
+  background:
+    radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.16) 0 18%, transparent 18.5%),
+    radial-gradient(circle at 8% 105%, rgba(255, 255, 255, 0.1) 0 32%, transparent 32.5%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 12px),
+    linear-gradient(135deg, var(--tono-1) 0%, var(--tono-2) 100%);
+  color: #FFFFFF;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(26, 26, 26, 0.12);
 }
 
-.cifra strong {
+/* El ícono, grande y transparente de fondo */
+.cifra__marca {
+  position: absolute;
+  left: -0.6rem;
+  bottom: -0.6rem;
+  opacity: 0.18;
+}
+
+.cifra__marca .icono {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.cifra__texto {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cifra__numero {
   font-family: var(--fuente-titulos);
-  font-size: 1.6rem;
+  font-size: 2.3rem;
+  font-weight: 700;
   line-height: 1;
 }
 
-.cifra span {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-texto-suave);
+.cifra__nombre {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
-.cifra--exito {
-  border-top-color: var(--color-exito);
+/* Barrita: cuánto es del total (un <meter>, sin estilos en el HTML) */
+.cifra__barra {
+  position: relative;
+  width: 80%;
+  height: 5px;
+  margin-top: 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  appearance: none;
 }
 
-.cifra--aviso {
-  border-top-color: var(--color-aviso);
-  background: var(--color-aviso-fondo);
+.cifra__barra::-webkit-meter-bar {
+  height: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.cifra__barra::-webkit-meter-optimum-value,
+.cifra__barra::-webkit-meter-suboptimum-value,
+.cifra__barra::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: #FFFFFF;
+}
+
+.cifra__barra::-moz-meter-bar {
+  border-radius: 999px;
+  background: #FFFFFF;
+}
+
+/* Colores de cada cifra (todos con texto blanco de buen contraste) */
+.cifra--azul {
+  --tono-1: #1E4A82;
+  --tono-2: #2D6CB5;
+}
+
+.cifra--verde {
+  --tono-1: #145C35;
+  --tono-2: #1C8C4E;
+}
+
+.cifra--ambar {
+  --tono-1: #7A3A0C;
+  --tono-2: #B45309;
+}
+
+.cifra--gris {
+  --tono-1: #3D3532;
+  --tono-2: #6B605C;
 }
 
 @media (min-width: 640px) {
   .cifras {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
