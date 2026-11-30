@@ -206,10 +206,43 @@ class SolicitarLentesPruebas(ClienteConConvenio):
         self.assertContains(resumen, "Cubre Minera Norte ($20.000)")
         self.assertEqual(resumen.context["pedido"]["paga"], 34990)
 
-    def test_sin_receta_no_avanza(self):
+    def test_sin_graduacion_cobra_solo_el_armazon(self):
         self.client.force_login(self.cliente)
+        self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
         r = self.client.post(reverse("pedidos:solicitar"), {"beneficiario": "titular", "receta": "sin_receta"})
-        self.assertRedirects(r, reverse("pedidos:solicitar"))
+        self.assertRedirects(r, reverse("pedidos:solicitar_lente"))
+        paso2 = self.client.get(reverse("pedidos:solicitar_lente"))
+        self.assertContains(paso2, "sin graduación")
+        self.assertNotContains(paso2, "Tipo de cristal")
+        # Aunque llegue un cristal, no se cobra
+        self.client.post(reverse("pedidos:solicitar_lente"), {"color": "Negro", "talla": "M", "cristal": "monofocal"})
+        resumen = self.client.get(reverse("pedidos:solicitar_resumen"))
+        self.assertEqual(len(resumen.context["pedido"]["lineas"]), 1)
+        self.assertContains(resumen, "$25.000")
+        self.assertContains(resumen, "Sin graduación (sin receta)")
+        self.client.post(reverse("pedidos:solicitar_resumen"), {"cuotas": "1", "mes_inicio": "Diciembre 2026"})
+        self.client.post(reverse("pedidos:firmar"), {"metodo": "dibujo", "firma": firma_dibujada(), "acepto": "on"})
+        guardado = Pedido.objects.get()
+        self.assertEqual((guardado.total, guardado.cristal, guardado.receta), (25000, "", None))
+        self.assertEqual(guardado.plazo, "1 día hábil")
+        # El personal ve que no necesita receta
+        self.client.force_login(get_user_model().objects.create_user(username="22.222.222-2", password="x", rol="trabajador"))
+        self.assertContains(self.client.get(reverse("pedidos:personal_detalle", args=[guardado.numero])),
+                            "Pedido sin graduación")
+
+    def test_del_catalogo_vuelve_al_paso_2(self):
+        # Paso 2 sin armazón -> "Ir al catálogo" -> "Pedir este modelo": sigue en el paso 2
+        self.client.force_login(self.cliente)
+        self.paso1()
+        self.assertContains(self.client.get(reverse("pedidos:solicitar_lente")), "Ir al catálogo")
+        r = self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
+        self.assertRedirects(r, reverse("pedidos:solicitar_lente"))
+        self.assertContains(self.client.get(reverse("pedidos:solicitar_lente")), "Steelpro Spy")
+
+    def test_del_catalogo_sin_paso_1_empieza_por_el_paso_1(self):
+        self.client.force_login(self.cliente)
+        r = self.client.get(reverse("pedidos:solicitar") + f"?armazon={self.armazon.pk}")
+        self.assertEqual(r.status_code, 200)
 
     def test_sin_armazon_invita_al_catalogo(self):
         self.client.force_login(self.cliente)

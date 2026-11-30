@@ -446,6 +446,8 @@
             <p class="tarjeta-atencion__nota">La revisó {{ receta.revisada_por }} el {{ receta.revisada_el }}.</p>
           {% endif %}
           {% include "parciales/_graduacion.html" with receta=receta volver=request.path %}
+        {% elif pedido.sin_graduacion %}
+          <p class="tarjeta-atencion__texto">Pedido sin graduación: solo el armazón, no necesita receta.</p>
         {% else %}
           <p class="tarjeta-atencion__texto">El cliente no tiene receta cargada en la app.</p>
         {% endif %}

@@ -829,3 +829,66 @@
   margin: 0;
   font-size: 0.875rem;
 }
+
+/* ---------- Agendar cita en el computador (citas/nueva.html) ----------
+   A la izquierda para quién, la hora y la nota; a la derecha el calendario. */
+@media (min-width: 900px) {
+  .agendar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* para quién · hora · nota (se estira) · barra: el calendario de la
+       derecha cruza las tres primeras y lo que sobra lo toma la nota */
+    grid-template-rows: auto auto 1fr auto;
+    gap: 1.25rem 2rem;
+    align-items: start;
+  }
+
+  .agendar:has(> .alerta-formulario) {
+    grid-template-rows: auto auto auto 1fr auto;
+  }
+
+  .agendar > .alerta-formulario,
+  .agendar > .barra-pedido {
+    grid-column: 1 / -1;
+  }
+
+  .agendar__para,
+  .agendar__hora,
+  .agendar__nota {
+    grid-column: 1;
+  }
+
+  .agendar__dia {
+    grid-column: 2;
+    grid-row: span 3;
+  }
+}
+
+/* ---------- Mi historial y Notificaciones por día ----------
+   Cada día es un <details> con el estilo del registro de actividad
+   (.actividad__dia, registro_actividad.css); aquí solo el espacio de adentro. */
+.actividad__dias {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.actividad__dia .linea-actividad {
+  padding-top: 0.9rem;
+}
+
+.actividad__dia .avisos {
+  padding-top: 0.6rem;
+  padding-bottom: 0.8rem;
+}
+
+/* "Limpiar todo" arriba a la derecha */
+.avisos__limpiar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.avisos__limpiar .boton {
+  width: auto;
+}

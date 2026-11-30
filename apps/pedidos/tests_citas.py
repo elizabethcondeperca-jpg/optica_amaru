@@ -55,8 +55,37 @@ class CitasPruebas(ClienteBase):
         _, dia = self.agendar()
         libres = next(d for d in dias_disponibles() if d["valor"] == dia["valor"])["horas"]
         self.assertNotIn(dia["horas"][0], libres)
-        respuesta, _ = self.agendar(dia=dia["valor"], hora=dia["horas"][0])
+        # Otro cliente que tenía la página abierta envía la misma hora
+        otro = get_user_model().objects.create_user(username="15.234.678-6", password="x", rol="cliente",
+                                                    tipo_cliente="particular", correo_verificado_en=timezone.now(),
+                                                    datos_personales_leidos_en=timezone.now(),
+                                                    datos_personales_version=settings.VERSION_AVISO_DATOS)
+        self.client.force_login(otro)
+        respuesta = self.client.post(reverse("pedidos:nueva_cita"),
+                                     {"para": "titular", "dia": dia["valor"], "hora": dia["horas"][0]})
         self.assertContains(respuesta, "ya no está disponible")
+
+    def test_doble_clic_en_agendar_no_muestra_error(self):
+        # El segundo envío llega con la hora que guardó el primero: no es un error
+        _, dia = self.agendar()
+        respuesta, _ = self.agendar(dia=dia["valor"], hora=dia["horas"][0])
+        self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
+        self.assertEqual(Cita.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)                   # un solo correo
+
+    def test_una_sola_cita_proxima_por_persona(self):
+        _, dia = self.agendar()
+        otro_dia = dias_disponibles()[1]
+        respuesta, _ = self.agendar(dia=otro_dia["valor"], hora=otro_dia["horas"][0])
+        self.assertContains(respuesta, "ya tiene una cita")
+        self.assertEqual(Cita.objects.count(), 1)
+        # Para otra persona sí puede, y al cancelar la suya puede tomar otra
+        respuesta, _ = self.agendar(dia=otro_dia["valor"], hora=otro_dia["horas"][0], para="otra",
+                                    nombre_beneficiario="Luis Soto Díaz", rut_beneficiario="15.234.678-6", parentesco="padre")
+        self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
+        Cita.objects.filter(para_rut=self.cliente.username).update(estado="cancelada")
+        respuesta, _ = self.agendar(dia=otro_dia["valor"], hora=otro_dia["horas"][1])
+        self.assertRedirects(respuesta, reverse("pedidos:mis_citas"))
 
     def test_cita_para_otra_persona_la_guarda_como_carga(self):
         # Con datos incompletos no se agenda y se vuelve a mostrar el formulario
@@ -392,6 +421,33 @@ class HistorialYAvisosPruebas(ClienteBase, ConDatosDelScript):
         self.assertEqual(tipos, {"pedido", "retiro", "cita", "garantia"})
         solo_citas = self.client.get(reverse("pedidos:historial_cliente"), {"tipo": "cita"})
         self.assertTrue(all(i["tipo"] == "cita" for i in solo_citas.context["items"]))
+
+    def test_historial_agrupado_por_mes(self):
+        respuesta = self.client.get(reverse("pedidos:historial_cliente"))
+        meses = respuesta.context["meses"]
+        self.assertEqual(sum(len(m["items"]) for m in meses), len(respuesta.context["items"]))
+        self.assertEqual(len({m["texto"] for m in meses}), len(meses))       # un grupo por mes
+        self.assertContains(respuesta, 'class="actividad__dia" open', count=1)  # solo el más nuevo abierto
+
+    def test_limpiar_notificaciones(self):
+        Pedido.objects.get(pk=13).registrar("Pedido cancelado", "Luis", "cancelado")
+        self.assertTrue(self.client.get(reverse("pedidos:notificaciones")).context["avisos"])
+        r = self.client.post(reverse("pedidos:notificaciones"), {"accion": "limpiar"})
+        self.assertRedirects(r, reverse("pedidos:notificaciones"))
+        self.assertEqual(self.client.get(reverse("pedidos:notificaciones")).context["avisos"], [])
+        self.assertNotContains(self.client.get(reverse("usuarios:inicio_cliente")), "campana__numero")
+        # Lo que llega después sí se ve
+        Pedido.objects.get(pk=13).registrar("Listo", "Luis", "listo")
+        Pedido.objects.get(pk=13).historial.filter(estado="listo").update(fecha=timezone.now() + timedelta(minutes=1))
+        avisos = self.client.get(reverse("pedidos:notificaciones")).context["avisos"]
+        self.assertEqual([a["texto"] for a in avisos], ["¡Tus lentes del pedido OA-0013 están listos para retirar!"])
+
+    def test_inicio_lleva_a_mi_receta_y_garantia(self):
+        inicio = self.client.get(reverse("usuarios:inicio_cliente"))
+        accesos = inicio.content.decode().split('class="menu-tarjetas"')[1]
+        self.assertIn(reverse("recetas:mi_receta"), accesos)
+        self.assertIn(reverse("pedidos:mis_garantias"), accesos)
+        self.assertNotIn(reverse("pedidos:historial_cliente"), accesos)   # solo en el menú lateral
 
     def test_aviso_cuando_la_optica_cambia_el_estado(self):
         Pedido.objects.get(pk=13).registrar("Pedido cancelado", "Luis", "cancelado")

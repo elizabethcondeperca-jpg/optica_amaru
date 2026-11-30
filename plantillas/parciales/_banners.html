@@ -14,10 +14,11 @@
 {% banners_visibles as banners %}
 {% if banners %}
   {# El personal no agenda citas: para él los banners no llevan enlace #}
-  <section class="mosaico mosaico--{% if banners|length >= 3 %}tres{% else %}{{ banners|length }}{% endif %}"
+  {# Con una=True (Inicio del cliente): un solo recuadro por donde van rotando todos #}
+  <section class="mosaico mosaico--{% if una %}1{% elif banners|length >= 3 %}tres{% else %}{{ banners|length }}{% endif %}"
            aria-roledescription="carrusel" aria-label="Novedades de la óptica" data-banners>
     {# Cliente: cada casilla es un enlace (sin href si ese banner no lleva a ninguna parte) #}
-    {% for b in banners|slice:":3" %}
+    {% for b in banners|slice:":3" %}{% if not una or forloop.first %}
       {% if user.rol == "gerente" or user.rol == "trabajador" %}
         <div class="mosaico__casilla{% if forloop.first %} mosaico__casilla--grande{% endif %}" data-casilla>
       {% else %}
@@ -29,10 +30,17 @@
             <img src="{{ b.imagen.url }}" alt="{{ b.texto }}" class="mosaico__imagen banners__imagen--{{ b.ajuste }} banners__imagen--{{ b.enfoque }}" data-imagen>
           </div>
       {% if user.rol == "gerente" or user.rol == "trabajador" %}</div>{% else %}</a>{% endif %}
-    {% endfor %}
+    {% endif %}{% endfor %}
 
     {# Todos los banners, para que banners.js los vaya rotando en las casillas #}
     {% if banners|length > 1 %}
+      {# Flechas a los lados para pasar de banner (banners.js las muestra) #}
+      <button type="button" class="mosaico__flecha mosaico__flecha--anterior" data-banners-paso="-1" aria-label="Banner anterior" hidden>
+        {% include "iconos/flecha_derecha.svg" %}{# la misma, volteada en el CSS #}
+      </button>
+      <button type="button" class="mosaico__flecha mosaico__flecha--siguiente" data-banners-paso="1" aria-label="Banner siguiente" hidden>
+        {% include "iconos/flecha_derecha.svg" %}
+      </button>
       <ul hidden data-banners-lista>
         {% for b in banners %}
           <li data-src="{{ b.imagen.url }}" data-alt="{{ b.texto }}"

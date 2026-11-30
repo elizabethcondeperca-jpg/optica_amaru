@@ -53,6 +53,9 @@ class Usuario(AbstractUser):
     # HU19: los avisos anteriores a esta fecha ya los leyó (la campana no los cuenta)
     notificaciones_vistas_en = models.DateTimeField("última vez que vio sus notificaciones", null=True, blank=True,
                                                     editable=False)
+    # "Limpiar todo" en Notificaciones: los avisos anteriores a esta fecha ya no se muestran
+    notificaciones_limpiadas_en = models.DateTimeField("última vez que limpió sus notificaciones", null=True,
+                                                       blank=True, editable=False)
     # Límite de intentos de ingreso (PS-05): tras MAX_INTENTOS_INGRESO contraseñas
     # incorrectas seguidas, la cuenta queda bloqueada BLOQUEO_INGRESO_MINUTOS.
     # db_default: el script .sql de datos de muestra inserta usuarios sin estas columnas.
