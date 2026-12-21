@@ -5,3 +5,4 @@ python-dotenv>=1.0,<2.0   # Lee la configuración privada desde el archivo .env
 Pillow>=11.0,<12.0        # Permite subir y validar imágenes (ImageField)
 holidays>=0.109,<1.0      # Feriados de Chile (días hábiles de citas y plazos)
 segno>=1.6,<2.0           # QR del pedido que lleva al formulario de garantía (HU17)
+pypdf>=5.0,<6.0           # Revisa que los PDF subidos (recetas, comprobantes) sean PDF de verdad
