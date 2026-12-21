@@ -28,6 +28,19 @@ SECRET_KEY = os.getenv("CLAVE_SECRETA", "solo-para-desarrollo-cambiar-en-producc
 DEBUG = os.getenv("MODO_DEPURACION", "1") == "1"
 ALLOWED_HOSTS = os.getenv("HOSTS_PERMITIDOS", "localhost,127.0.0.1").split(",")
 
+# Producción (Evaluación 4, check --deploy; ISO/IEC 27002 8.9 y 8.24): con
+# MODO_DEPURACION=0 las cookies solo viajan por HTTPS si USAR_HTTPS=1 en el
+# .env, y el navegador recuerda usar siempre HTTPS (HSTS). En desarrollo
+# (MODO_DEPURACION=1, lo normal en los computadores del equipo) no cambia nada.
+USAR_HTTPS = os.getenv("USAR_HTTPS", "0") == "1"
+if not DEBUG and USAR_HTTPS:
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # Botón "Ver en celular" abajo a la derecha (parciales/_vista_prueba.html):
 # al tocarlo muestra la misma página en un celular, y al tocarlo otra vez
 # ("Ver en computador") vuelve a la normal. Para revisar el diseño y para
@@ -164,14 +177,51 @@ USE_TZ = True
 STATIC_URL = "estaticos/"
 STATICFILES_DIRS = [BASE_DIR / "estaticos"]
 
-# Archivos que suben los usuarios (recetas, fotos de garantía)
+# Archivos públicos que sube la óptica (fotos de armazones, banners, certificaciones)
 MEDIA_URL = "multimedia/"
 MEDIA_ROOT = BASE_DIR / "multimedia"
 # Firmas dibujadas: fuera de MEDIA_ROOT para que no tengan URL pública
 CARPETA_FIRMAS = BASE_DIR / "privado" / "firmas"
+# Recetas, comprobantes, autorizaciones y fotos de garantía: tampoco tienen URL
+# pública, solo se ven por su vista (apps/nucleo/almacen.py, Evaluación 4)
+CARPETA_PRIVADA = BASE_DIR / "privado" / "archivos"
 
 # Las pruebas guardan los archivos en una carpeta temporal (apps/nucleo/pruebas.py)
 TEST_RUNNER = "apps.nucleo.pruebas.EjecutorPruebas"
+
+
+# =============================================================================
+# REGISTRO DE EVENTOS (Evaluación 4; ISO/IEC 27002 8.15)
+# Los errores 500 (con la página y el usuario), las acciones simultáneas sobre
+# un pedido o una receta, los archivos alterados y los correos que no salieron
+# quedan en registros/optica_amaru.log con fecha y hora, además de la terminal.
+# El archivo crece hasta 1 MB y guarda 5 anteriores (optica_amaru.log.1 ...).
+# =============================================================================
+CARPETA_REGISTROS = BASE_DIR / "registros"
+CARPETA_REGISTROS.mkdir(exist_ok=True)
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "detalle": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "consola": {"class": "logging.StreamHandler"},
+        "archivo": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": CARPETA_REGISTROS / "optica_amaru.log",
+            "maxBytes": 1024 * 1024,
+            "backupCount": 5,
+            "encoding": "utf-8",
+            "formatter": "detalle",
+            "level": "INFO",
+        },
+    },
+    "loggers": {
+        "apps": {"handlers": ["consola", "archivo"], "level": "INFO"},
+        "django.request": {"handlers": ["archivo"], "level": "ERROR"},
+    },
+}
 
 
 # =============================================================================
@@ -180,7 +230,7 @@ TEST_RUNNER = "apps.nucleo.pruebas.EjecutorPruebas"
 # navegador descargue el archivo nuevo y no use uno viejo guardado en caché.
 # Cuando se cambien estilos o scripts, subir este número (1, 2, 3...).
 # =============================================================================
-VERSION_ESTATICOS = "131"
+VERSION_ESTATICOS = "133"
 
 # Quién desarrolló la app: sale en la franja de abajo y en "Acerca de".
 # Iniciales del equipo (Jorge, Elizabeth y Guido).
